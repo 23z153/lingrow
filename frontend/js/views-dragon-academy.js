@@ -111,12 +111,12 @@ const DRAGON_KINGDOMS = [
    VIEW 1: DRAGON KINGDOM DASHBOARD
    -------------------------------------------------------------------------- */
 VIEW_RENDERERS['dashboard'] = async (mount) => {
-  const [progress, dragonData, attempts, dailyRes, dueWeakWords, challengeRes] = await Promise.all([
+  const [progress, dragonData, attempts, dailyRes, weakDailyRes, challengeRes] = await Promise.all([
     Api.myProgress().catch(() => ({ xp: 0, level: 'Beginner', streak: 0, badges: [] })),
     Api.myDragonProgress().catch(() => null),
     Api.myReadAloudAttempts().catch(() => []),
     Api.getDailyWord().catch(() => null),
-    Api.getWeakWordsDue(5).catch(() => []),
+    Api.getWeakWordsDaily().catch(() => null),
     Api.getChallenges().catch(() => null),
   ]);
 
@@ -124,7 +124,10 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
   const missions = dragonData?.missions || [];
   const completedMissions = missions.filter((m) => m.completed).length;
   const recent = (attempts || []).slice(0, 3);
-  const dueCount = Array.isArray(dueWeakWords) ? dueWeakWords.length : 0;
+  const weakLearntToday = Number(weakDailyRes?.wordsLearntToday) || 0;
+  const weakDailyGoal = Number(weakDailyRes?.dailyGoal) || 5;
+  const weakRemaining = Math.max(0, weakDailyGoal - weakLearntToday);
+  const dueCount = weakRemaining;
   const dailyWord = dailyRes?.dailyWord || null;
   const challengeLevels = challengeRes?.levels || null;
   const studentLevel = (S.user && typeof getStudentLevel === 'function') ? getStudentLevel(S.user) : (progress.level || 'Beginner');
@@ -145,7 +148,7 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
   ] : [
     { icon: '🏰', tag: 'Grammar Castle', title: 'Tenses & Subject Agreement', desc: 'Master core sentence syntax and avoid common Indian English errors.', nav: 'grammar' },
     { icon: '🌋', tag: 'Speaking Volcano', title: 'Read Aloud Articulation', desc: 'Read foundational passages aloud with real-time phoneme feedback.', nav: 'read-aloud' },
-    { icon: '🎯', tag: 'Weak Words Lab', title: 'Daily 5 Spaced Repetition', desc: 'Target your tricky mispronounced words with SM-2 spaced repetition.', nav: 'weakwords' },
+    { icon: '🎯', tag: 'Weak Words Lab', title: 'Daily 5 Word Challenge', desc: 'Pronounce 5 fresh internet-scraped words with their meanings every day.', nav: 'weakwords' },
     { icon: '🕵️', tag: 'Adventure', title: 'English Detective Case #101', desc: 'Detect verb tense errors to solve the campus laboratory alibi.', nav: 'adventures' },
   ];
 
@@ -492,10 +495,14 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
       <div class="card">
         <div class="section-title">
           <span>🎯</span> Weak Words Lab
-          ${dueCount > 0 ? `<span class="pill coral" style="font-size:11px;margin-left:6px">${dueCount} due</span>` : `<span class="pill sprout" style="font-size:11px;margin-left:6px">Mastered</span>`}
+          ${weakRemaining > 0
+            ? `<span class="pill voice" style="font-size:11px;margin-left:6px">${weakLearntToday}/${weakDailyGoal} learnt today</span>`
+            : `<span class="pill sprout" style="font-size:11px;margin-left:6px">Daily 5 Complete</span>`}
         </div>
         <div style="font-size:13.5px;color:var(--color-text-muted);line-height:1.5;margin-bottom:14px">
-          ${dueCount > 0 ? `Your dragon senses ${dueCount} words requiring spaced-repetition pronunciation drills to attain permanent mastery.` : 'Great discipline! All current tricky words have been mastered.'}
+          ${weakRemaining > 0
+            ? `Today's 5 internet-scraped words are ready (${weakRemaining} left). Pronounce each word with its meaning to earn EXP.`
+            : `Great work! You learnt all ${weakDailyGoal} scraped words today.`}
         </div>
         <button class="btn btn-primary btn-sm" data-nav="weakwords">
           Open Weak Words Lab &rarr;

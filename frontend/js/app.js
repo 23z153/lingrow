@@ -430,7 +430,7 @@ const VIEW_TITLES = {
   'onboarding':['The Dragon Egg Trial','Awaken Your Dragon Companion & Attune Your English Rank'],
   'kingdoms':['The 7 Dragon Kingdoms','Curriculum world map of enchanted English learning realms'],
   'adventures':['Special Adventure Experiences','Quests, detective cases, escape rooms & high-stakes simulations'],
-  'weakwords':['Weak Words Lab','Spaced-repetition drills to master your mispronounced and tricky words'],
+  'weakwords':['Weak Words Lab','Practice 5 fresh internet-scraped words daily — pronounce each word with its meaning'],
   'idioms':['The Whispering Grove: Idioms & Phrasal Verbs','Master high-impact figurative expressions and phrasal verbs for Level 4-5 fluency'],
   'world-stage':['Grand Dragon Amphitheater','Simulated public speaking in iconic auditoriums before intelligent AI audiences'],
   'simulator':['AI Real-World Communication Simulator','Interactive voice & text simulations across interviews, workplace, travel & negotiation'],

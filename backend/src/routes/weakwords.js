@@ -5,7 +5,39 @@ const {
   enrichWordWithFastModel,
   recordReviewResult,
   getClassWeakWordsSummary,
+  getDailyWeakWordsForUser,
+  completeDailyWeakWord,
 } = require('../services/weakWordService');
+
+/**
+ * GET /api/weakwords/daily
+ * Returns today's 5 internet-scraped words along with user EXP & words-learnt progress
+ */
+router.get('/daily', requireAuth, async (req, res) => {
+  try {
+    const data = await getDailyWeakWordsForUser(req.user);
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/**
+ * POST /api/weakwords/daily/complete
+ * Marks a word from today's daily 5 set as pronounced/learnt and awards XP
+ */
+router.post('/daily/complete', requireAuth, async (req, res) => {
+  try {
+    const { word } = req.body;
+    const result = await completeDailyWeakWord({
+      user: req.user,
+      word,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message });
+  }
+});
 
 /**
  * GET /api/weakwords/class-summary

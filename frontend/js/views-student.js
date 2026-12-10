@@ -3,17 +3,19 @@ var VIEW_RENDERERS = window.VIEW_RENDERERS;
 
 /* ---------------------------- DASHBOARD ---------------------------- */
 VIEW_RENDERERS['dashboard'] = async (mount) => {
-  const [progress, attempts, notifs, dailyRes, dueWeakWords] = await Promise.all([
+  const [progress, attempts, notifs, dailyRes, weakDailyRes] = await Promise.all([
     Api.myProgress(),
     Api.myReadAloudAttempts(),
     Api.notifications(),
     Api.getDailyWord().catch(() => null),
-    Api.getWeakWordsDue(5).catch(() => []),
+    Api.getWeakWordsDaily().catch(() => null),
   ]);
 
   const recent = attempts.slice(0, 4);
   const dailyWord = dailyRes?.dailyWord || null;
-  const dueCount = Array.isArray(dueWeakWords) ? dueWeakWords.length : 0;
+  const weakLearntToday = Number(weakDailyRes?.wordsLearntToday) || 0;
+  const weakDailyGoal = Number(weakDailyRes?.dailyGoal) || 5;
+  const weakRemaining = Math.max(0, weakDailyGoal - weakLearntToday);
 
   // Real-time automatic check: hours >= 12 is Afternoon/Evening -> automatically show Afternoon Challenge quiz
   const currentHour = new Date().getHours();
@@ -34,14 +36,14 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
       <div class="col" style="flex:1">
         <div style="font-weight:700;font-size:15px;color:var(--color-text)">
           Weak Words Lab
-          ${dueCount > 0 ? `<span class="pill coral" style="font-size:11px;margin-left:6px">${dueCount} due for review</span>` : `<span class="pill sprout" style="font-size:11px;margin-left:6px">All caught up</span>`}
+          ${weakRemaining > 0 ? `<span class="pill voice" style="font-size:11px;margin-left:6px">${weakLearntToday}/${weakDailyGoal} learnt today</span>` : `<span class="pill sprout" style="font-size:11px;margin-left:6px">Daily 5 Complete</span>`}
         </div>
         <div style="font-size:13px;color:var(--cream-dim);margin-top:2px">
-          ${dueCount > 0 ? `You have ${dueCount} words waiting for spaced-repetition pronunciation drills.` : 'Great job! No words currently due for review. Continue practice to build mastery.'}
+          ${weakRemaining > 0 ? `Practice today's 5 scraped words (${weakRemaining} remaining) — pronounce each word with its meaning.` : 'Great job! You completed all 5 daily words today.'}
         </div>
       </div>
       <button class="btn btn-primary btn-sm" data-nav="weakwords" style="white-space:nowrap">
-        Practice my weak words (${dueCount} due) ${ICONS.arrowRight}
+        Practice Daily 5 Words ${ICONS.arrowRight}
       </button>
     </div>
     <div class="grid grid-2">
