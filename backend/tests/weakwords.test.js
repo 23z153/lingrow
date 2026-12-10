@@ -296,4 +296,149 @@ describe('Weak Words Lab API Routes', () => {
     expect(pronun).toBeDefined();
     expect(pronun.totalMisses).toBeGreaterThanOrEqual(7);
   });
+
+  test('GET /api/weakwords/daily returns 5 daily words with meanings, EXP, and words learnt progress', async () => {
+    const res = await request(app)
+      .get('/api/weakwords/daily')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(res.status).toBe(200);
+    expect(Array.isArray(res.body.words)).toBe(true);
+    expect(res.body.words.length).toBe(5);
+    expect(res.body.dailyGoal).toBe(5);
+    expect(res.body.wordsLearntToday).toBe(0);
+    expect(res.body.totalWordsLearnt).toBe(0);
+    expect(typeof res.body.xp).toBe('number');
+    expect(res.body.xpProgress).toBeDefined();
+
+    for (const w of res.body.words) {
+      expect(w.word).toEqual(expect.any(String));
+      expect(w.syllabification).toEqual(expect.any(String));
+      expect(w.syllabification.length).toBeGreaterThan(2);
+      expect(w.meaning).toEqual(expect.any(String));
+      expect(w.meaning.length).toBeGreaterThan(5);
+      expect(w.phonetic).toEqual(expect.any(String));
+      expect(w.completed).toBe(false);
+    }
+  });
+
+  test('POST /api/weakwords/daily/complete updates EXP, words learnt, prevents duplicate farming, and awards daily 5 bonus', async () => {
+    const dailyRes = await request(app)
+      .get('/api/weakwords/daily')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    const dailyWords = dailyRes.body.words;
+    expect(dailyWords.length).toBe(5);
+
+    // 1. Complete first word -> +10 XP, wordsLearntToday = 1
+    const c1 = await request(app)
+      .post('/api/weakwords/daily/complete')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ word: dailyWords[0].word });
+
+    expect(c1.status).toBe(200);
+    expect(c1.body.newlyCompleted).toBe(true);
+    expect(c1.body.xpAwarded).toBe(10);
+    expect(c1.body.wordsLearntToday).toBe(1);
+    expect(c1.body.totalWordsLearnt).toBe(1);
+
+    // 2. Re-completing same word on same day -> 0 extra XP
+    const c1Dup = await request(app)
+      .post('/api/weakwords/daily/complete')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ word: dailyWords[0].word });
+
+    expect(c1Dup.status).toBe(200);
+    expect(c1Dup.body.newlyCompleted).toBe(false);
+    expect(c1Dup.body.xpAwarded).toBe(0);
+    expect(c1Dup.body.wordsLearntToday).toBe(1);
+
+    // 3. Complete remaining 4 words; 5th word awards +10 base + 20 goal bonus = 30 XP
+    for (let i = 1; i <= 3; i++) {
+      const ci = await request(app)
+        .post('/api/weakwords/daily/complete')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ word: dailyWords[i].word });
+      expect(ci.status).toBe(200);
+      expect(ci.body.xpAwarded).toBe(10);
+      expect(ci.body.bonusAwarded).toBe(0);
+    }
+
+    const c5 = await request(app)
+      .post('/api/weakwords/daily/complete')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ word: dailyWords[4].word });
+
+    expect(c5.status).toBe(200);
+    expect(c5.body.newlyCompleted).toBe(true);
+    expect(c5.body.xpAwarded).toBe(30);
+    expect(c5.body.bonusAwarded).toBe(20);
+    expect(c5.body.wordsLearntToday).toBe(5);
+    expect(c5.body.totalWordsLearnt).toBe(5);
+    expect(c5.body.xpEarnedToday).toBe(70);
+  });
+
+  test('Live web scraping parser extracts 5 enriched words from internet feeds when enabled', async () => {
+    const { scrapeDailyFiveWords } = require('../src/services/weakWordService');
+    const origAllow = process.env.ALLOW_LIVE_SCRAPE_IN_TEST;
+    const origFetch = global.fetch;
+
+    process.env.ALLOW_LIVE_SCRAPE_IN_TEST = '1';
+    global.fetch = jest.fn(async (url) => {
+      if (url.includes('merriam-webster.com')) {
+        return {
+          ok: true,
+          text: async () => `
+            <rss><channel>
+              <item><title>orotund</title><merriam:shortdef>full and clear in sound</merriam:shortdef><itunes:summary>adjective // an orotund voice</itunes:summary></item>
+              <item><title>debonair</title><merriam:shortdef>fashionable and confident</merriam:shortdef><itunes:summary>adjective // a debonair host</itunes:summary></item>
+            </channel></rss>
+          `,
+        };
+      }
+      if (url.includes('api.datamuse.com')) {
+        return {
+          ok: true,
+          json: async () => [
+            { word: 'sagacious', defs: ['adj\thaving keen mental discernment and wisdom'] },
+            { word: 'artifice', defs: ['n\tclever or cunning devices used to trick'] },
+            { word: 'cognition', defs: ['n\tthe mental action of acquiring knowledge'] },
+          ],
+        };
+      }
+      if (url.includes('api.dictionaryapi.dev')) {
+        const w = decodeURIComponent(url.split('/').pop());
+        return {
+          ok: true,
+          json: async () => [{
+            word: w,
+            phonetic: `/mock-${w}/`,
+            phonetics: [{ text: `/mock-${w}/`, audio: `https://example.com/${w}.mp3` }],
+            meanings: [{
+              partOfSpeech: 'noun',
+              definitions: [{
+                definition: `Verified dictionary meaning for ${w}.`,
+                example: `Example sentence containing ${w}.`,
+              }],
+            }],
+          }],
+        };
+      }
+      return { ok: false };
+    });
+
+    try {
+      const scraped = await scrapeDailyFiveWords('2099-12-31');
+      expect(scraped.sourceType).toBe('scraped');
+      expect(scraped.words.length).toBe(5);
+      expect(scraped.words[0].phonetic).toContain('/mock-');
+      expect(scraped.words[0].audioUrl).toContain('.mp3');
+      expect(scraped.words[0].meaning.length).toBeGreaterThan(5);
+      expect(scraped.words[2].meaning).toEqual(expect.any(String));
+    } finally {
+      global.fetch = origFetch;
+      if (origAllow === undefined) delete process.env.ALLOW_LIVE_SCRAPE_IN_TEST;
+      else process.env.ALLOW_LIVE_SCRAPE_IN_TEST = origAllow;
+    }
+  });
 });

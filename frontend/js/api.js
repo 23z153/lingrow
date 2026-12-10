@@ -454,6 +454,8 @@ const Api = {
   // Weak Words Lab Module
   getWeakWords() { return this.getCached('/weakwords', 60000); },
   getWeakWordsDue(limit = 5) { return this.getCached(`/weakwords/due?limit=${limit}`, 30000); },
+  getWeakWordsDaily() { return this.get('/weakwords/daily'); },
+  completeDailyWeakWord(payload) { this.invalidateCache('weakwords'); this.invalidateCache('progress'); return this.post('/weakwords/daily/complete', payload); },
   postWeakWordsBulk(payload) { this.invalidateCache('weakwords'); return this.post('/weakwords/bulk', payload); },
   submitWeakWordResult(id, payload) { this.invalidateCache('weakwords'); return this.post(`/weakwords/${id}/result`, payload); },
   deleteWeakWord(id) { this.invalidateCache('weakwords'); return this.del(`/weakwords/${id}`); },
