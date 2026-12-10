@@ -9,6 +9,20 @@ const { canUserAccessLevel, recordActivityCompletion } = require('../services/pr
 
 // Pass mark threshold required to complete a topic and unlock the next topic
 const PASS_PERCENT = 50;
+// Number of random questions drawn from the topic's question bank per test attempt
+const TEST_QUESTION_COUNT = 10;
+
+/**
+ * Picks up to `count` random questions from `pool` using Fisher-Yates shuffle.
+ */
+function pickRandomQuestions(pool, count = TEST_QUESTION_COUNT) {
+  const copy = [...(pool || [])];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, count);
+}
 
 // In-memory cache for static topic metadata (invalidated when topics change)
 let cachedTopicMetadata = null;
@@ -254,11 +268,9 @@ router.get('/:id/test', requireAuth, async (req, res) => {
       });
     }
 
-    // Select questions from topic question pool
-    let questions = [...(topic.questions || [])];
-    if (questions.length > 50) {
-      questions = questions.slice(0, 50);
-    }
+    // Pick 10 random questions from the topic's question pool for each test/retake
+    const totalPoolCount = (topic.questions || []).length;
+    const questions = pickRandomQuestions(topic.questions, TEST_QUESTION_COUNT);
 
     const testQuestions = questions.map((q, idx) => ({
       _id: q._id,
@@ -267,6 +279,8 @@ router.get('/:id/test', requireAuth, async (req, res) => {
       options: q.options,
     }));
 
+    // Prevent browser caching so retakes always fetch a fresh random draw
+    res.set('Cache-Control', 'no-store');
     res.json({
       topicId: topic._id,
       order: topic.topicId,
@@ -277,6 +291,7 @@ router.get('/:id/test', requireAuth, async (req, res) => {
       description: topic.description,
       ruleSummary: topic.ruleSummary,
       passPercent: PASS_PERCENT,
+      questionBankTotal: totalPoolCount,
       totalQuestions: testQuestions.length,
       questions: testQuestions,
     });
@@ -410,6 +425,9 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
       passPercent: PASS_PERCENT,
     };
 
+    const currentIdx = allTopics.findIndex((t) => toIdString(t._id) === tidStr);
+    const nextTopicDoc = currentIdx !== -1 && currentIdx + 1 < allTopics.length ? allTopics[currentIdx + 1] : null;
+
     res.json({
       attempt,
       evaluatedAnswers,
@@ -421,6 +439,12 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
       isCompleted: passed || wasAlreadyCompleted,
       passPercent: PASS_PERCENT,
       progress: progressSummary,
+      nextTopic: nextTopicDoc ? {
+        _id: nextTopicDoc._id,
+        topicId: nextTopicDoc.topicId,
+        title: nextTopicDoc.title,
+        unlocked: passed || wasAlreadyCompleted,
+      } : null,
       message: passed
         ? (wasAlreadyCompleted ? 'Topic retake completed!' : 'Congratulations! Topic completed and next topic unlocked!')
         : `Score ${score}%. Need ${PASS_PERCENT}% to unlock the next topic. Retry`,
@@ -432,4 +456,5 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
 
 module.exports = router;
 module.exports.PASS_PERCENT = PASS_PERCENT;
+module.exports.TEST_QUESTION_COUNT = TEST_QUESTION_COUNT;
 module.exports.invalidateTopicCache = invalidateTopicCache;

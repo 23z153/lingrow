@@ -242,40 +242,35 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
     </tr>
   `).join('');
 
-  const grammarRowsHtml = grammarTopics.map(t => `
-    <tr class="tr-hover">
-      <td><strong>${esc(t.title)}</strong></td>
-      <td><span class="pill sprout" style="font-size:11px">${esc(t.category)}</span></td>
-      <td><span class="pill voice" style="font-size:10.5px">${t.level}</span></td>
-      <td>${t.videoUrl ? `<span class="pill emerald" style="font-size:10.5px">📹 Video Attached</span>` : `<span style="color:var(--color-text-muted);font-size:12px">No video</span>`}</td>
-      <td><strong>${t.questions.length} MCQs</strong></td>
-      <td class="row gap-xs">
-        <button class="btn btn-primary btn-sm" data-manage-qb="${t._id}">Manage Question Bank</button>
-        <button class="btn btn-ghost btn-sm" data-edit-topic="${t._id}">Edit</button>
-        <button class="btn btn-danger btn-sm" data-delete-topic="${t._id}">Delete</button>
-      </td>
-    </tr>
-  `).join('');
+  const ADMIN_PAGE_SIZE = 25;
+  let adminCurrentPage = mount._adminTopicsPage || 1;
 
   mount.innerHTML = `
     <!-- Beginner Topics & Question Bank Manager -->
     <div class="card" style="margin-bottom:20px;border-left:4px solid var(--color-success)">
-      <div class="row" style="margin-bottom:12px;align-items:center">
-        <div>
-          <div class="section-title" style="margin-bottom:2px">${ICONS.book} Beginner &amp; Grammar Topics &amp; 10-Question Bank Manager</div>
-          <div style="font-size:12.5px;color:var(--color-text-muted)">Manage topics (Tenses, Articles, Prepositions, etc.), video URLs, descriptions, and 4-option MCQ Question Banks.</div>
+      <div class="row" style="margin-bottom:14px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <div style="flex:1;min-width:240px">
+          <div class="section-title" style="margin-bottom:2px">${ICONS.book} Beginner &amp; Grammar Topics &amp; Question Bank Manager</div>
+          <div style="font-size:12.5px;color:var(--color-text-muted)">Manage topics, video URLs, descriptions, and MCQ Question Banks.</div>
         </div>
-        <div class="spacer"></div>
         <button class="btn btn-primary btn-sm" id="admin-add-grammar-topic-btn">+ Add New Topic</button>
       </div>
       <div class="table-wrap">
-        <table>
+        <table style="min-width:680px">
           <thead>
-            <tr><th>Topic Title</th><th>Category</th><th>Level</th><th>Video Status</th><th>Question Bank</th><th>Actions</th></tr>
+            <tr>
+              <th>Topic Title</th>
+              <th>Category</th>
+              <th>Level</th>
+              <th>Video</th>
+              <th>Questions</th>
+              <th>Actions</th>
+            </tr>
           </thead>
-          <tbody>${grammarRowsHtml || '<tr><td colspan="6">No topics found. Click "+ Add New Topic" to create one.</td></tr>'}</tbody>
+          <tbody id="admin-grammar-tbody"></tbody>
         </table>
       </div>
+      <div id="admin-grammar-pagination"></div>
     </div>
 
     <div class="card" style="margin-bottom:20px;border-left:4px solid var(--color-primary);background:var(--color-primary-soft)">
@@ -346,32 +341,125 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
     <div id="admin-modal-root"></div>
   `;
 
-  // Attach Topic Management Handlers
-  $('#admin-add-grammar-topic-btn').onclick = () => openTopicEditModal(null, () => setView('a-content'));
+  // Render paginated Admin Grammar Topics (25 per page)
+  function getAdminPaginationPages(active, total) {
+    if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+    if (active <= 4) return [1, 2, 3, 4, 5, '...', total];
+    if (active >= total - 3) return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+    return [1, '...', active - 1, active, active + 1, '...', total];
+  }
 
-  mount.querySelectorAll('[data-edit-topic]').forEach(btn => {
-    btn.onclick = () => {
-      const t = grammarTopics.find(x => x._id === btn.dataset.editTopic);
-      if (t) openTopicEditModal(t, () => setView('a-content'));
-    };
-  });
+  function renderAdminTopicsPage() {
+    const tbody = mount.querySelector('#admin-grammar-tbody');
+    const pagWrap = mount.querySelector('#admin-grammar-pagination');
+    if (!tbody || !pagWrap) return;
 
-  mount.querySelectorAll('[data-delete-topic]').forEach(btn => {
-    btn.onclick = async () => {
-      if (!confirm('Are you sure you want to delete this topic and its question bank?')) return;
-      try {
-        await Api.adminDeleteGrammarTopic(btn.dataset.deleteTopic);
-        toast('Topic deleted successfully');
-        setView('a-content');
-      } catch (err) { apiError(err); }
-    };
-  });
+    const totalTopics = grammarTopics.length;
+    const totalPages = Math.max(1, Math.ceil(totalTopics / ADMIN_PAGE_SIZE));
+    if (adminCurrentPage > totalPages) adminCurrentPage = totalPages;
+    if (adminCurrentPage < 1) adminCurrentPage = 1;
+    mount._adminTopicsPage = adminCurrentPage;
 
-  mount.querySelectorAll('[data-manage-qb]').forEach(btn => {
-    btn.onclick = () => {
-      const t = grammarTopics.find(x => x._id === btn.dataset.manageQb);
-      if (t) openQuestionBankModal(t, () => setView('a-content'));
+    const startIdx = (adminCurrentPage - 1) * ADMIN_PAGE_SIZE;
+    const visibleTopics = grammarTopics.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
+
+    tbody.innerHTML = visibleTopics.length
+      ? visibleTopics.map(t => `
+          <tr class="tr-hover">
+            <td style="padding:10px 12px"><strong>${esc(t.title)}</strong></td>
+            <td style="padding:10px 12px"><span class="pill sprout" style="font-size:10.5px">${esc(t.category)}</span></td>
+            <td style="padding:10px 12px"><span class="pill voice" style="font-size:10.5px">${t.level}</span></td>
+            <td style="padding:10px 12px">${t.videoUrl ? `<span class="pill emerald" style="font-size:10.5px">📹 Video</span>` : `<span style="color:var(--color-text-muted);font-size:12px">No video</span>`}</td>
+            <td style="padding:10px 12px;white-space:nowrap"><strong>${t.questions ? t.questions.length : (t.questionCount || 0)} MCQs</strong></td>
+            <td style="padding:10px 12px">
+              <div class="row gap-xs" style="flex-wrap:nowrap">
+                <button class="btn btn-primary btn-xs" data-manage-qb="${t._id}">Questions</button>
+                <button class="btn btn-ghost btn-xs" data-edit-topic="${t._id}">Edit</button>
+                <button class="btn btn-danger btn-xs" data-delete-topic="${t._id}">Delete</button>
+              </div>
+            </td>
+          </tr>
+        `).join('')
+      : '<tr><td colspan="6">No topics found. Click "+ Add New Topic" to create one.</td></tr>';
+
+    const pageBtnsHtml = getAdminPaginationPages(adminCurrentPage, totalPages).map(item => {
+      if (item === '...') {
+        return `<span style="padding:0 4px;font-size:13px;color:var(--color-text-muted);user-select:none">&hellip;</span>`;
+      }
+      const isActive = item === adminCurrentPage;
+      return `
+        <button
+          type="button"
+          class="btn btn-xs ${isActive ? 'btn-primary' : 'btn-ghost'} admin-topic-page-btn"
+          data-page="${item}"
+          style="min-width:32px;height:30px;padding:0 8px;${isActive ? '' : 'border:1px solid var(--color-border);'}"
+        >${item}</button>
+      `;
+    }).join('');
+
+    pagWrap.innerHTML = totalTopics > 0 ? `
+      <div class="row" style="margin-top:14px;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap">
+        <span style="font-size:12.5px;color:var(--color-text-muted)">
+          Showing <strong>${startIdx + 1}&ndash;${startIdx + visibleTopics.length}</strong> of <strong>${totalTopics}</strong> topics (Page ${adminCurrentPage} of ${totalPages})
+        </span>
+        ${totalPages > 1 ? `
+          <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn btn-xs btn-ghost" id="admin-topics-prev" ${adminCurrentPage === 1 ? 'disabled' : ''} style="border:1px solid var(--color-border)">&larr; Prev</button>
+            ${pageBtnsHtml}
+            <button type="button" class="btn btn-xs btn-ghost" id="admin-topics-next" ${adminCurrentPage === totalPages ? 'disabled' : ''} style="border:1px solid var(--color-border)">Next &rarr;</button>
+          </div>
+        ` : ''}
+      </div>
+    ` : '';
+
+    const goToAdminPage = (pageNum) => {
+      const target = Math.min(totalPages, Math.max(1, pageNum));
+      if (target === adminCurrentPage) return;
+      adminCurrentPage = target;
+      renderAdminTopicsPage();
+      mount.scrollIntoView({ behavior: 'smooth', block: 'start' });
     };
+
+    pagWrap.querySelectorAll('.admin-topic-page-btn').forEach(btn => {
+      btn.onclick = () => goToAdminPage(parseInt(btn.dataset.page, 10));
+    });
+    const prevBtn = pagWrap.querySelector('#admin-topics-prev');
+    if (prevBtn) prevBtn.onclick = () => goToAdminPage(adminCurrentPage - 1);
+    const nextBtn = pagWrap.querySelector('#admin-topics-next');
+    if (nextBtn) nextBtn.onclick = () => goToAdminPage(adminCurrentPage + 1);
+
+    tbody.querySelectorAll('[data-edit-topic]').forEach(btn => {
+      btn.onclick = () => {
+        const t = grammarTopics.find(x => x._id === btn.dataset.editTopic);
+        if (t) openTopicEditModal(t, () => setView('a-content'));
+      };
+    });
+
+    tbody.querySelectorAll('[data-delete-topic]').forEach(btn => {
+      btn.onclick = async () => {
+        if (!confirm('Are you sure you want to delete this topic and its question bank?')) return;
+        try {
+          await Api.adminDeleteGrammarTopic(btn.dataset.deleteTopic);
+          toast('Topic deleted successfully');
+          setView('a-content');
+        } catch (err) { apiError(err); }
+      };
+    });
+
+    tbody.querySelectorAll('[data-manage-qb]').forEach(btn => {
+      btn.onclick = () => {
+        const t = grammarTopics.find(x => x._id === btn.dataset.manageQb);
+        if (t) openQuestionBankModal(t, () => setView('a-content'));
+      };
+    });
+  }
+
+  renderAdminTopicsPage();
+
+  // Attach Topic Management Handler (single button)
+  $('#admin-add-grammar-topic-btn').onclick = () => openTopicEditModal(null, () => {
+    mount._adminTopicsPage = 1;
+    setView('a-content');
   });
 
   $('#qb-run-scraper-btn').onclick = async () => {
@@ -408,7 +496,50 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
   };
 };
 
-/* Modal helper for creating/editing beginner topics */
+function normalizeClientQuestion(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { question: '', options: ['', '', '', ''], correctAnswer: 0, explanation: '' };
+  }
+  const question = String(raw.question ?? raw.questionText ?? raw.prompt ?? raw.text ?? '').trim();
+  const options = Array.isArray(raw.options)
+    ? [0, 1, 2, 3].map((i) => String(raw.options[i] ?? '').trim())
+    : [
+        raw.optionA ?? raw.option1 ?? raw.a ?? raw.A,
+        raw.optionB ?? raw.option2 ?? raw.b ?? raw.B,
+        raw.optionC ?? raw.option3 ?? raw.c ?? raw.C,
+        raw.optionD ?? raw.option4 ?? raw.d ?? raw.D,
+      ].map((o) => String(o ?? '').trim());
+
+  let correctAnswer = 0;
+  const rawAns = raw.correctAnswer ?? raw.correct_answer ?? raw.correctOption ?? raw.answer ?? raw.correct;
+  if (typeof rawAns === 'number' && Number.isInteger(rawAns) && rawAns >= 0 && rawAns <= 3) {
+    correctAnswer = rawAns;
+  } else if (rawAns !== undefined && rawAns !== null) {
+    const s = String(rawAns).trim();
+    if (/^[0-3]$/.test(s)) {
+      correctAnswer = Number(s);
+    } else {
+      const m = s.match(/^(?:option\s+)?([a-d])$/i);
+      if (m) {
+        correctAnswer = ['A', 'B', 'C', 'D'].indexOf(m[1].toUpperCase());
+      } else {
+        const idx = options.findIndex((o) => o.toLowerCase() === s.toLowerCase());
+        if (idx >= 0) correctAnswer = idx;
+      }
+    }
+  }
+
+  return {
+    ...(raw.questionId ? { questionId: String(raw.questionId).trim() } : {}),
+    question,
+    options,
+    correctAnswer,
+    explanation: String(raw.explanation ?? raw.rationale ?? raw.reason ?? '').trim(),
+    ...(raw.source ? { source: raw.source } : {}),
+  };
+}
+
+/* Modal helper for creating/editing grammar topics (with JSON upload & editable preview) */
 function openTopicEditModal(topic, onSave) {
   const isEdit = !!topic;
   const categories = [
@@ -421,70 +552,411 @@ function openTopicEditModal(topic, onSave) {
     'Common Beginner Errors'
   ];
 
+  // State for create mode (single or multi-topic) + editable preview phase
+  let previewTopics = null;     // Array of { title, category, level, description, ruleSummary, videoUrl, unit, topicId, questions: [...] } when multi-topic
+  let activePreviewTopicIdx = 0;
+  let queuedQuestions = [];     // Normalized editable questions for single topic
+  let fileTopicMeta = {};       // Optional unit/topicId preserved from uploaded file
+  let activePhase = 'details';  // 'details' | 'preview'
+
   openModal(`
-    <h3 style="margin-bottom:16px">${isEdit ? 'Edit Beginner Topic' : 'Create New Beginner Topic'}</h3>
-    <div class="col gap-md">
-      <div>
-        <label class="field-label">Topic Title</label>
-        <input type="text" id="mt-title" value="${esc(topic?.title || '')}" placeholder="e.g. Mastering Tenses: Present, Past & Future">
+    <div style="display:flex;flex-direction:column;max-height:82vh;margin:-24px;">
+      <!-- Sticky Header -->
+      <div style="padding:18px 56px 14px 24px;border-bottom:1px solid var(--color-border);background:var(--color-surface);flex-shrink:0">
+        <h3 style="margin:0 0 6px 0">${isEdit ? 'Edit Grammar Topic' : 'Add New Topic &amp; Questions'}</h3>
+        ${!isEdit ? `
+          <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn btn-xs btn-primary" id="mt-tab-details">1. Topic &amp; File Upload</button>
+            <button type="button" class="btn btn-xs btn-ghost" id="mt-tab-preview" style="border:1px solid var(--color-border)">2. Preview &amp; Edit Questions (<span id="mt-tab-q-count">0</span>)</button>
+          </div>
+        ` : ''}
       </div>
-      <div class="row gap-md">
-        <div style="flex:1">
-          <label class="field-label">Category</label>
-          <select id="mt-category">
-            ${categories.map(c => `<option value="${c}" ${topic?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
-          </select>
+
+      <!-- Scrollable Middle Body -->
+      <div style="padding:18px 24px;overflow-y:auto;flex:1;min-height:0" id="mt-modal-scroll-body">
+        <!-- PHASE 1: TOPIC DETAILS & FILE UPLOAD -->
+        <div id="mt-phase-details" class="col gap-md">
+          ${!isEdit ? `
+            <div class="card col gap-xs" style="padding:14px;background:var(--color-gem-soft);border:1px dashed var(--color-gem)">
+              <div style="font-size:13.5px;font-weight:700;color:var(--color-gem-text)">Upload Topic &amp; Questions File (.json / .csv / .txt)</div>
+              <div style="font-size:12px;color:var(--color-text-muted);line-height:1.45">
+                Select a <strong>.json</strong> file (or CSV/TXT). All questions in the file will be parsed so you can preview and edit every question before saving.
+              </div>
+              <input type="file" id="mt-upload-file" accept=".json,application/json,.csv,text/csv,.tsv,.txt,.md">
+              <div id="mt-upload-status" style="font-size:12.5px;font-weight:600;color:var(--color-text-muted)"></div>
+              <div id="mt-upload-cta" style="display:none;margin-top:4px">
+                <button type="button" class="btn btn-primary btn-xs" id="mt-upload-preview-btn">Preview &amp; Edit Questions &rarr;</button>
+              </div>
+            </div>
+          ` : ''}
+
+          <div id="mt-single-topic-fields" class="col gap-md">
+            <div>
+              <label class="field-label">Topic Title</label>
+              <input type="text" id="mt-title" value="${esc(topic?.title || '')}" placeholder="e.g. Mastering Tenses: Present, Past & Future">
+            </div>
+            <div class="row gap-md">
+              <div style="flex:1">
+                <label class="field-label">Category</label>
+                <select id="mt-category">
+                  ${categories.map(c => `<option value="${c}" ${topic?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
+                  ${topic?.category && !categories.includes(topic.category) ? `<option value="${esc(topic.category)}" selected>${esc(topic.category)}</option>` : ''}
+                </select>
+              </div>
+              <div style="flex:1">
+                <label class="field-label">Level</label>
+                <select id="mt-level">
+                  <option value="Beginner" ${topic?.level === 'Beginner' ? 'selected' : ''}>Beginner</option>
+                  <option value="Intermediate" ${topic?.level === 'Intermediate' ? 'selected' : ''}>Intermediate</option>
+                  <option value="Advanced" ${topic?.level === 'Advanced' ? 'selected' : ''}>Advanced</option>
+                </select>
+              </div>
+            </div>
+            <div>
+              <label class="field-label">Video URL (YouTube embed or watch link)</label>
+              <input type="text" id="mt-video" value="${esc(topic?.videoUrl || '')}" placeholder="https://www.youtube.com/embed/84jVz0D-KkY">
+            </div>
+            <div>
+              <label class="field-label">Topic Description</label>
+              <textarea id="mt-description" rows="2" placeholder="Overview of topic, learning objectives, and scope…">${esc(topic?.description || '')}</textarea>
+            </div>
+            <div>
+              <label class="field-label">Rule Summary &amp; Grammar Tips</label>
+              <textarea id="mt-rules" rows="2" placeholder="Key rules, examples, and bullet points…">${esc(topic?.ruleSummary || '')}</textarea>
+            </div>
+          </div>
         </div>
-        <div style="flex:1">
-          <label class="field-label">Level</label>
-          <select id="mt-level">
-            <option value="Beginner" ${topic?.level === 'Beginner' ? 'selected' : ''}>Beginner</option>
-            <option value="Intermediate" ${topic?.level === 'Intermediate' ? 'selected' : ''}>Intermediate</option>
-            <option value="Advanced" ${topic?.level === 'Advanced' ? 'selected' : ''}>Advanced</option>
-          </select>
+
+        <!-- PHASE 2: EDITABLE PREVIEW OF ALL PARSED / MANUAL QUESTIONS -->
+        <div id="mt-phase-preview" class="col gap-sm" style="display:none">
+          <div class="row" style="align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--color-border)">
+            <div id="mt-preview-summary" style="font-size:13px;font-weight:700;color:var(--color-text)"></div>
+            <div class="row gap-xs" style="align-items:center">
+              <select id="mt-preview-topic-select" style="display:none;max-width:220px;font-size:12.5px"></select>
+              <button type="button" class="btn btn-secondary btn-xs" id="mt-preview-add-q-btn">+ Add Question</button>
+            </div>
+          </div>
+          <div id="mt-preview-list" class="col gap-sm"></div>
         </div>
       </div>
-      <div>
-        <label class="field-label">Video URL (YouTube embed or watch link)</label>
-        <input type="text" id="mt-video" value="${esc(topic?.videoUrl || '')}" placeholder="https://www.youtube.com/embed/84jVz0D-KkY">
+
+      <!-- Sticky Footer -->
+      <div style="padding:14px 24px;border-top:1px solid var(--color-border);background:var(--color-surface);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;flex-shrink:0">
+        <div>
+          ${!isEdit ? `
+            <button type="button" class="btn btn-outline btn-sm" id="mt-toggle-phase-btn">Preview &amp; Edit Questions (0)</button>
+          ` : ''}
+        </div>
+        <div class="row gap-sm" style="align-items:center">
+          <button type="button" class="btn btn-ghost btn-sm" id="mt-cancel-btn">Cancel</button>
+          <button type="button" class="btn btn-primary btn-sm" id="mt-save-btn">${isEdit ? 'Save Changes' : 'Create Topic &amp; Save'}</button>
+        </div>
       </div>
-      <div>
-        <label class="field-label">Topic Description</label>
-        <textarea id="mt-description" rows="3" placeholder="Overview of topic, learning objectives, and scope…">${esc(topic?.description || '')}</textarea>
-      </div>
-      <div>
-        <label class="field-label">Rule Summary &amp; Grammar Tips</label>
-        <textarea id="mt-rules" rows="3" placeholder="Key rules, examples, and bullet points…">${esc(topic?.ruleSummary || '')}</textarea>
-      </div>
-      <button class="btn btn-primary" id="mt-save-btn" style="margin-top:10px">${isEdit ? 'Save Changes' : 'Create Topic'}</button>
     </div>
   `, () => {
-    $('#mt-save-btn').onclick = async () => {
-      const payload = {
-        title: $('#mt-title').value.trim(),
-        category: $('#mt-category').value,
-        level: $('#mt-level').value,
-        videoUrl: $('#mt-video').value.trim(),
-        description: $('#mt-description').value.trim(),
-        ruleSummary: $('#mt-rules').value.trim(),
-      };
-      if (!payload.title || !payload.description || !payload.ruleSummary) {
-        toast('Title, Description and Rule Summary are required', 'amber');
+    const getTotalQuestionsCount = () => {
+      if (previewTopics && previewTopics.length > 1) {
+        return previewTopics.reduce((sum, t) => sum + (t.questions ? t.questions.length : 0), 0);
+      }
+      return queuedQuestions.length;
+    };
+
+    const getActiveQuestionsList = () => {
+      if (previewTopics && previewTopics.length > 1) {
+        const t = previewTopics[activePreviewTopicIdx];
+        return t ? t.questions : [];
+      }
+      return queuedQuestions;
+    };
+
+    const updateCounts = () => {
+      const total = getTotalQuestionsCount();
+      const tabCnt = $('#mt-tab-q-count');
+      if (tabCnt) tabCnt.textContent = String(total);
+      const toggleBtn = $('#mt-toggle-phase-btn');
+      if (toggleBtn) {
+        toggleBtn.textContent = activePhase === 'details'
+          ? `Preview & Edit Questions (${total})`
+          : '← Back to Topic Details';
+      }
+    };
+
+    const renderEditablePreview = () => {
+      const listEl = $('#mt-preview-list');
+      const summaryEl = $('#mt-preview-summary');
+      const topicSelectEl = $('#mt-preview-topic-select');
+      if (!listEl || !summaryEl) return;
+
+      if (previewTopics && previewTopics.length > 1 && topicSelectEl) {
+        topicSelectEl.style.display = 'inline-block';
+        topicSelectEl.innerHTML = previewTopics.map((t, i) =>
+          `<option value="${i}" ${i === activePreviewTopicIdx ? 'selected' : ''}>${i + 1}. ${esc(t.title)} (${t.questions.length} Qs)</option>`
+        ).join('');
+        topicSelectEl.onchange = () => {
+          activePreviewTopicIdx = parseInt(topicSelectEl.value, 10) || 0;
+          renderEditablePreview();
+        };
+      } else if (topicSelectEl) {
+        topicSelectEl.style.display = 'none';
+      }
+
+      const activeList = getActiveQuestionsList();
+      const activeTitle = previewTopics && previewTopics.length > 1
+        ? previewTopics[activePreviewTopicIdx]?.title
+        : ($('#mt-title')?.value.trim() || 'New Topic');
+
+      summaryEl.innerHTML = `Editable Preview: <strong>${esc(activeTitle)}</strong> — ${activeList.length} Question${activeList.length === 1 ? '' : 's'}`;
+
+      if (!activeList.length) {
+        listEl.innerHTML = `
+          <div class="card" style="padding:20px;text-align:center;color:var(--color-text-muted);font-size:13px">
+            No questions parsed or added yet. Upload a JSON/CSV/TXT file on Step 1 or click <strong>+ Add Question</strong> above.
+          </div>
+        `;
         return;
       }
+
+      listEl.innerHTML = activeList.map((q, idx) => `
+        <div class="card col gap-xs" data-pq-idx="${idx}" style="padding:12px 14px;background:var(--color-surface-2);border-left:3px solid var(--color-primary)">
+          <div class="row gap-xs" style="align-items:center;justify-content:space-between">
+            <span class="pill voice" style="font-size:10.5px">Question ${idx + 1} of ${activeList.length}</span>
+            <button type="button" class="btn btn-danger btn-xs" data-pq-del="${idx}">Remove</button>
+          </div>
+          <input type="text" class="pq-question" data-pq-idx="${idx}" value="${esc(q.question || '')}" placeholder="Question text" style="font-weight:600;font-size:13.5px">
+          <div class="grid grid-2" style="gap:6px">
+            ${[0, 1, 2, 3].map(oIdx => `
+              <div class="row gap-xs" style="align-items:center">
+                <span style="font-size:12px;font-weight:700;width:18px;color:var(--color-text-muted)">${['A', 'B', 'C', 'D'][oIdx]}</span>
+                <input type="text" class="pq-opt" data-pq-idx="${idx}" data-opt-idx="${oIdx}" value="${esc((q.options && q.options[oIdx]) || '')}" placeholder="Option ${['A', 'B', 'C', 'D'][oIdx]}" style="flex:1;font-size:13px">
+              </div>
+            `).join('')}
+          </div>
+          <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
+            <label style="font-size:12px;font-weight:600;color:var(--color-text-muted)">Correct:</label>
+            <select class="pq-correct" data-pq-idx="${idx}" style="width:120px;font-size:12.5px">
+              ${[0, 1, 2, 3].map(oIdx => `<option value="${oIdx}" ${Number(q.correctAnswer) === oIdx ? 'selected' : ''}>Option ${['A', 'B', 'C', 'D'][oIdx]}</option>`).join('')}
+            </select>
+            <input type="text" class="pq-exp" data-pq-idx="${idx}" value="${esc(q.explanation || '')}" placeholder="Explanation (optional)" style="flex:1;min-width:180px;font-size:12.5px">
+          </div>
+        </div>
+      `).join('');
+
+      listEl.querySelectorAll('.pq-question').forEach(inp => {
+        inp.oninput = () => {
+          const i = parseInt(inp.dataset.pqIdx, 10);
+          if (activeList[i]) activeList[i].question = inp.value;
+        };
+      });
+      listEl.querySelectorAll('.pq-opt').forEach(inp => {
+        inp.oninput = () => {
+          const i = parseInt(inp.dataset.pqIdx, 10);
+          const o = parseInt(inp.dataset.optIdx, 10);
+          if (activeList[i]) {
+            if (!Array.isArray(activeList[i].options)) activeList[i].options = ['', '', '', ''];
+            activeList[i].options[o] = inp.value;
+          }
+        };
+      });
+      listEl.querySelectorAll('.pq-correct').forEach(sel => {
+        sel.onchange = () => {
+          const i = parseInt(sel.dataset.pqIdx, 10);
+          if (activeList[i]) activeList[i].correctAnswer = parseInt(sel.value, 10);
+        };
+      });
+      listEl.querySelectorAll('.pq-exp').forEach(inp => {
+        inp.oninput = () => {
+          const i = parseInt(inp.dataset.pqIdx, 10);
+          if (activeList[i]) activeList[i].explanation = inp.value;
+        };
+      });
+      listEl.querySelectorAll('[data-pq-del]').forEach(btn => {
+        btn.onclick = () => {
+          const i = parseInt(btn.dataset.pqDel, 10);
+          activeList.splice(i, 1);
+          updateCounts();
+          renderEditablePreview();
+        };
+      });
+    };
+
+    const setPhase = (phase) => {
+      activePhase = phase;
+      const detailsPane = $('#mt-phase-details');
+      const previewPane = $('#mt-phase-preview');
+      const tabDetails = $('#mt-tab-details');
+      const tabPreview = $('#mt-tab-preview');
+      const scrollBody = $('#mt-modal-scroll-body');
+
+      if (phase === 'preview') {
+        if (detailsPane) detailsPane.style.display = 'none';
+        if (previewPane) previewPane.style.display = 'flex';
+        if (tabDetails) { tabDetails.classList.remove('btn-primary'); tabDetails.classList.add('btn-ghost'); tabDetails.style.border = '1px solid var(--color-border)'; }
+        if (tabPreview) { tabPreview.classList.remove('btn-ghost'); tabPreview.classList.add('btn-primary'); tabPreview.style.border = 'none'; }
+        renderEditablePreview();
+      } else {
+        if (detailsPane) detailsPane.style.display = 'flex';
+        if (previewPane) previewPane.style.display = 'none';
+        if (tabDetails) { tabDetails.classList.remove('btn-ghost'); tabDetails.classList.add('btn-primary'); tabDetails.style.border = 'none'; }
+        if (tabPreview) { tabPreview.classList.remove('btn-primary'); tabPreview.classList.add('btn-ghost'); tabPreview.style.border = '1px solid var(--color-border)'; }
+      }
+      if (scrollBody) scrollBody.scrollTop = 0;
+      updateCounts();
+    };
+
+    $('#mt-cancel-btn').onclick = closeModal;
+
+    if (!isEdit) {
+      const tabDetails = $('#mt-tab-details');
+      const tabPreview = $('#mt-tab-preview');
+      const toggleBtn = $('#mt-toggle-phase-btn');
+      if (tabDetails) tabDetails.onclick = () => setPhase('details');
+      if (tabPreview) tabPreview.onclick = () => setPhase('preview');
+      if (toggleBtn) toggleBtn.onclick = () => setPhase(activePhase === 'details' ? 'preview' : 'details');
+
+      const addPreviewQBtn = $('#mt-preview-add-q-btn');
+      if (addPreviewQBtn) {
+        addPreviewQBtn.onclick = () => {
+          const activeList = getActiveQuestionsList();
+          activeList.push({ question: '', options: ['', '', '', ''], correctAnswer: 0, explanation: '' });
+          updateCounts();
+          renderEditablePreview();
+          const scrollBody = $('#mt-modal-scroll-body');
+          if (scrollBody) scrollBody.scrollTop = scrollBody.scrollHeight;
+        };
+      }
+
+      const fileInput = $('#mt-upload-file');
+      if (fileInput) {
+        fileInput.onchange = async () => {
+          const file = fileInput.files[0];
+          const statusEl = $('#mt-upload-status');
+          if (!file) return;
+          try {
+            statusEl.style.color = 'var(--color-text-muted)';
+            statusEl.textContent = 'Parsing entire file…';
+            const parsed = await parseTopicUploadFile(file);
+            if (!parsed.topics || !parsed.topics.length) {
+              throw new Error('Could not find topic or question entries in this file');
+            }
+
+            if (parsed.topics.length > 1) {
+              previewTopics = parsed.topics.map(t => ({
+                ...t,
+                questions: (t.questions || []).map(normalizeClientQuestion),
+              }));
+              activePreviewTopicIdx = 0;
+              queuedQuestions = [];
+              fileTopicMeta = {};
+              const totalQs = previewTopics.reduce((acc, t) => acc + t.questions.length, 0);
+              statusEl.style.color = 'var(--color-success-text)';
+              statusEl.textContent = `Parsed ${previewTopics.length} topics and all ${totalQs} questions. Click "Preview & Edit Questions (${totalQs})" to review or edit before saving.`;
+              const singleFields = $('#mt-single-topic-fields');
+              if (singleFields) singleFields.style.display = 'none';
+            } else {
+              previewTopics = null;
+              const singleFields = $('#mt-single-topic-fields');
+              if (singleFields) singleFields.style.display = 'flex';
+              const tData = parsed.topics[0];
+              queuedQuestions = (Array.isArray(tData.questions) ? tData.questions : []).map(normalizeClientQuestion);
+              fileTopicMeta = {
+                ...(tData.unit ? { unit: tData.unit } : {}),
+                ...(tData.topicId ? { topicId: tData.topicId } : {}),
+              };
+
+              if (tData.title) $('#mt-title').value = tData.title;
+              if (tData.category) {
+                const catSelect = $('#mt-category');
+                const matchedOpt = Array.from(catSelect.options).find(o => o.value.toLowerCase() === tData.category.toLowerCase());
+                if (matchedOpt) {
+                  catSelect.value = matchedOpt.value;
+                } else {
+                  const opt = document.createElement('option');
+                  opt.value = tData.category;
+                  opt.textContent = tData.category;
+                  catSelect.appendChild(opt);
+                  catSelect.value = tData.category;
+                }
+              }
+              if (tData.level && ['Beginner', 'Intermediate', 'Advanced'].includes(tData.level)) {
+                $('#mt-level').value = tData.level;
+              }
+              if (tData.videoUrl) $('#mt-video').value = tData.videoUrl;
+              if (tData.description) $('#mt-description').value = tData.description;
+              if (tData.ruleSummary) $('#mt-rules').value = tData.ruleSummary;
+
+              statusEl.style.color = 'var(--color-success-text)';
+              statusEl.textContent = `Parsed topic "${tData.title || $('#mt-title').value}" with all ${queuedQuestions.length} questions.`;
+            }
+            const ctaWrap = $('#mt-upload-cta');
+            const ctaBtn = $('#mt-upload-preview-btn');
+            if (ctaWrap && ctaBtn) {
+              ctaWrap.style.display = 'block';
+              ctaBtn.textContent = `Preview & Edit All ${getTotalQuestionsCount()} Questions →`;
+              ctaBtn.onclick = () => setPhase('preview');
+            }
+            updateCounts();
+          } catch (err) {
+            previewTopics = null;
+            const ctaWrap = $('#mt-upload-cta');
+            if (ctaWrap) ctaWrap.style.display = 'none';
+            statusEl.style.color = 'var(--color-error-text)';
+            statusEl.textContent = err.message || 'Failed to parse uploaded file.';
+            updateCounts();
+          }
+        };
+      }
+    }
+
+    $('#mt-save-btn').onclick = async () => {
+      const saveBtn = $('#mt-save-btn');
       try {
+        if (!isEdit && previewTopics && previewTopics.length > 1) {
+          saveBtn.disabled = true;
+          saveBtn.textContent = 'Importing topics…';
+          const res = await Api.adminImportGrammarTopics({ topics: previewTopics });
+          toast(`Imported ${res.createdTopicsCount} topics and ${res.createdQuestionsCount} questions!`, 'sprout');
+          closeModal();
+          if (onSave) onSave();
+          return;
+        }
+
+        const title = $('#mt-title').value.trim();
+        const category = $('#mt-category').value;
+        const payload = {
+          title,
+          category,
+          level: $('#mt-level').value,
+          videoUrl: $('#mt-video').value.trim(),
+          description: $('#mt-description').value.trim() || (title ? `Practice questions and exercises on ${title} (${category}).` : ''),
+          ruleSummary: $('#mt-rules').value.trim() || (title ? `Core principles and usage guidelines for ${title}.` : ''),
+          ...fileTopicMeta,
+          ...(!isEdit && queuedQuestions.length ? { questions: queuedQuestions } : {}),
+        };
+        if (!payload.title) {
+          toast('Topic Title is required', 'amber');
+          setPhase('details');
+          return;
+        }
+        saveBtn.disabled = true;
+        saveBtn.textContent = isEdit ? 'Saving…' : 'Creating…';
+
         if (isEdit) {
           await Api.adminUpdateGrammarTopic(topic._id, payload);
           toast('Topic updated successfully');
         } else {
-          await Api.adminCreateGrammarTopic(payload);
-          toast('Topic created successfully');
+          const created = await Api.adminCreateGrammarTopic(payload);
+          const qCreated = created.questions ? created.questions.length : 0;
+          toast(`Topic "${created.title}" created${qCreated ? ` with ${qCreated} questions` : ''}!`, 'sprout');
         }
         closeModal();
         if (onSave) onSave();
-      } catch (err) { apiError(err); }
+      } catch (err) {
+        saveBtn.disabled = false;
+        saveBtn.textContent = isEdit ? 'Save Changes' : 'Create Topic & Save';
+        apiError(err);
+      }
     };
-  });
+  }, { maxWidth: '820px', width: '92vw', overflow: 'hidden' });
 }
 
 /* Modal helper for managing Question Bank for a topic */
@@ -509,8 +981,8 @@ function openQuestionBankModal(topic, onChange) {
       <p style="font-size:12.5px;color:var(--color-text-muted);margin-bottom:14px">Total Questions in Bank: <strong>${topic.questions.length}</strong> (Students take 10 randomized MCQs per test attempt).</p>
 
       <div class="card col gap-sm" style="padding:16px;margin-bottom:16px;background:var(--color-gem-soft);border:1px solid var(--color-gem)">
-        <div style="font-size:14px;font-weight:700;color:var(--color-gem-text)">Import Question File</div>
-        <div style="font-size:12.5px;color:var(--color-text-muted);line-height:1.5">Upload a CSV or JSON file with question, optionA, optionB, optionC, optionD, correctAnswer, and explanation. Correct answers may use A-D or 0-3.</div>
+        <div style="font-size:14px;font-weight:700;color:var(--color-gem-text)">Append Questions to "${esc(topic.title)}"</div>
+        <div style="font-size:12.5px;color:var(--color-text-muted);line-height:1.5">Questions uploaded here are added to this existing topic. To create a separate new topic from a JSON file, use <strong>+ Add New Topic</strong> on the Content Library page.</div>
         <input type="file" id="mq-import-file" accept=".csv,application/json,.json,text/csv">
         <div class="row gap-sm" style="align-items:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-action btn-sm" id="mq-import-btn">Import Questions</button>
@@ -620,23 +1092,193 @@ function openQuestionBankModal(topic, onChange) {
   renderContent();
 }
 
-async function parseQuestionImportFile(file) {
-  const text = (await file.text()).replace(/^\uFEFF/, '');
-  if (file.name.toLowerCase().endsWith('.json')) {
-    const parsed = JSON.parse(text);
-    if (!Array.isArray(parsed)) throw new Error('JSON files must contain an array of questions');
-    return parsed;
-  }
-
-  const rows = parseCsvRows(text);
-  if (rows.length < 2) return [];
-  const headers = rows[0].map((header) => header.trim());
-  return rows.slice(1)
-    .filter((row) => row.some((cell) => cell.trim()))
-    .map((row) => Object.fromEntries(headers.map((header, index) => [header, (row[index] || '').trim()])));
+function deriveTitleFromFileName(fileName) {
+  let base = String(fileName || 'New Topic').replace(/\.[^.]+$/, '');
+  base = base.replace(/(?:[_-]\d+)?(?:[_-](?:mcq|mcqs|questions|qbank|quiz|test))+$/gi, '');
+  base = base.replace(/[_-]+/g, ' ').trim();
+  if (!base) return 'New Topic';
+  return base.replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-function parseCsvRows(text) {
+function deriveCategoryFromUnit(unitStr) {
+  if (!unitStr || typeof unitStr !== 'string') return '';
+  const parts = unitStr.split(/—|--|-/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    return parts[parts.length - 1]
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => (['&', 'and', 'of', 'in', 'for'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+      .join(' ');
+  }
+  return '';
+}
+
+function normalizeParsedTopicObject(raw, fallbackTitle) {
+  const title = String(raw.title || raw.topicName || raw.name || fallbackTitle || '').trim();
+  const unit = raw.unit ? String(raw.unit).trim() : '';
+  const category = String(raw.category || deriveCategoryFromUnit(unit) || '').trim();
+  const level = raw.level ? String(raw.level).trim() : '';
+  const description = String(raw.description || '').trim();
+  const ruleSummary = String(raw.ruleSummary || raw.rules || '').trim();
+  const videoUrl = String(raw.videoUrl || '').trim();
+  const questions = Array.isArray(raw.questions) ? raw.questions : [];
+  return {
+    ...(raw.topicId !== undefined ? { topicId: raw.topicId } : {}),
+    ...(unit ? { unit } : {}),
+    title,
+    category,
+    level,
+    description,
+    ruleSummary,
+    videoUrl,
+    questions,
+  };
+}
+
+function parseTxtMcqFile(text, fallbackTitle) {
+  const lines = text.split(/\r?\n/);
+  const meta = { title: '', category: '', level: '', description: '', ruleSummary: '' };
+  const questions = [];
+  let current = null;
+
+  const flushCurrent = () => {
+    if (current && current.question && current.options.filter(Boolean).length === 4) {
+      questions.push({
+        question: current.question,
+        options: current.options,
+        correctAnswer: current.correctAnswer !== undefined ? current.correctAnswer : 0,
+        explanation: current.explanation || '',
+      });
+    }
+    current = null;
+  };
+
+  for (const rawLine of lines) {
+    const line = rawLine.trim();
+    if (!line) continue;
+
+    if (!current) {
+      const metaMatch = line.match(/^(topic|title|category|level|description|rules?|ruleSummary)\s*:\s*(.+)$/i);
+      if (metaMatch) {
+        const key = metaMatch[1].toLowerCase();
+        const val = metaMatch[2].trim();
+        if (key === 'topic' || key === 'title') meta.title = val;
+        else if (key === 'category') meta.category = val;
+        else if (key === 'level') meta.level = val;
+        else if (key === 'description') meta.description = val;
+        else if (key.startsWith('rule')) meta.ruleSummary = val;
+        continue;
+      }
+    }
+
+    const optMatch = line.match(/^([A-Da-d])[\)\.\:]\s+(.+)$/);
+    if (optMatch && current) {
+      const idx = ['A', 'B', 'C', 'D'].indexOf(optMatch[1].toUpperCase());
+      current.options[idx] = optMatch[2].trim();
+      continue;
+    }
+
+    const ansMatch = line.match(/^(?:correct\s*answer|correct\s*option|answer|ans|correct)\s*:\s*(.+)$/i);
+    if (ansMatch && current) {
+      current.correctAnswer = ansMatch[1].trim();
+      continue;
+    }
+
+    const expMatch = line.match(/^(?:explanation|reason|rationale)\s*:\s*(.+)$/i);
+    if (expMatch && current) {
+      current.explanation = expMatch[1].trim();
+      continue;
+    }
+
+    const qMatch = line.match(/^(?:Q?\d+[\.\)\:]|Question\s*\d*\s*:)\s*(.+)$/i);
+    if (qMatch) {
+      flushCurrent();
+      current = { question: qMatch[1].trim(), options: ['', '', '', ''], correctAnswer: undefined, explanation: '' };
+      continue;
+    }
+
+    if (!current) {
+      current = { question: line, options: ['', '', '', ''], correctAnswer: undefined, explanation: '' };
+    }
+  }
+  flushCurrent();
+
+  return {
+    topics: [{
+      title: meta.title || fallbackTitle,
+      category: meta.category,
+      level: meta.level,
+      description: meta.description,
+      ruleSummary: meta.ruleSummary,
+      questions,
+    }],
+  };
+}
+
+async function parseTopicUploadFile(file) {
+  const text = (await file.text()).replace(/^\uFEFF/, '');
+  const lowerName = file.name.toLowerCase();
+  const fallbackTitle = deriveTitleFromFileName(file.name);
+
+  if (lowerName.endsWith('.json') || text.trim().startsWith('{') || text.trim().startsWith('[')) {
+    const parsed = JSON.parse(text);
+    if (Array.isArray(parsed)) {
+      if (!parsed.length) return { topics: [] };
+      const looksLikeTopics = parsed.every((item) => item && typeof item === 'object' && Array.isArray(item.questions));
+      if (looksLikeTopics) {
+        return { topics: parsed.map((t, idx) => normalizeParsedTopicObject(t, `${fallbackTitle} ${idx + 1}`)) };
+      }
+      return { topics: [normalizeParsedTopicObject({ title: fallbackTitle, questions: parsed }, fallbackTitle)] };
+    }
+    if (parsed && typeof parsed === 'object') {
+      if (Array.isArray(parsed.topics)) {
+        return { topics: parsed.topics.map((t, idx) => normalizeParsedTopicObject(t, `${fallbackTitle} ${idx + 1}`)) };
+      }
+      return { topics: [normalizeParsedTopicObject(parsed, fallbackTitle)] };
+    }
+    throw new Error('Unsupported JSON structure');
+  }
+
+  if (lowerName.endsWith('.txt') || lowerName.endsWith('.md')) {
+    return parseTxtMcqFile(text, fallbackTitle);
+  }
+
+  // CSV / TSV
+  const delimiter = lowerName.endsWith('.tsv') ? '\t' : ',';
+  const rows = parseCsvRows(text, delimiter);
+  if (rows.length < 2) return { topics: [] };
+  const headers = rows[0].map((h) => h.trim());
+  const objects = rows.slice(1)
+    .filter((row) => row.some((cell) => cell.trim()))
+    .map((row) => Object.fromEntries(headers.map((header, index) => [header, (row[index] || '').trim()])));
+
+  // Group by topic title if the CSV specifies topic/title columns; otherwise single topic
+  const groups = new Map();
+  for (const row of objects) {
+    const tName = row.title || row.topicName || row.topic || fallbackTitle;
+    if (!groups.has(tName)) {
+      groups.set(tName, {
+        title: tName,
+        category: row.category || '',
+        level: row.level || '',
+        description: row.description || '',
+        ruleSummary: row.ruleSummary || row.rules || '',
+        videoUrl: row.videoUrl || '',
+        questions: [],
+      });
+    }
+    groups.get(tName).questions.push(row);
+  }
+  return { topics: Array.from(groups.values()) };
+}
+
+async function parseQuestionImportFile(file) {
+  const parsed = await parseTopicUploadFile(file);
+  if (!parsed.topics || !parsed.topics.length) return [];
+  return parsed.topics.flatMap((t) => t.questions || []);
+}
+
+function parseCsvRows(text, delimiter = ',') {
   const rows = [];
   let row = [];
   let value = '';
@@ -649,7 +1291,7 @@ function parseCsvRows(text) {
         value += '"';
         index++;
       } else quoted = !quoted;
-    } else if (char === ',' && !quoted) {
+    } else if (char === delimiter && !quoted) {
       row.push(value);
       value = '';
     } else if ((char === '\n' || char === '\r') && !quoted) {
@@ -740,11 +1382,14 @@ VIEW_RENDERERS['a-health'] = async (mount) => {
 };
 
 /* modal helper shared across admin views */
-function openModal(html, after){
-  const root = $('#admin-modal-root') || document.body;
-  const overlay = el(`<div class="modal-overlay"><div class="modal">${html}<button class="icon-btn" id="modal-close" style="position:absolute;top:20px;right:20px">${ICONS.x}</button></div></div>`);
-  overlay.querySelector('.modal').style.position='relative';
-  root.appendChild(overlay);
+function openModal(html, after, modalStyles = {}){
+  const existing = document.querySelector('.modal-overlay');
+  if (existing) existing.remove();
+  const overlay = el(`<div class="modal-overlay"><div class="modal">${html}<button class="icon-btn" id="modal-close" style="position:absolute;top:16px;right:16px;z-index:2">${ICONS.x}</button></div></div>`);
+  const modalBox = overlay.querySelector('.modal');
+  modalBox.style.position = 'relative';
+  Object.assign(modalBox.style, modalStyles);
+  document.body.appendChild(overlay);
   $('#modal-close').onclick = closeModal;
   overlay.onclick = (e)=>{ if (e.target===overlay) closeModal(); };
   if (after) after();

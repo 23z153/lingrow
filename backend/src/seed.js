@@ -1,5 +1,6 @@
 require('dotenv').config();
 const fs = require('fs');
+const path = require('path');
 const connectDB = require('./config/db');
 const { importQuestionBank } = require('./importQBank');
 const User = require('./models/User');

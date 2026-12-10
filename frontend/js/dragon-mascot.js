@@ -683,82 +683,12 @@
   let bubbleTimeout = null;
 
   function initFloatingCompanion(user) {
-    if (floatingEl) floatingEl.remove();
-    if (!user || user.role !== 'student') return;
-
-    const evo = getEvolutionByXp(user.xp || 0);
-
-    const wrap = document.createElement('div');
-    wrap.id = 'dragon-floating-companion';
-    wrap.className = `dragon-floating-wrap mood-${currentMood}`;
-    wrap.setAttribute('aria-label', 'Your Dragon Companion');
-    wrap.innerHTML = `
-      <div class="dragon-speech-bubble" id="dragon-bubble" style="display:none">
-        <div class="dragon-bubble-text" id="dragon-bubble-text">Greetings, Dragon Rider! Ready for today’s quest?</div>
-        <div class="dragon-bubble-arrow"></div>
-      </div>
-      <div class="dragon-avatar-btn" id="dragon-avatar-btn" title="Click to interact with your Dragon Companion">
-        <div class="dragon-avatar-portal">
-          <img src="${getImage(evo.stage)}" alt="${evo.name}" class="dragon-avatar-img" />
-          <div class="dragon-avatar-flame-ring"></div>
-        </div>
-        <span class="dragon-level-badge">${evo.stage}</span>
-        <span class="dragon-glow-ring"></span>
-        <span class="dragon-listening-pulse-ring"></span>
-      </div>
-    `;
-
-    document.body.appendChild(wrap);
-    floatingEl = wrap;
-
-    const btn = wrap.querySelector('#dragon-avatar-btn');
-    const bubble = wrap.querySelector('#dragon-bubble');
-    const bubbleText = wrap.querySelector('#dragon-bubble-text');
-    const avatarPortal = wrap.querySelector('.dragon-avatar-portal');
-
-    btn.onclick = (e) => {
-      e.stopPropagation();
-
-      // Trigger breathing flame animation
-      avatarPortal.classList.add('breathe-flame');
-      setTimeout(() => avatarPortal.classList.remove('breathe-flame'), 1400);
-
-      const msg = getRandomQuote();
-      bubbleText.textContent = msg;
-      bubble.style.display = 'block';
-      bubble.classList.remove('fade-out');
-
-      if (isSoundEnabled()) {
-        playChime('click');
-        if (window.SpeechOutput && window.SpeechOutput.speak) {
-          try {
-            window.SpeechOutput.speak(msg.slice(0, 85));
-          } catch (e) {}
-        }
-      }
-
-      clearTimeout(bubbleTimeout);
-      bubbleTimeout = setTimeout(() => {
-        bubble.classList.add('fade-out');
-        setTimeout(() => {
-          bubble.style.display = 'none';
-        }, 350);
-      }, 5500);
-    };
-
-    // Initial greeting after 3 seconds on load
-    setTimeout(() => {
-      if (document.body.contains(wrap)) {
-        bubble.style.display = 'block';
-        bubbleText.textContent = `Welcome, ${user.name ? user.name.split(' ')[0] : 'Rider'}! Ready to awaken your dragon flame?`;
-        bubbleTimeout = setTimeout(() => {
-          bubble.classList.add('fade-out');
-          setTimeout(() => {
-            bubble.style.display = 'none';
-          }, 350);
-        }, 6000);
-      }
-    }, 2800);
+    if (floatingEl) {
+      floatingEl.remove();
+      floatingEl = null;
+    }
+    const existing = document.getElementById('dragon-floating-companion');
+    if (existing) existing.remove();
   }
 
   function say(message, mood = 'happy') {

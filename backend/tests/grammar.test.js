@@ -227,4 +227,129 @@ describe('Grammar API Routes & Sequential Unlock', () => {
     expect(test2ByNum.status).toBe(200);
     expect(test2ByNum.body.title).toBe('Subject and Predicate');
   });
+
+  test('50-question topic serves 10 random questions per attempt/retake and unlocks next topic on pass', async () => {
+    const fiftyQuestions = Array.from({ length: 50 }, (_, i) => ({
+      question: `Sample grammar question #${i + 1}`,
+      options: ['Opt A', 'Opt B', 'Opt C', 'Opt D'],
+      correctAnswer: i % 4,
+      explanation: `Explanation #${i + 1}`,
+    }));
+
+    const bigTopic = new GrammarTopic({
+      topicId: 3,
+      title: '50-Question Pool Topic',
+      category: 'Sentence Foundations',
+      level: 'Beginner',
+      description: 'Pool of 50 questions',
+      ruleSummary: 'Pick 10 random questions.',
+      questionCount: 50,
+      questions: fiftyQuestions,
+    });
+    await bigTopic.save();
+
+    const nextTopic = new GrammarTopic({
+      topicId: 4,
+      title: 'Unlocked Neighbor Topic',
+      category: 'Sentence Foundations',
+      level: 'Beginner',
+      description: 'Should unlock when topic 3 passes',
+      ruleSummary: 'Neighbor module.',
+      questions: [
+        {
+          question: 'Neighbor question',
+          options: ['A', 'B', 'C', 'D'],
+          correctAnswer: 0,
+          explanation: 'A is correct.',
+        },
+      ],
+    });
+    await nextTopic.save();
+
+    // Unlock topic 1 and topic 2 first so topic 3 is unlocked
+    await request(app)
+      .post(`/api/grammar/${topic1Id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ answers: [1, 1] });
+    await request(app)
+      .post(`/api/grammar/${topic2Id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ answers: [1] });
+
+    // Draw 1st random 10-question test
+    const draw1 = await request(app)
+      .get(`/api/grammar/${bigTopic._id}/test`)
+      .set('Authorization', `Bearer ${token}`);
+
+    expect(draw1.status).toBe(200);
+    expect(draw1.headers['cache-control']).toBe('no-store');
+    expect(draw1.body.questionBankTotal).toBe(50);
+    expect(draw1.body.totalQuestions).toBe(10);
+    expect(draw1.body.questions).toHaveLength(10);
+    const draw1Ids = draw1.body.questions.map((q) => q._id.toString());
+    expect(new Set(draw1Ids).size).toBe(10);
+
+    // Draw multiple retakes and verify randomness (not a static identical slice)
+    const drawSignatures = new Set([draw1Ids.join(',')]);
+    for (let i = 0; i < 4; i++) {
+      const retake = await request(app)
+        .get(`/api/grammar/${bigTopic._id}/test`)
+        .set('Authorization', `Bearer ${token}`);
+      expect(retake.status).toBe(200);
+      expect(retake.body.questions).toHaveLength(10);
+      const ids = retake.body.questions.map((q) => q._id.toString());
+      expect(new Set(ids).size).toBe(10);
+      drawSignatures.add(ids.join(','));
+    }
+    expect(drawSignatures.size).toBeGreaterThan(1);
+
+    // Build answers from the drawn questionIds: first fail with 4/10 (40%), then pass with 5/10 (50%)
+    const qMap = new Map(bigTopic.questions.map((q) => [q._id.toString(), q.correctAnswer]));
+    const failAnswers = draw1Ids.map((id, idx) => (idx < 4 ? qMap.get(id) : (qMap.get(id) + 1) % 4));
+    const failRes = await request(app)
+      .post(`/api/grammar/${bigTopic._id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ answers: failAnswers, questionIds: draw1Ids });
+
+    expect(failRes.status).toBe(200);
+    expect(failRes.body.totalQuestions).toBe(10);
+    expect(failRes.body.correctCount).toBe(4);
+    expect(failRes.body.score).toBe(40);
+    expect(failRes.body.passed).toBe(false);
+    expect(failRes.body.nextTopic.unlocked).toBe(false);
+
+    // Neighbor topic 4 should still be locked
+    const lockedCheck = await request(app)
+      .get(`/api/grammar/${nextTopic._id}/test`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(lockedCheck.status).toBe(403);
+
+    // Retake with another random draw and pass with 5/10 (50%)
+    const draw2 = await request(app)
+      .get(`/api/grammar/${bigTopic._id}/test`)
+      .set('Authorization', `Bearer ${token}`);
+    const draw2Ids = draw2.body.questions.map((q) => q._id.toString());
+    const passAnswers = draw2Ids.map((id, idx) => (idx < 5 ? qMap.get(id) : (qMap.get(id) + 1) % 4));
+
+    const passRes = await request(app)
+      .post(`/api/grammar/${bigTopic._id}/submit`)
+      .set('Authorization', `Bearer ${token}`)
+      .send({ answers: passAnswers, questionIds: draw2Ids });
+
+    expect(passRes.status).toBe(200);
+    expect(passRes.body.totalQuestions).toBe(10);
+    expect(passRes.body.correctCount).toBe(5);
+    expect(passRes.body.score).toBe(50);
+    expect(passRes.body.passed).toBe(true);
+    expect(passRes.body.nextTopic).toBeDefined();
+    expect(passRes.body.nextTopic._id.toString()).toBe(nextTopic._id.toString());
+    expect(passRes.body.nextTopic.unlocked).toBe(true);
+
+    // Neighbor topic 4 is now unlocked
+    const unlockedCheck = await request(app)
+      .get(`/api/grammar/${nextTopic._id}/test`)
+      .set('Authorization', `Bearer ${token}`);
+    expect(unlockedCheck.status).toBe(200);
+    expect(unlockedCheck.body.title).toBe('Unlocked Neighbor Topic');
+  });
 });

@@ -409,13 +409,14 @@ const Api = {
 
   // Admin Grammar & Beginner Topics + Question Bank Manager
   adminGrammarTopics() { return this.get('/admin/grammar-topics'); },
-  adminCreateGrammarTopic(payload) { return this.post('/admin/grammar-topics', payload); },
-  adminUpdateGrammarTopic(id, payload) { return this.put(`/admin/grammar-topics/${id}`, payload); },
-  adminDeleteGrammarTopic(id) { return this.del(`/admin/grammar-topics/${id}`); },
-  adminAddGrammarQuestion(topicId, payload) { return this.post(`/admin/grammar-topics/${topicId}/questions`, payload); },
-  adminImportGrammarQuestions(topicId, questions) { return this.post(`/admin/grammar-topics/${topicId}/questions/import`, { questions }); },
-  adminUpdateGrammarQuestion(topicId, qId, payload) { return this.put(`/admin/grammar-topics/${topicId}/questions/${qId}`, payload); },
-  adminDeleteGrammarQuestion(topicId, qId) { return this.del(`/admin/grammar-topics/${topicId}/questions/${qId}`); },
+  adminCreateGrammarTopic(payload) { this.invalidateCache('grammar'); return this.post('/admin/grammar-topics', payload); },
+  adminImportGrammarTopics(payload) { this.invalidateCache('grammar'); return this.post('/admin/grammar-topics/import', payload); },
+  adminUpdateGrammarTopic(id, payload) { this.invalidateCache('grammar'); return this.put(`/admin/grammar-topics/${id}`, payload); },
+  adminDeleteGrammarTopic(id) { this.invalidateCache('grammar'); return this.del(`/admin/grammar-topics/${id}`); },
+  adminAddGrammarQuestion(topicId, payload) { this.invalidateCache('grammar'); return this.post(`/admin/grammar-topics/${topicId}/questions`, payload); },
+  adminImportGrammarQuestions(topicId, questions) { this.invalidateCache('grammar'); return this.post(`/admin/grammar-topics/${topicId}/questions/import`, { questions }); },
+  adminUpdateGrammarQuestion(topicId, qId, payload) { this.invalidateCache('grammar'); return this.put(`/admin/grammar-topics/${topicId}/questions/${qId}`, payload); },
+  adminDeleteGrammarQuestion(topicId, qId) { this.invalidateCache('grammar'); return this.del(`/admin/grammar-topics/${topicId}/questions/${qId}`); },
 
   // AI Real-World Communication Simulator
   simulationEnvironments() { return this.get('/simulation/environments'); },

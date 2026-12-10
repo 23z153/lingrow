@@ -9,6 +9,7 @@ const ReadAloudAttempt = require('../models/ReadAloudAttempt');
 const TutorMessage = require('../models/TutorMessage');
 const SituationalAttempt = require('../models/SituationalAttempt');
 const GrammarTopic = require('../models/GrammarTopic');
+const { invalidateTopicCache } = require('./grammar');
 const { getQuestionBankStats, scrapeDepartmentContent } = require('../services/departmentScraperService');
 const { hasKey } = require('../services/llmService');
 
@@ -58,9 +59,88 @@ router.post('/question-bank/scrape', async (req, res) => {
 });
 
 /* -------- grammar & beginner topics + question bank management -------- */
+const VALID_LEVELS = ['Beginner', 'Intermediate', 'Advanced'];
+
+function normalizeCorrectAnswer(rawVal, options) {
+  if (rawVal === undefined || rawVal === null) return NaN;
+  if (typeof rawVal === 'number' && Number.isInteger(rawVal)) {
+    return rawVal >= 0 && rawVal <= 3 ? rawVal : NaN;
+  }
+  const str = String(rawVal).trim();
+  if (!str) return NaN;
+  if (/^[0-3]$/.test(str)) return Number(str);
+  const letterMatch = str.match(/^(?:option\s+)?([a-d])$/i);
+  if (letterMatch) {
+    return ['A', 'B', 'C', 'D'].indexOf(letterMatch[1].toUpperCase());
+  }
+  const lower = str.toLowerCase();
+  const optionMatchIdx = options.findIndex((opt) => opt.toLowerCase() === lower);
+  return optionMatchIdx >= 0 ? optionMatchIdx : NaN;
+}
+
+function normalizeQuestionRow(row) {
+  if (!row || typeof row !== 'object') {
+    return { ok: false, error: 'Invalid question object' };
+  }
+  const question = String(row.question ?? row.questionText ?? row.prompt ?? row.text ?? '').trim();
+  const options = Array.isArray(row.options)
+    ? row.options.slice(0, 4).map((o) => String(o ?? '').trim())
+    : [
+        row.optionA ?? row.option1 ?? row.a ?? row.A,
+        row.optionB ?? row.option2 ?? row.b ?? row.B,
+        row.optionC ?? row.option3 ?? row.c ?? row.C,
+        row.optionD ?? row.option4 ?? row.d ?? row.D,
+      ].map((o) => String(o ?? '').trim());
+
+  const rawCorrect = row.correctAnswer ?? row.correct_answer ?? row.correctOption ?? row.answer ?? row.correct;
+  const correctAnswer = normalizeCorrectAnswer(rawCorrect, options);
+  const explanation = String(row.explanation ?? row.rationale ?? row.reason ?? '').trim();
+
+  if (!question || options.length !== 4 || options.some((o) => !o) || !Number.isInteger(correctAnswer) || correctAnswer < 0 || correctAnswer > 3) {
+    return { ok: false, error: 'Question, four non-empty options, and a valid correct answer (A-D or 0-3) are required' };
+  }
+
+  return {
+    ok: true,
+    data: {
+      ...(row.questionId ? { questionId: String(row.questionId).trim() } : {}),
+      question,
+      options,
+      correctAnswer,
+      explanation: explanation || `Correct answer: ${options[correctAnswer]}.`,
+      ...(row.source ? { source: row.source } : {}),
+    },
+  };
+}
+
+function parseCategoryFromUnit(unitStr) {
+  if (!unitStr || typeof unitStr !== 'string') return '';
+  const parts = unitStr.split(/—|--|-/).map((s) => s.trim()).filter(Boolean);
+  if (parts.length > 1) {
+    return parts[parts.length - 1]
+      .toLowerCase()
+      .split(/\s+/)
+      .map((w) => (['&', 'and', 'of', 'in', 'for'].includes(w) ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+      .join(' ');
+  }
+  return '';
+}
+
+async function resolveNextTopicId(requestedId) {
+  if (requestedId !== undefined && requestedId !== null && !isNaN(Number(requestedId))) {
+    const num = Number(requestedId);
+    if (num > 0) {
+      const exists = await GrammarTopic.exists({ topicId: num });
+      if (!exists) return num;
+    }
+  }
+  const lastTopic = await GrammarTopic.findOne({}).sort({ topicId: -1 }).select('topicId').lean();
+  return (lastTopic && typeof lastTopic.topicId === 'number' ? lastTopic.topicId : 0) + 1;
+}
+
 router.get('/grammar-topics', async (req, res) => {
   try {
-    const topics = await GrammarTopic.find().sort({ createdAt: -1 });
+    const topics = await GrammarTopic.find().sort({ createdAt: -1, topicId: -1 });
     res.json(topics);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -69,21 +149,166 @@ router.get('/grammar-topics', async (req, res) => {
 
 router.post('/grammar-topics', async (req, res) => {
   try {
-    const { title, category, level, description, ruleSummary, videoUrl } = req.body;
-    if (!title || !category || !description || !ruleSummary) {
+    const { title, topicName, category, unit, level, description, ruleSummary, videoUrl, questions, topicId } = req.body;
+    const finalTitle = String(title || topicName || '').trim();
+    const finalCategory = String(category || parseCategoryFromUnit(unit) || '').trim();
+    const finalDescription = String(description || (finalTitle ? `Practice exercises and MCQs for ${finalTitle}.` : '')).trim();
+    const finalRuleSummary = String(ruleSummary || (finalTitle ? `Core principles and usage guidelines for ${finalTitle}.` : '')).trim();
+
+    if (!finalTitle || !finalCategory || !finalDescription || !finalRuleSummary) {
       return res.status(400).json({ error: 'Title, category, description and ruleSummary are required' });
     }
+
+    const parsedQuestions = [];
+    const seenQuestions = new Set();
+    const importStats = { created: 0, skipped: 0, errors: [] };
+
+    if (Array.isArray(questions)) {
+      if (questions.length > 500) {
+        return res.status(400).json({ error: 'A single topic upload can contain at most 500 questions' });
+      }
+      questions.forEach((rawQ, idx) => {
+        const norm = normalizeQuestionRow(rawQ);
+        if (!norm.ok) {
+          importStats.skipped++;
+          importStats.errors.push({ row: idx + 1, error: norm.error });
+          return;
+        }
+        const key = norm.data.question.toLowerCase();
+        if (seenQuestions.has(key)) {
+          importStats.skipped++;
+          importStats.errors.push({ row: idx + 1, error: 'Duplicate question skipped' });
+          return;
+        }
+        seenQuestions.add(key);
+        parsedQuestions.push(norm.data);
+        importStats.created++;
+      });
+    }
+
+    const assignedTopicId = await resolveNextTopicId(topicId);
+    const safeLevel = VALID_LEVELS.includes(level) ? level : 'Beginner';
+
     const topic = new GrammarTopic({
-      title,
-      category,
-      level: level || 'Beginner',
-      description,
-      ruleSummary,
-      videoUrl: videoUrl || '',
-      questions: [],
+      topicId: assignedTopicId,
+      title: finalTitle,
+      unit: unit ? String(unit).trim() : '',
+      category: finalCategory,
+      level: safeLevel,
+      description: finalDescription,
+      ruleSummary: finalRuleSummary,
+      videoUrl: videoUrl ? String(videoUrl).trim() : '',
+      questionCount: parsedQuestions.length,
+      questions: parsedQuestions,
     });
     await topic.save();
-    res.status(201).json(topic);
+    invalidateTopicCache();
+
+    const responseDoc = topic.toObject();
+    responseDoc.importStats = importStats;
+    res.status(201).json(responseDoc);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/grammar-topics/import', async (req, res) => {
+  try {
+    const rawTopics = Array.isArray(req.body.topics)
+      ? req.body.topics
+      : req.body.topic
+        ? [req.body.topic]
+        : null;
+
+    if (!rawTopics || rawTopics.length === 0) {
+      return res.status(400).json({ error: 'topics must be a non-empty array' });
+    }
+    if (rawTopics.length > 50) {
+      return res.status(400).json({ error: 'A single import can contain at most 50 topics' });
+    }
+
+    let nextId = await resolveNextTopicId(null);
+    const createdTopics = [];
+    let createdQuestionsCount = 0;
+    let skippedQuestions = 0;
+    const errors = [];
+
+    for (let tIdx = 0; tIdx < rawTopics.length; tIdx++) {
+      const item = rawTopics[tIdx] || {};
+      const finalTitle = String(item.title || item.topicName || item.name || '').trim();
+      if (!finalTitle) {
+        errors.push({ topicIndex: tIdx + 1, error: 'Topic title is required' });
+        continue;
+      }
+
+      const finalCategory = String(item.category || parseCategoryFromUnit(item.unit) || 'Sentence Foundations').trim();
+      const safeLevel = VALID_LEVELS.includes(item.level) ? item.level : 'Beginner';
+      const finalDescription = String(item.description || `Practice exercises and MCQs for ${finalTitle} (${finalCategory}).`).trim();
+      const finalRuleSummary = String(item.ruleSummary || item.rules || `Core principles and usage guidelines for ${finalTitle}.`).trim();
+
+      const rawQs = Array.isArray(item.questions) ? item.questions : [];
+      if (rawQs.length > 500) {
+        errors.push({ topicIndex: tIdx + 1, title: finalTitle, error: 'Too many questions (max 500 per topic)' });
+        continue;
+      }
+
+      const parsedQuestions = [];
+      const seen = new Set();
+      rawQs.forEach((rawQ, qIdx) => {
+        const norm = normalizeQuestionRow(rawQ);
+        if (!norm.ok) {
+          skippedQuestions++;
+          errors.push({ topicIndex: tIdx + 1, title: finalTitle, row: qIdx + 1, error: norm.error });
+          return;
+        }
+        const key = norm.data.question.toLowerCase();
+        if (seen.has(key)) {
+          skippedQuestions++;
+          return;
+        }
+        seen.add(key);
+        parsedQuestions.push(norm.data);
+      });
+
+      let assignedId = nextId;
+      if (item.topicId !== undefined && item.topicId !== null && !isNaN(Number(item.topicId))) {
+        const reqNum = Number(item.topicId);
+        if (reqNum > 0 && !(await GrammarTopic.exists({ topicId: reqNum }))) {
+          assignedId = reqNum;
+        }
+      }
+      if (assignedId === nextId) nextId++;
+      else if (assignedId >= nextId) nextId = assignedId + 1;
+
+      const doc = new GrammarTopic({
+        topicId: assignedId,
+        title: finalTitle,
+        unit: item.unit ? String(item.unit).trim() : '',
+        category: finalCategory,
+        level: safeLevel,
+        description: finalDescription,
+        ruleSummary: finalRuleSummary,
+        videoUrl: item.videoUrl ? String(item.videoUrl).trim() : '',
+        questionCount: parsedQuestions.length,
+        questions: parsedQuestions,
+      });
+      await doc.save();
+      createdTopics.push(doc);
+      createdQuestionsCount += parsedQuestions.length;
+    }
+
+    if (createdTopics.length === 0) {
+      return res.status(400).json({ error: errors[0]?.error || 'No valid topics found to import', errors });
+    }
+
+    invalidateTopicCache();
+    res.status(201).json({
+      createdTopicsCount: createdTopics.length,
+      createdQuestionsCount,
+      skippedQuestions,
+      errors,
+      topics: createdTopics,
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -98,6 +323,7 @@ router.put('/grammar-topics/:id', async (req, res) => {
       { new: true, runValidators: true }
     );
     if (!topic) return res.status(404).json({ error: 'Topic not found' });
+    invalidateTopicCache();
     res.json(topic);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -108,6 +334,7 @@ router.delete('/grammar-topics/:id', async (req, res) => {
   try {
     const topic = await GrammarTopic.findByIdAndDelete(req.params.id);
     if (!topic) return res.status(404).json({ error: 'Topic not found' });
+    invalidateTopicCache();
     res.json({ message: 'Topic deleted successfully' });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -130,7 +357,9 @@ router.post('/grammar-topics/:id/questions', async (req, res) => {
       correctAnswer: Number(correctAnswer),
       explanation,
     });
+    topic.questionCount = topic.questions.length;
     await topic.save();
+    invalidateTopicCache();
     res.status(201).json(topic);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -154,34 +383,28 @@ router.post('/grammar-topics/:id/questions/import', async (req, res) => {
     const existingQuestions = new Set(topic.questions.map((q) => q.question.trim().toLowerCase()));
 
     questions.forEach((row, index) => {
-      const question = typeof row.question === 'string' ? row.question.trim() : '';
-      const options = Array.isArray(row.options)
-        ? row.options.map((option) => String(option || '').trim())
-        : [row.optionA, row.optionB, row.optionC, row.optionD].map((option) => String(option || '').trim());
-      const explanation = typeof row.explanation === 'string' ? row.explanation.trim() : '';
-      const rawCorrectAnswer = row.correctAnswer ?? row.correct_answer;
-      const letterIndex = typeof rawCorrectAnswer === 'string'
-        ? ['A', 'B', 'C', 'D'].indexOf(rawCorrectAnswer.trim().toUpperCase())
-        : -1;
-      const correctAnswer = letterIndex >= 0 ? letterIndex : Number(rawCorrectAnswer);
-
-      if (!question || options.length !== 4 || options.some((option) => !option) || !Number.isInteger(correctAnswer) || correctAnswer < 0 || correctAnswer > 3 || !explanation) {
+      const norm = normalizeQuestionRow(row);
+      if (!norm.ok) {
         results.skipped++;
-        results.errors.push({ row: index + 1, error: 'Question, four options, a correct answer (A-D or 0-3), and explanation are required' });
+        results.errors.push({ row: index + 1, error: norm.error });
         return;
       }
-      if (existingQuestions.has(question.toLowerCase())) {
+      if (existingQuestions.has(norm.data.question.toLowerCase())) {
         results.skipped++;
         results.errors.push({ row: index + 1, error: 'Duplicate question skipped' });
         return;
       }
 
-      topic.questions.push({ question, options, correctAnswer, explanation });
-      existingQuestions.add(question.toLowerCase());
+      topic.questions.push(norm.data);
+      existingQuestions.add(norm.data.question.toLowerCase());
       results.created++;
     });
 
-    if (results.created > 0) await topic.save();
+    if (results.created > 0) {
+      topic.questionCount = topic.questions.length;
+      await topic.save();
+      invalidateTopicCache();
+    }
     res.status(201).json({ ...results, topic });
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -203,6 +426,7 @@ router.put('/grammar-topics/:id/questions/:qId', async (req, res) => {
     if (explanation) q.explanation = explanation;
 
     await topic.save();
+    invalidateTopicCache();
     res.json(topic);
   } catch (err) {
     res.status(500).json({ error: err.message });
@@ -215,7 +439,9 @@ router.delete('/grammar-topics/:id/questions/:qId', async (req, res) => {
     if (!topic) return res.status(404).json({ error: 'Topic not found' });
 
     topic.questions.pull({ _id: req.params.qId });
+    topic.questionCount = topic.questions.length;
     await topic.save();
+    invalidateTopicCache();
     res.json(topic);
   } catch (err) {
     res.status(500).json({ error: err.message });

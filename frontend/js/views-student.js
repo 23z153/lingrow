@@ -4684,14 +4684,10 @@ function renderGrammarView(mount, topics, progress) {
   // Find first unlocked topic that is not yet completed
   const firstActiveUnlocked = topics.find(t => !t.isLocked && !t.isCompleted && !t.completed);
 
-  let filterLevel = (window.S && S.user && S.user.level) ? S.user.level : 'all';
+  const PAGE_SIZE = 10;
   let filterStatus = 'all';
   let searchQuery = '';
-  let displayLimit = 24;
-
-  const beginnerCount = topics.filter(t => t.level === 'Beginner').length;
-  const intermediateCount = topics.filter(t => t.level === 'Intermediate').length;
-  const advancedCount = topics.filter(t => t.level === 'Advanced').length;
+  let currentPage = mount._grammarPage || 1;
 
   mount.innerHTML = `
     <div class="col gap-md">
@@ -4713,16 +4709,10 @@ function renderGrammarView(mount, topics, progress) {
       </div>
 
       <!-- Search & Filters Toolbar -->
-      <div class="card col gap-sm" style="padding:14px 18px;background:var(--color-surface);border:1px solid var(--line);border-radius:14px">
+      <div class="card col gap-sm" id="grammar-toolbar-card" style="padding:14px 18px;background:var(--color-surface);border:1px solid var(--line);border-radius:14px">
         <div class="row gap-sm" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
           <div style="flex:1;min-width:240px;position:relative">
-            <input type="text" id="grammar-search-input" class="input input-sm" placeholder="🔍 Search by topic, rule, category, or #topic..." style="width:100%;border-radius:20px;padding:8px 14px;font-size:13px">
-          </div>
-          <div class="row gap-xs" style="align-items:center;flex-wrap:wrap" id="grammar-level-btn-group">
-            <button class="btn btn-xs ${filterLevel === 'all' ? 'btn-primary' : 'btn-ghost'} grammar-level-btn" data-level="all">All (${topics.length})</button>
-            <button class="btn btn-xs ${filterLevel === 'Beginner' ? 'btn-primary' : 'btn-ghost'} grammar-level-btn" data-level="Beginner">Beginner (${beginnerCount})</button>
-            <button class="btn btn-xs ${filterLevel === 'Intermediate' ? 'btn-primary' : 'btn-ghost'} grammar-level-btn" data-level="Intermediate">Intermediate (${intermediateCount})</button>
-            <button class="btn btn-xs ${filterLevel === 'Advanced' ? 'btn-primary' : 'btn-ghost'} grammar-level-btn" data-level="Advanced">Advanced (${advancedCount})</button>
+            <input type="text" id="grammar-search-input" class="input input-sm" placeholder="🔍 Search by topic, rule, or category..." style="width:100%;border-radius:20px;padding:8px 14px;font-size:13px">
           </div>
           <div class="row gap-xs" style="align-items:center" id="grammar-status-btn-group">
             <button class="btn btn-xs btn-secondary grammar-status-btn" data-status="all">All Status</button>
@@ -4745,7 +4735,6 @@ function renderGrammarView(mount, topics, progress) {
 
   function getFilteredTopics() {
     return topics.filter(t => {
-      if (filterLevel !== 'all' && t.level !== filterLevel) return false;
       if (filterStatus === 'unlocked' && t.isLocked) return false;
       if (filterStatus === 'completed' && !(t.isCompleted || t.completed)) return false;
       if (searchQuery) {
@@ -4767,12 +4756,18 @@ function renderGrammarView(mount, topics, progress) {
     const filtered = getFilteredTopics();
     const countInfo = mount.querySelector('#grammar-filtered-count');
 
-    // When searching, show all matches immediately; otherwise paginate in chunks of 24
-    const currentLimit = searchQuery ? filtered.length : displayLimit;
-    const visible = filtered.slice(0, currentLimit);
+    const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
+    if (currentPage > totalPages) currentPage = totalPages;
+    if (currentPage < 1) currentPage = 1;
+    mount._grammarPage = currentPage;
+
+    const startIdx = (currentPage - 1) * PAGE_SIZE;
+    const visible = filtered.slice(startIdx, startIdx + PAGE_SIZE);
 
     if (countInfo) {
-      countInfo.textContent = `Showing ${visible.length} of ${filtered.length} topics (${topics.length} total)`;
+      countInfo.textContent = filtered.length
+        ? `Showing ${startIdx + 1}–${startIdx + visible.length} of ${filtered.length} topics (Page ${currentPage} of ${totalPages})`
+        : `Showing 0 of ${topics.length} topics`;
     }
 
     if (!filtered.length) {
@@ -4780,7 +4775,7 @@ function renderGrammarView(mount, topics, progress) {
         <div class="card empty-state" style="grid-column:1/-1;padding:36px 20px;text-align:center">
           <div style="font-size:32px;margin-bottom:8px">🔍</div>
           <div style="font-size:15px;font-weight:700">No grammar topics match your filter</div>
-          <div style="font-size:13px;color:var(--cream-faint);margin-top:4px">Try adjusting your search query or switching levels.</div>
+          <div style="font-size:13px;color:var(--cream-faint);margin-top:4px">Try adjusting your search query or switching status filters.</div>
         </div>
       `;
       return;
@@ -4792,44 +4787,33 @@ function renderGrammarView(mount, topics, progress) {
       const isCurrent = !isLocked && !isDone && (!firstActiveUnlocked || String(firstActiveUnlocked._id) === String(t._id));
       const hasVideo = !!t.videoUrl;
       const qCount = t.questionCount || (t.questions && t.questions.length) || 50;
-      const orderNum = t.order || t.topicId || '';
 
       return `
-        <div id="topic-card-${t._id}" class="grammar-topic-card ${isDone ? 'completed' : ''}" style="${isLocked ? 'opacity:0.62;background:var(--color-surface-1);border:1px dashed var(--line);' : isCurrent ? 'border:2px solid var(--purple);box-shadow:0 0 16px rgba(124, 58, 237, 0.25);' : ''}">
-          <div>
-            <div class="row gap-xs" style="margin-bottom:10px;flex-wrap:wrap;align-items:center">
+        <div id="topic-card-${t._id}" class="grammar-topic-card ${isDone ? 'completed' : ''}" style="${isLocked ? 'opacity:0.65;background:var(--color-surface-1);border:1px dashed var(--line);' : isCurrent ? 'border:2px solid var(--purple);box-shadow:0 0 16px rgba(124, 58, 237, 0.2);' : ''}">
+          <div class="row gap-xs" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px;margin-bottom:14px">
+            <div class="row gap-xs" style="align-items:center;flex-wrap:wrap;min-width:0">
               <span class="pill ${t.category === 'Tenses' ? 'amber' : t.category === 'Common Beginner Errors' ? 'coral' : 'sprout'}" style="font-size:11px">
                 ${GRAMMAR_CAT_ICONS[t.category] || '📌'} ${esc(t.category)}
               </span>
-              <span class="pill voice" style="font-size:10.5px">${t.level || 'Beginner'}</span>
-              ${hasVideo ? '<span class="pill emerald" style="font-size:10.5px">📹 Video Lesson</span>' : ''}
-              <div class="spacer"></div>
-              <span id="badge-status-${t._id}">
-                ${isDone
-                  ? `<span class="pill emerald" style="font-size:11px;font-weight:700">${ICONS.check} ${t.bestScore}% Best</span>`
-                  : isLocked
-                    ? `<span class="pill" style="font-size:10.5px;color:var(--cream-dim);border-color:var(--line)"><i class="bi bi-lock-fill"></i> Locked</span>`
-                    : `<span class="pill voice" style="font-size:10.5px;font-weight:700">Continue</span>`
-                }
-              </span>
+              ${hasVideo ? '<span class="pill emerald" style="font-size:10.5px">📹 Video</span>' : ''}
             </div>
-            <h3 style="font-size:17px;font-weight:700;line-height:1.35;margin-bottom:8px">
-              ${orderNum ? `<span style="font-size:13px;color:var(--cream-faint);margin-right:4px">#${orderNum}</span>` : ''}${esc(t.title)}
+            <span id="badge-status-${t._id}" style="flex-shrink:0">
+              ${isDone
+                ? `<span class="pill emerald" style="font-size:11px;font-weight:700">${ICONS.check} ${t.bestScore}% Best</span>`
+                : isLocked
+                  ? `<span class="pill" style="font-size:10.5px;color:var(--cream-dim);border-color:var(--line)"><i class="bi bi-lock-fill"></i> Locked</span>`
+                  : `<span class="pill voice" style="font-size:10.5px;font-weight:700">Unlocked</span>`
+              }
+            </span>
+          </div>
+          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px 8px 18px">
+            <h3 style="font-size:18px;font-weight:800;line-height:1.35;margin:0;letter-spacing:0.2px">
+              ${esc(t.title)}
             </h3>
-            <p style="font-size:13px;color:var(--cream-dim);line-height:1.55;margin-bottom:14px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">
-              ${esc(t.description)}
-            </p>
-            <div id="unlock-msg-${t._id}">
-              ${isLocked ? `
-                <div style="font-size:12px;color:var(--coral);margin-bottom:12px;display:flex;align-items:center;gap:6px">
-                  <i class="bi bi-lock-fill"></i> Complete "${esc(t.previousTopicTitle || 'previous topic')}" with &ge;${passMark}% to unlock
-                </div>
-              ` : ''}
-            </div>
           </div>
           <div class="row gap-sm" style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line);align-items:center">
             <span style="font-size:12px;color:var(--cream-faint);display:inline-flex;align-items:center;gap:4px">
-              📝 ${qCount} Questions Test
+              📝 ${Math.min(10, qCount)} Questions Test
             </span>
             <div class="spacer"></div>
             <div id="btn-container-${t._id}">
@@ -4852,38 +4836,73 @@ function renderGrammarView(mount, topics, progress) {
       `;
     }).join('');
 
-    const hasMore = visible.length < filtered.length;
-    const remainingCount = filtered.length - visible.length;
-    const loadMoreHtml = hasMore ? `
-      <div class="row gap-sm" style="grid-column:1/-1;justify-content:center;margin:24px 0 16px 0;align-items:center" id="grammar-load-more-wrap">
-        <button class="btn btn-primary btn-sm" id="btn-grammar-load-more" style="padding:10px 24px;border-radius:24px;font-weight:700">
-          Load More Topics (${remainingCount} remaining) &darr;
-        </button>
-        <button class="btn btn-ghost btn-sm" id="btn-grammar-load-all" style="padding:10px 18px;font-size:13px">
-          Show All (${filtered.length})
-        </button>
+    function getPaginationPages(active, total) {
+      if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+      if (active <= 4) return [1, 2, 3, 4, 5, '...', total];
+      if (active >= total - 3) return [1, '...', total - 4, total - 3, total - 2, total - 1, total];
+      return [1, '...', active - 1, active, active + 1, '...', total];
+    }
+
+    const pageButtonsHtml = getPaginationPages(currentPage, totalPages).map(item => {
+      if (item === '...') {
+        return `<span style="padding:0 4px;font-size:13px;color:var(--cream-faint);user-select:none" aria-hidden="true">&hellip;</span>`;
+      }
+      const isActive = item === currentPage;
+      return `
+        <button
+          class="btn btn-xs ${isActive ? 'btn-primary' : 'btn-ghost'} grammar-page-btn"
+          data-page="${item}"
+          aria-label="Page ${item}"
+          aria-current="${isActive ? 'page' : 'false'}"
+          style="min-width:34px;height:34px;padding:0 10px;border-radius:10px;font-weight:700;${isActive ? '' : 'border:1px solid var(--line);'}"
+        >${item}</button>
+      `;
+    }).join('');
+
+    const paginationHtml = totalPages > 1 ? `
+      <div class="row gap-xs" style="grid-column:1/-1;justify-content:center;margin:24px 0 16px 0;align-items:center;flex-wrap:wrap" id="grammar-pagination-wrap">
+        <button
+          class="btn btn-xs btn-ghost grammar-page-nav"
+          id="btn-grammar-prev-page"
+          ${currentPage === 1 ? 'disabled' : ''}
+          style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);font-weight:700;${currentPage === 1 ? 'opacity:0.45;cursor:not-allowed;' : ''}"
+        >&larr; Prev</button>
+        ${pageButtonsHtml}
+        <button
+          class="btn btn-xs btn-ghost grammar-page-nav"
+          id="btn-grammar-next-page"
+          ${currentPage === totalPages ? 'disabled' : ''}
+          style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);font-weight:700;${currentPage === totalPages ? 'opacity:0.45;cursor:not-allowed;' : ''}"
+        >Next &rarr;</button>
       </div>
     ` : '';
 
-    grid.innerHTML = cardsHtml + loadMoreHtml;
+    grid.innerHTML = cardsHtml + paginationHtml;
 
     grid.querySelectorAll('[data-start-grammar]').forEach(btn => {
       btn.onclick = () => openGrammarQuiz(btn.dataset.startGrammar, mount, topics);
     });
 
-    const loadMoreBtn = grid.querySelector('#btn-grammar-load-more');
-    if (loadMoreBtn) {
-      loadMoreBtn.onclick = () => {
-        displayLimit += 24;
-        renderGridCards();
-      };
+    function goToPage(pageNum) {
+      const target = Math.min(totalPages, Math.max(1, pageNum));
+      if (target === currentPage) return;
+      currentPage = target;
+      renderGridCards();
+      const headerEl = mount.querySelector('#grammar-header-card');
+      if (headerEl) headerEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
-    const loadAllBtn = grid.querySelector('#btn-grammar-load-all');
-    if (loadAllBtn) {
-      loadAllBtn.onclick = () => {
-        displayLimit = filtered.length;
-        renderGridCards();
-      };
+
+    grid.querySelectorAll('.grammar-page-btn').forEach(btn => {
+      btn.onclick = () => goToPage(parseInt(btn.dataset.page, 10));
+    });
+
+    const prevBtn = grid.querySelector('#btn-grammar-prev-page');
+    if (prevBtn) {
+      prevBtn.onclick = () => goToPage(currentPage - 1);
+    }
+    const nextBtn = grid.querySelector('#btn-grammar-next-page');
+    if (nextBtn) {
+      nextBtn.onclick = () => goToPage(currentPage + 1);
     }
   }
 
@@ -4895,24 +4914,10 @@ function renderGrammarView(mount, topics, progress) {
   if (searchInput) {
     searchInput.addEventListener('input', (e) => {
       searchQuery = e.target.value.trim();
+      currentPage = 1;
       renderGridCards();
     });
   }
-
-  // Level filter buttons
-  mount.querySelectorAll('.grammar-level-btn').forEach(btn => {
-    btn.onclick = () => {
-      mount.querySelectorAll('.grammar-level-btn').forEach(b => {
-        b.classList.remove('btn-primary');
-        b.classList.add('btn-ghost');
-      });
-      btn.classList.remove('btn-ghost');
-      btn.classList.add('btn-primary');
-      filterLevel = btn.dataset.level;
-      displayLimit = 24;
-      renderGridCards();
-    };
-  });
 
   // Status filter buttons
   mount.querySelectorAll('.grammar-status-btn').forEach(btn => {
@@ -4924,7 +4929,7 @@ function renderGrammarView(mount, topics, progress) {
       btn.classList.remove('btn-ghost');
       btn.classList.add('btn-secondary');
       filterStatus = btn.dataset.status;
-      displayLimit = 24;
+      currentPage = 1;
       renderGridCards();
     };
   });
@@ -4933,12 +4938,15 @@ function renderGrammarView(mount, topics, progress) {
 async function openGrammarQuiz(topicId, mount, topics) {
   const activeArea = $('#grammar-active-area');
   const grid = $('#grammar-grid');
-  grid.style.display = 'none';
+  const toolbar = mount.querySelector('#grammar-toolbar-card');
+  if (grid) grid.style.display = 'none';
+  if (toolbar) toolbar.style.display = 'none';
 
   try {
     const topic = await Api.getGrammarTopic(topicId);
     const embedUrl = formatVideoEmbedUrl(topic.videoUrl);
-    const qBankCount = topic.questionCount || (topic.questions && topic.questions.length) || 25;
+    const qBankCount = topic.questionCount || (topic.questions && topic.questions.length) || 50;
+    const testQuestionCount = Math.min(10, qBankCount);
 
     activeArea.innerHTML = `
       <div class="col gap-md">
@@ -4955,12 +4963,14 @@ async function openGrammarQuiz(topicId, mount, topics) {
 
         <!-- Topic Details & Embedded Video Section -->
         <div class="card col gap-md" style="padding:22px;border-left:4px solid var(--purple)">
-          <div class="col gap-xs">
+          <div class="col gap-xs" style="text-align:center;align-items:center">
             <div style="font-size:11.5px;color:var(--purple);text-transform:uppercase;letter-spacing:1px;font-weight:800">
               Grammar Module
             </div>
             <h2 style="font-size:24px;font-weight:800;line-height:1.3">${esc(topic.title)}</h2>
-            <p style="font-size:14px;color:var(--cream-dim);line-height:1.6;margin-top:4px">${esc(topic.description)}</p>
+            ${topic.description && !/^Comprehensive grammar question set/i.test(topic.description) ? `
+              <p style="font-size:14px;color:var(--cream-dim);line-height:1.6;margin-top:4px;max-width:640px">${esc(topic.description)}</p>
+            ` : ''}
           </div>
 
           ${embedUrl ? `
@@ -4985,7 +4995,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
 
           <div style="margin-top:8px">
             <button class="btn btn-primary" id="btn-start-test-10q" style="width:100%;padding:14px;font-size:16px;font-weight:700">
-              🎯 Take Topic Test (${qBankCount} Questions) ${ICONS.arrowRight}
+              🎯 Take Topic Test (${testQuestionCount} Questions) ${ICONS.arrowRight}
             </button>
           </div>
         </div>
@@ -5016,13 +5026,14 @@ async function openGrammarQuiz(topicId, mount, topics) {
       } catch (err) {
         apiError(err);
         startBtn.disabled = false;
-        startBtn.textContent = '🎯 Take Topic Test';
+        startBtn.textContent = `🎯 Take Topic Test (${testQuestionCount} Questions)`;
       }
     };
 
   } catch (err) {
     apiError(err);
-    grid.style.display = 'grid';
+    if (grid) grid.style.display = 'grid';
+    if (toolbar) toolbar.style.display = '';
   }
 }
 
@@ -5111,8 +5122,9 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
           if (correctLbl) {
             correctLbl.classList.add('correct-spark');
           }
-          if (!ans.isCorrect && ans.selectedAnswer !== undefined && ans.selectedAnswer !== -1) {
-            const wrongLbl = runnerArea.querySelector(`#opt-label-${qIdx}-${ans.selectedAnswer}`);
+          const chosenOpt = ans.selectedOption !== undefined ? ans.selectedOption : ans.selectedAnswer;
+          if (!ans.isCorrect && chosenOpt !== undefined && chosenOpt !== -1) {
+            const wrongLbl = runnerArea.querySelector(`#opt-label-${qIdx}-${chosenOpt}`);
             if (wrongLbl) {
               wrongLbl.classList.add('wrong-shake');
             }
@@ -5150,11 +5162,12 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
           completedT.isLocked = false;
         }
       }
-      if (res.passed) {
-        const completedIdx = topics.findIndex(t => String(t._id) === String(topicId));
-        if (completedIdx !== -1 && completedIdx + 1 < topics.length) {
-          topics[completedIdx + 1].isLocked = false;
-        }
+      const completedIdx = topics.findIndex(t => String(t._id) === String(topicId));
+      const fallbackNext = completedIdx !== -1 && completedIdx + 1 < topics.length ? topics[completedIdx + 1] : null;
+      const nextTopicInfo = res.nextTopic || fallbackNext;
+
+      if (res.passed && fallbackNext) {
+        fallbackNext.isLocked = false;
       }
 
       // Update Header counter and progress bar immediately
@@ -5230,8 +5243,13 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
           </div>
 
           <div class="row gap-sm" style="margin-top:14px;flex-wrap:wrap">
-            <button class="btn btn-primary" id="btn-retry-grammar-10q" style="flex:1;min-width:150px">
-              Retake Test ${ICONS.refresh}
+            ${passed && nextTopicInfo ? `
+              <button class="btn btn-primary" id="btn-next-grammar-10q" style="flex:1;min-width:180px">
+                Next Module: ${nextTopicInfo.topicId ? `#${nextTopicInfo.topicId} ` : ''}${esc(nextTopicInfo.title || 'Next Topic')} ${ICONS.arrowRight}
+              </button>
+            ` : ''}
+            <button class="btn ${passed && nextTopicInfo ? 'btn-secondary' : 'btn-primary'}" id="btn-retry-grammar-10q" style="flex:1;min-width:150px">
+              Retake Test (New 10 Questions) ${ICONS.refresh}
             </button>
             <button class="btn btn-ghost" id="btn-finish-grammar-10q" style="flex:1;min-width:150px">
               Back to Topics
@@ -5242,8 +5260,26 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
 
       resultsDiv.scrollIntoView({ behavior: 'smooth' });
 
-      $('#btn-retry-grammar-10q').onclick = () => {
-        openGrammarQuiz(topicId, mount, topics);
+      const nextBtn = $('#btn-next-grammar-10q');
+      if (nextBtn && nextTopicInfo) {
+        nextBtn.onclick = () => {
+          openGrammarQuiz(nextTopicInfo._id, mount, topics);
+        };
+      }
+
+      $('#btn-retry-grammar-10q').onclick = async () => {
+        const retryBtn = $('#btn-retry-grammar-10q');
+        retryBtn.disabled = true;
+        retryBtn.textContent = 'Drawing 10 New Questions…';
+        try {
+          const freshTestData = await Api.getGrammarTest(topicId);
+          render10QuestionTest(freshTestData, runnerArea, mount, topics);
+          runnerArea.scrollIntoView({ behavior: 'smooth' });
+        } catch (err) {
+          apiError(err);
+          retryBtn.disabled = false;
+          retryBtn.innerHTML = `Retake Test (New 10 Questions) ${ICONS.refresh}`;
+        }
       };
       
       // Bottom Back button ALWAYS re-fetches fresh topics and progress
