@@ -461,4 +461,49 @@ const Api = {
   submitWeakWordResult(id, payload) { this.invalidateCache('weakwords'); return this.post(`/weakwords/${id}/result`, payload); },
   deleteWeakWord(id) { this.invalidateCache('weakwords'); return this.del(`/weakwords/${id}`); },
   weakWordsClassSummary() { return this.get('/weakwords/class-summary'); },
+
+  // Exam Hall Module
+  examTopics() { return this.getCached('/exams/topics', 180000); },
+  examDrawPreview(payload) { return this.post('/exams/draw-preview', payload); },
+  teacherExams(status) { return this.get('/exams' + (status ? `?status=${encodeURIComponent(status)}` : '')); },
+  teacherExamDetail(id) { return this.get(`/exams/${id}`); },
+  createExam(payload) { return this.post('/exams', payload); },
+  updateExam(id, payload) { return this.patch(`/exams/${id}`, payload); },
+  deleteExam(id) { return this.del(`/exams/${id}`); },
+  duplicateExam(id) { return this.post(`/exams/${id}/duplicate`, {}); },
+  rerollExamSlot(id, slotId) { return this.post(`/exams/${id}/reroll`, { slotId }); },
+  scheduleExam(id, scheduledStartAt) { return this.post(`/exams/${id}/schedule`, { scheduledStartAt }); },
+  cancelExamSchedule(id) { return this.post(`/exams/${id}/cancel-schedule`, {}); },
+  startExamNow(id) { return this.post(`/exams/${id}/start-now`, {}); },
+  extendExam(id, extraMinutes) { return this.post(`/exams/${id}/extend`, { extraMinutes }); },
+  closeExam(id) { return this.post(`/exams/${id}/close`, {}); },
+  releaseExamResults(id) { return this.post(`/exams/${id}/release-results`, {}); },
+  unreleaseExamResults(id) { return this.post(`/exams/${id}/unrelease-results`, {}); },
+  examLiveMonitor(id) { return this.get(`/exams/${id}/live`); },
+  examResults(id) { return this.get(`/exams/${id}/results`); },
+  async downloadExamCsv(id, filename) {
+    const res = await fetch(`${API_BASE}/api/exams/${id}/results/csv`, {
+      credentials: 'include',
+      headers: {
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+      },
+    });
+    if (!res.ok) throw new Error(`Export failed (${res.status})`);
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename || 'exam-results.csv';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+  myExams() { return this.get('/exams/my'); },
+  examLobby(id) { return this.get(`/exams/${id}/lobby`); },
+  startMyExam(id) { return this.post(`/exams/${id}/start`, {}); },
+  myExamQuestions(id) { return this.get(`/exams/${id}/questions`); },
+  saveMyExamAnswers(id, payload) { return this.put(`/exams/${id}/answers`, payload); },
+  submitMyExam(id, payload) { this.invalidateCache('progress'); return this.post(`/exams/${id}/submit`, payload || {}); },
+  myExamResult(id) { return this.get(`/exams/${id}/my-result`); },
 };

@@ -3,12 +3,13 @@ var VIEW_RENDERERS = window.VIEW_RENDERERS;
 
 /* ---------------------------- DASHBOARD ---------------------------- */
 VIEW_RENDERERS['dashboard'] = async (mount) => {
-  const [progress, attempts, notifs, dailyRes, weakDailyRes] = await Promise.all([
+  const [progress, attempts, notifs, dailyRes, weakDailyRes, myExamsRes] = await Promise.all([
     Api.myProgress(),
     Api.myReadAloudAttempts(),
     Api.notifications(),
     Api.getDailyWord().catch(() => null),
     Api.getWeakWordsDaily().catch(() => null),
+    Api.myExams().catch(() => ({ exams: [] })),
   ]);
 
   const recent = attempts.slice(0, 4);
@@ -16,6 +17,10 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
   const weakLearntToday = Number(weakDailyRes?.wordsLearntToday) || 0;
   const weakDailyGoal = Number(weakDailyRes?.dailyGoal) || 5;
   const weakRemaining = Math.max(0, weakDailyGoal - weakLearntToday);
+  const myExams = myExamsRes?.exams || [];
+  const exLive = myExams.filter((e) => e.status === 'live' && e.attempt?.status !== 'submitted').length;
+  const exUpcoming = myExams.filter((e) => e.status === 'scheduled').length;
+  const exCompleted = myExams.filter((e) => e.status === 'closed' || e.attempt?.status === 'submitted').length;
 
   // Real-time automatic check: hours >= 12 is Afternoon/Evening -> automatically show Afternoon Challenge quiz
   const currentHour = new Date().getHours();
@@ -44,6 +49,25 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
       </div>
       <button class="btn btn-primary btn-sm" data-nav="weakwords" style="white-space:nowrap">
         Practice Daily 5 Words ${ICONS.arrowRight}
+      </button>
+    </div>
+
+    <!-- Exam Hall Dashboard Widget -->
+    <div class="card row gap-md" style="margin-bottom:20px;align-items:center;border:1px solid ${exLive > 0 ? 'var(--color-success)' : 'var(--color-border)'};border-radius:14px;padding:16px 20px;flex-wrap:wrap">
+      <div style="font-size:28px;line-height:1">🛡️</div>
+      <div class="col" style="flex:1;min-width:220px">
+        <div class="row gap-xs" style="font-weight:700;font-size:15px;color:var(--color-text);flex-wrap:wrap">
+          <span>Exam Hall</span>
+          ${exLive > 0 ? `<span class="pill sprout">${exLive} Live Now</span>` : ''}
+          ${exUpcoming > 0 ? `<span class="pill amber">${exUpcoming} Upcoming</span>` : ''}
+          <span class="pill">${exCompleted} Completed</span>
+        </div>
+        <div style="font-size:13px;color:var(--cream-dim);margin-top:2px">
+          ${exLive > 0 ? 'A scheduled MCQ exam is live right now! Enter Exam Hall to begin.' : exUpcoming > 0 ? 'You have scheduled assessments waiting in the Exam Hall lobby.' : 'Check upcoming scheduled exams and past graded reviews.'}
+        </div>
+      </div>
+      <button class="btn ${exLive > 0 ? 'btn-primary' : 'btn-secondary'} btn-sm" data-nav="exams" style="white-space:nowrap">
+        Open Exam Hall ${ICONS.arrowRight}
       </button>
     </div>
     <div class="grid grid-2">
@@ -5588,187 +5612,6 @@ function renderLockedModuleView(mount, moduleTitle, minLevel, minXP) {
   mount.querySelectorAll('[data-nav]').forEach(b => b.onclick = () => setView(b.dataset.nav));
 }
 
-/* ================================ TESTS =================================
-   Teacher-assigned tests, pulled from the question bank by topic. Timed,
-   auto-submits when the clock runs out, and shows a full breakdown after.
-   ========================================================================= */
-let testTimerHandle = null;
-
-VIEW_RENDERERS['tests'] = async (mount) => {
-  const tests = await Api.availableTests();
-  renderTestsListView(mount, tests);
-};
-
-function renderTestsListView(mount, tests) {
-  clearInterval(testTimerHandle);
-  mount.innerHTML = `
-    <div class="col gap-md">
-      <div class="row" style="background:var(--panel-2);border:1px solid var(--line);border-radius:10px;padding:10px 14px;flex-wrap:wrap;gap:8px">
-        <div style="font-size:13.5px;font-weight:600;display:flex;align-items:center;gap:6px">
-          ${ICONS.mortarboard} Your Enrolled Class:
-          <span class="pill voice" style="font-size:12px;font-weight:700">${esc(S.user.batch || 'General Batch')}</span>
-        </div>
-        <div class="spacer"></div>
-        <span style="font-size:12px;color:var(--cream-faint)">Displaying tests assigned to your class & institutional tests</span>
-      </div>
-
-      <div class="grid grid-2" id="tests-grid">
-        ${tests.length ? tests.map(t => `
-          <div class="card col gap-sm" style="display:flex;flex-direction:column;justify-content:space-between">
-            <div>
-              <div class="row gap-sm" style="margin-bottom:8px">
-                <span class="pill sprout">${esc(t.category)}</span>
-                <span class="pill voice" style="font-size:11px">${t.level}</span>
-                <div class="spacer"></div>
-                ${t.attempted ? `<span class="pill sprout" style="color:var(--sprout)">${ICONS.check} ${t.bestScore}% Best</span>` : '<span class="pill" style="color:var(--cream-faint)">New</span>'}
-              </div>
-              <h3 style="font-size:17px;font-weight:700;margin-bottom:6px">${esc(t.title)}</h3>
-              <div class="row gap-sm" style="font-size:12.5px;color:var(--cream-faint)">
-                ${ICONS.clipboard} ${t.questionCount} questions &nbsp;·&nbsp; ${ICONS.timer} ${t.durationMinutes} min
-              </div>
-            </div>
-            <div class="row gap-sm" style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line)">
-              <button class="btn btn-primary btn-action btn-sm" data-start-test="${t._id}">${t.attempted ? 'Retake' : 'Start Test'} ${ICONS.arrowRight}</button>
-            </div>
-          </div>
-        `).join('') : `<div class="card empty-state">No tests assigned yet. Check back once your teacher publishes one.</div>`}
-      </div>
-      <div id="test-active-area"></div>
-    </div>
-  `;
-  mount.querySelectorAll('[data-start-test]').forEach(btn => {
-    btn.onclick = () => startTest(btn.dataset.startTest, mount);
-  });
-}
-
-async function startTest(testId, mount) {
-  const grid = $('#tests-grid');
-  const area = $('#test-active-area');
-  area.innerHTML = `<div class="empty-state">${wave(5)}</div>`;
-  try {
-    const test = await Api.takeTest(testId);
-    grid.style.display = 'none';
-
-    let selectedAnswers = new Array(test.questions.length).fill(-1);
-    let secondsLeft = test.durationMinutes * 60;
-    const startedAt = Date.now();
-
-    area.innerHTML = `
-      <div class="col gap-md">
-        <div class="card row" style="position:sticky;top:0;z-index:5;border-left:4px solid var(--amber)">
-          <div><h2 style="font-size:18px;margin:0">${esc(test.title)}</h2><div style="font-size:12.5px;color:var(--cream-faint)">${esc(test.category)} &middot; ${test.questions.length} questions</div></div>
-          <div class="spacer"></div>
-          <div class="pill amber" id="test-timer" style="font-size:15px;font-weight:700">${ICONS.timer} --:--</div>
-        </div>
-
-        <form id="test-form" class="col gap-md">
-          ${test.questions.map((q, qIdx) => `
-            <div class="card col gap-sm">
-              <div style="font-weight:700;font-size:15px"><span style="color:var(--sprout);margin-right:6px">Q${qIdx + 1}.</span> ${esc(q.question)}</div>
-              <div class="col gap-xs" style="margin-top:8px">
-                ${q.options.map((opt, optIdx) => `
-                  <label class="row gap-sm" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer" id="topt-label-${qIdx}-${optIdx}">
-                    <input type="radio" name="tq_${qIdx}" value="${optIdx}" style="accent-color:var(--sprout)">
-                    <span style="font-size:14px">${esc(opt)}</span>
-                  </label>
-                `).join('')}
-              </div>
-            </div>
-          `).join('')}
-          <button class="btn btn-primary" type="submit" style="align-self:flex-start" id="test-submit-btn">Submit Test ${ICONS.arrowRight}</button>
-        </form>
-
-        <div id="test-results"></div>
-      </div>
-    `;
-
-    test.questions.forEach((q, qIdx) => {
-      mount.querySelectorAll(`input[name="tq_${qIdx}"]`).forEach(inp => {
-        inp.onchange = () => {
-          selectedAnswers[qIdx] = parseInt(inp.value, 10);
-          mount.querySelectorAll(`input[name="tq_${qIdx}"]`).forEach((otherInp, oIdx) => {
-            const lbl = $(`#topt-label-${qIdx}-${oIdx}`);
-            if (lbl) {
-              lbl.style.borderColor = otherInp.checked ? 'var(--sprout)' : 'var(--line)';
-              lbl.style.background = otherInp.checked ? 'var(--purple-glow)' : 'transparent';
-            }
-          });
-        };
-      });
-    });
-
-    async function doSubmit(auto) {
-      clearInterval(testTimerHandle);
-      const submitBtn = $('#test-submit-btn');
-      if (submitBtn) submitBtn.disabled = true;
-      const timeTakenSeconds = Math.round((Date.now() - startedAt) / 1000);
-      try {
-        const res = await Api.submitTest(testId, selectedAnswers, timeTakenSeconds);
-        if (res.xpEarned > 0) {
-          toast(`+${res.xpEarned} XP Earned!`, 'sprout');
-          addStudentXP(res.xpEarned);
-        }
-        if (auto) toast('Time\'s up — test auto-submitted', 'amber');
-        renderTestResult(res, test);
-      } catch (err) { apiError(err); if (submitBtn) submitBtn.disabled = false; }
-    }
-
-    function tick() {
-      const m = Math.floor(secondsLeft / 60), s = secondsLeft % 60;
-      const timerEl = $('#test-timer');
-      if (timerEl) timerEl.innerHTML = `${ICONS.timer} ${m}:${String(s).padStart(2,'0')}`;
-      if (secondsLeft <= 0) { doSubmit(true); return; }
-      secondsLeft -= 1;
-    }
-    tick();
-    testTimerHandle = setInterval(tick, 1000);
-
-    $('#test-form').onsubmit = (e) => { e.preventDefault(); doSubmit(false); };
-  } catch (err) { apiError(err); }
-}
-
-function renderTestResult(res, test) {
-  clearInterval(testTimerHandle);
-  const resultsDiv = $('#test-results');
-  $('#test-form').style.display = 'none';
-  resultsDiv.innerHTML = `
-    <div class="card col gap-md" style="border-top:3px solid ${scoreColor(res.score)}">
-      <div class="col">
-        <div style="font-size:12px;color:var(--cream-faint);text-transform:uppercase;letter-spacing:1px">Test Result</div>
-        <h2 style="font-size:26px;color:${scoreColor(res.score)}">${res.score}%</h2>
-        <div style="font-size:13.5px;color:var(--cream-dim)">${res.correctCount} of ${res.totalQuestions} correct &middot; ${res.message}</div>
-      </div>
-      <div class="col gap-sm" style="margin-top:10px">
-        ${res.evaluatedAnswers.map((ans, idx) => {
-          const q = test.questions[idx];
-          return `
-            <div class="card" style="padding:12px 16px;background:var(--color-surface-2);border:1px solid ${ans.isCorrect ? 'var(--color-success)' : 'var(--color-error)'}">
-              <div class="row gap-sm" style="margin-bottom:6px">
-                <span style="font-weight:700;color:${ans.isCorrect ? 'var(--emerald)' : 'var(--coral)'}">${ans.isCorrect ? '&#x2714;' : '&#x2716;'}</span>
-                <span style="font-size:13px;font-weight:600">Q${idx+1}: ${esc(q.question)}</span>
-              </div>
-              <div style="font-size:13px;color:var(--cream-dim)">
-                Your answer: <b>${q.options[ans.selectedOption] ? esc(q.options[ans.selectedOption]) : '—'}</b>
-                ${!ans.isCorrect ? ` &middot; Correct: <b style="color:var(--emerald)">${esc(q.options[ans.correctAnswer])}</b>` : ''}
-              </div>
-              ${ans.explanation ? `<div style="font-size:12.5px;color:var(--cream-faint);margin-top:6px;font-style:italic">&#x1F4A1; ${esc(ans.explanation)}</div>` : ''}
-            </div>`;
-        }).join('')}
-      </div>
-      <button class="btn btn-ghost" id="btn-finish-test" style="align-self:flex-start">Back to Tests</button>
-    </div>
-  `;
-  resultsDiv.scrollIntoView({ behavior: 'smooth' });
-  $('#btn-finish-test').onclick = async () => {
-    const mount = $('#view-inner');
-    const fresh = await Api.availableTests();
-    renderTestsListView(mount, fresh);
-  };
-}
-
-
-
-
 VIEW_RENDERERS['profile'] = async (mount) => {
   const [userData, progress, attempts] = await Promise.all([
     Api.me().catch(() => S.user),
@@ -5927,7 +5770,7 @@ VIEW_RENDERERS['profile'] = async (mount) => {
           </div>
         ` : `
           <div class="empty-state" style="padding:24px">
-            No tests taken yet &mdash; visit the <b>Tests</b> tab to complete assigned quizzes!
+            No tests taken yet &mdash; visit the <b>Exam Hall</b> tab to take assigned exams!
           </div>
         `}
       </div>

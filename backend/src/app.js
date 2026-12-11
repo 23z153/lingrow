@@ -135,6 +135,7 @@ function createApp() {
   // Student Utilities requiring Onboarding (Item 10: gd & tests open to all onboarded students)
   app.use('/api/gd', requireAuth, requireOnboarded, require('./routes/gd'));
   app.use('/api/tests', requireAuth, requireOnboarded, require('./routes/test'));
+  app.use('/api/exams', requireAuth, requireOnboarded, require('./routes/exam'));
   app.use('/api/challenges', requireAuth, requireOnboarded, require('./routes/challenges'));
   app.use('/api/lessons', requireAuth, requireOnboarded, require('./routes/lessons'));
   app.use('/api/notifications', requireAuth, requireOnboarded, require('./routes/notifications'));

@@ -406,14 +406,14 @@ const NAV = {
     { group:'Rider Progression', items:[
       {id:'progress', label:'Dragon Progression & Badges', icon:'trophy'},
       {id:'lessons', label:'Curriculum Scrolls', icon:'library'},
-      {id:'tests', label:'Academy Trials', icon:'clipboard'},
+      {id:'exams', label:'Exam Hall', icon:'shield'},
       {id:'profile', label:'Dragon Rider Profile', icon:'user'},
     ]},
   ],
   teacher: [
     { group:'Teaching', items:[
       {id:'t-dashboard', label:'Class Overview', icon:'grid'},
-      {id:'t-tests', label:'Tests', icon:'clipboard'},
+      {id:'t-exams', label:'Exam Hall', icon:'shield'},
       {id:'t-gd', label:'GD Rooms', icon:'users'},
     ]},
   ],
@@ -421,6 +421,7 @@ const NAV = {
     { group:'Administration', items:[
       {id:'a-users', label:'User Management', icon:'userplus'},
       {id:'a-content', label:'Content Library', icon:'library'},
+      {id:'t-exams', label:'Exam Hall', icon:'shield'},
       {id:'a-health', label:'System Health', icon:'activity'},
     ]},
   ],
@@ -443,12 +444,12 @@ const VIEW_TITLES = {
   'debate':['Dragon Debate Arena','Advanced — collegiate debate & persuasion vs AI Drake'],
   'peer':['Peer Practice Duels','Talk to a real classmate, voice-anonymized'],
   'tutor':['Ignis: Your Dragon Mentor','Your personal intelligent English teacher and companion'],
-  'tests':['Academy Trials & Assessments','Assessments assigned by your mentor'],
+  'exams':['Exam Hall','Scheduled MCQ exams, live lobbies & graded reviews'],
   'lessons':['Curriculum Scrolls & Lessons','Structured academy lessons'],
   'progress':['Dragon Progression & Rider Hall','Awaken your dragon companion through real English mastery'],
   'profile':['Dragon Rider Profile','Your student profile, enrolled class & learning status'],
   't-dashboard':['Class Overview','Monitor your students'],
-  't-tests':['Tests','Create and manage assessments'],
+  't-exams':['Exam Hall','Create scheduled MCQ exams, monitor live sessions & analyze results'],
   't-gd':['Group Discussion Rooms','Create GD rooms, monitor lobbies & AI speech reports'],
 
   'a-users':['User Management','Create, import and manage accounts'],
@@ -677,6 +678,7 @@ function markActiveNav(){
 }
 
 async function setView(view){
+  if (typeof window.cleanupExamHallTimers === 'function') window.cleanupExamHallTimers();
   const defaultHome = S.user?.role === 'student' ? 'dashboard' : S.user?.role === 'teacher' ? 't-dashboard' : 'a-users';
 
   // Fallback if view is undefined or renderer missing

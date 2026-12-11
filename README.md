@@ -49,6 +49,7 @@
 | **Communication Simulator** | Scenario-based dialogue engine (Job Interviews, Tech Pitches, Campus Encounters, Daily Conversations) with instant multi-criteria rubric feedback. | **Real & Active** |
 | **AI Tutor ("Draco")** | Floating Action Button (FAB) and collapsible drawer with persistent cross-session memory, syllabus RAG context extraction, and conversation management. | **Real & Active** |
 | **Two-Model Local AI** | Sequential pipeline on consumer GPUs (NVIDIA RTX 3050 6GB): Primary generator (Qwen2.5) + Strict verifier (DeepSeek-R1) via Ollama, plus Anthropic Claude cloud API support. | **Real & Active** |
+| **Exam Hall** | Teacher-controlled scheduled MCQ assessments mixing non-duplicate Grammar Bank slots and custom questions, frozen snapshots, server-synced waiting lobbies, autosave & resume, server timers, auto-submit, negative marking, 4 result-release policies, analytics, and CSV export. | **Real & Active** |
 | **Speech-to-Text & TTS** | Client-side speech recognition (`SpeechRecognition` API) with real-time word-diff alignment (`diffWords`) and browser speech synthesis (`SpeechSynthesis` API). | **Real & Active** |
 | **Teacher & Admin Portals** | Class performance analytics, live GD room observation, custom test creation, content library syllabus editor, and system health latency monitoring. | **Real & Active** |
 
@@ -232,6 +233,11 @@ USER QUERY / ESSAY / SPEECH
 - **Per-Student Diagnostics**: View individual weak words, recent debate attempts, and speaking recordings.
 - **Live GD Supervision**: Monitor active student group discussion rooms in real time.
 - **Custom Assignment & Test Distribution**: Create custom tests from the 12,150 question bank and assign them to specific student classes.
+- **Exam Hall Control Center (`views-exams.js`)**: Build mixed bank + custom MCQ exams with frozen snapshots, re-roll slots, schedule automatic start via DB-backed poller, monitor live sessions, control 4 release modes (with unrelease), and export analytics CSVs.
+
+### 📝 Exam Hall API Summary (`/api/exams`, JWT + RBAC)
+- **Teacher / Admin:** `GET /api/exams/topics`, `POST /api/exams/draw-preview`, `GET/POST /api/exams`, `GET/PATCH/DELETE /api/exams/:id`, `POST /api/exams/:id/duplicate`, `POST /api/exams/:id/reroll`, `POST /api/exams/:id/schedule`, `POST /api/exams/:id/cancel-schedule`, `POST /api/exams/:id/start-now`, `POST /api/exams/:id/extend`, `POST /api/exams/:id/close`, `POST /api/exams/:id/release-results`, `POST /api/exams/:id/unrelease-results`, `GET /api/exams/:id/live`, `GET /api/exams/:id/results`, `GET /api/exams/:id/results/csv`.
+- **Student:** `GET /api/exams/my`, `GET /api/exams/:id/lobby`, `POST /api/exams/:id/start`, `GET /api/exams/:id/questions`, `PUT /api/exams/:id/answers`, `POST /api/exams/:id/submit`, `GET /api/exams/:id/my-result`.
 
 ### 🛡️ Administrator Console (`views-admin.js`)
 - **User & Role Provisioning**: Manage student, teacher, and admin accounts.
@@ -286,38 +292,43 @@ lingrow-ai/
 │   │   │   ├── User.js, Badge.js, GrammarTopic.js, GDRoom.js, PeerSession.js...
 │   │   │   ├── WeakWord.js, WorldStageScenario.js, SimulationSession.js...
 │   │   │   ├── IdiomPhrase.js, IdiomProgress.js...
+│   │   │   ├── Exam.js, ExamAttempt.js...
 │   │   │   └── TutorMemory.js, TutorMessage.js, DebateAttempt.js...
 │   │   ├── services/                  # Business logic & AI engines
 │   │   │   ├── llmService.js          # Claude API, word-diff alignment, prompt engines
 │   │   │   ├── audienceEngine.js      # Real-time World Stage audience simulation
 │   │   │   ├── simulationEngine.js    # Multi-persona conversational roleplay
 │   │   │   ├── gdService.js           # Live GD room sync & speech coordination
+│   │   │   ├── examService.js         # Exam Hall builder, snapshot, grading & analytics
+│   │   │   ├── examScheduler.js       # DB-backed poller for auto-start, close & release
 │   │   │   ├── weakWordService.js     # Mistake logging & spaced repetition logic
 │   │   │   ├── ragService.js          # In-memory document embeddings (@xenova)
 │   │   │   └── emailService.js        # SMTP & mock verification email delivery
 │   │   └── routes/                    # Modular Express REST endpoints
 │   │       ├── auth.js, gd.js, peer.js, grammar.js, vocabulary.js, practice.js...
 │   │       ├── idioms.js, weakwords.js, worldStage.js, simulation.js, tutor.js...
-│   │       └── debate.js, story.js, test.js, admin.js, progress.js, teacher.js...
-│   └── tests/                         # 22 automated Jest & Supertest test suites
+│   │       └── debate.js, story.js, test.js, exam.js, admin.js, progress.js, teacher.js...
+│   └── tests/                         # Automated Jest & Supertest test suites
 │       ├── setup.js                   # In-memory Mongo test environment
 │       ├── auth.test.js, idioms.test.js, gdRoom.test.js, debatePractice.test.js...
-│       └── grammar.test.js, weakwords.test.js, simulation.test.js...
+│       └── grammar.test.js, weakwords.test.js, simulation.test.js, examHall.test.js...
 └── frontend/                          # Zero-build static web client
     ├── index.html                     # Main single-page application shell
     ├── css/
     │   ├── style.css                  # Core typography, dark/light themes & design tokens
     │   ├── dragon-academy.css         # Fantasy Dragon Academy styling & animations
     │   ├── world-stage.css            # World Stage audience chamber UI
-    │   └── weakwords.css              # Weak Words Lab & drill cards
+    │   ├── weakwords.css              # Weak Words Lab & drill cards
+    │   └── exams.css                  # Exam Hall builder, lobby, runner & analytics styles
     └── js/
-        ├── app.js                     # Application controller & 26-route navigation router
+        ├── app.js                     # Application controller & navigation router
         ├── api.js                     # Fetch client with auto-refresh token retry
         ├── speech.js                  # SpeechRecognition (STT) & SpeechSynthesis (TTS)
         ├── dragon-mascot.js           # Procedural animated Dragon Mascot controller
         ├── icons.js                   # SVG icon definitions & theme icons
         ├── views-dragon-academy.js    # Realm map, Dragon Kingdom dashboard & quest hubs
         ├── views-student.js           # Read-aloud, vocab, grammar, debate, peer GD views
+        ├── views-exams.js             # Exam Hall teacher control center & student runner
         ├── views-idioms.js            # Whispering Grove 4-stage Idioms & Phrasal Verbs player
         ├── views-weakwords.js         # Weak Words Lab dashboard & drill sessions
         ├── views-world-stage.js       # World Stage speech recording & audience feed
