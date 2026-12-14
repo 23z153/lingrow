@@ -7,6 +7,7 @@ const {
   getClassWeakWordsSummary,
   getDailyWeakWordsForUser,
   completeDailyWeakWord,
+  submitDailyWeakWordsAssessment,
 } = require('../services/weakWordService');
 
 /**
@@ -36,6 +37,23 @@ router.post('/daily/complete', requireAuth, async (req, res) => {
     res.json(result);
   } catch (err) {
     res.status(err.status || 500).json({ error: err.message });
+  }
+});
+
+/**
+ * POST /api/weakwords/daily/assessment
+ * Submits the 5-question assessment after completing today's 5 daily words
+ */
+router.post('/daily/assessment', requireAuth, async (req, res) => {
+  try {
+    const { answers } = req.body || {};
+    const result = await submitDailyWeakWordsAssessment({
+      user: req.user,
+      answers,
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(err.status || 500).json({ error: err.message, ...(err.code ? { code: err.code } : {}) });
   }
 });
 

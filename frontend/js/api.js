@@ -457,6 +457,7 @@ const Api = {
   getWeakWordsDue(limit = 5) { return this.getCached(`/weakwords/due?limit=${limit}`, 30000); },
   getWeakWordsDaily() { return this.get('/weakwords/daily'); },
   completeDailyWeakWord(payload) { this.invalidateCache('weakwords'); this.invalidateCache('progress'); return this.post('/weakwords/daily/complete', payload); },
+  submitWeakWordsDailyAssessment(answers) { this.invalidateCache('weakwords'); this.invalidateCache('progress'); return this.post('/weakwords/daily/assessment', { answers }); },
   postWeakWordsBulk(payload) { this.invalidateCache('weakwords'); return this.post('/weakwords/bulk', payload); },
   submitWeakWordResult(id, payload) { this.invalidateCache('weakwords'); return this.post(`/weakwords/${id}/result`, payload); },
   deleteWeakWord(id) { this.invalidateCache('weakwords'); return this.del(`/weakwords/${id}`); },
@@ -506,4 +507,25 @@ const Api = {
   saveMyExamAnswers(id, payload) { return this.put(`/exams/${id}/answers`, payload); },
   submitMyExam(id, payload) { this.invalidateCache('progress'); return this.post(`/exams/${id}/submit`, payload || {}); },
   myExamResult(id) { return this.get(`/exams/${id}/my-result`); },
+
+  // Personalized Student Dashboard & Daily Vocabulary Challenge
+  dashboardOverview() { return this.get('/dashboard/overview'); },
+  dashboardActivity(year, month) {
+    const params = new URLSearchParams();
+    if (year) params.append('year', year);
+    if (month) params.append('month', month);
+    const q = params.toString();
+    return this.get('/dashboard/activity' + (q ? `?${q}` : ''));
+  },
+  dashboardStreaks() { return this.get('/dashboard/streaks'); },
+  dailyChallengeToday() { return this.get('/daily-challenge/today'); },
+  dailyChallengeHistory() { return this.get('/daily-challenge/history'); },
+  dailyChallengeDetail(id) { return this.get(`/daily-challenge/${id}`); },
+  completeDailyChallengeWord(id, wordId, action = 'complete') {
+    return this.post(`/daily-challenge/${id}/complete-word`, { wordId, action });
+  },
+  submitDailyChallenge(id, answers) {
+    this.invalidateCache('progress');
+    return this.post(`/daily-challenge/${id}/submit`, { answers });
+  },
 };

@@ -441,4 +441,153 @@ describe('Weak Words Lab API Routes', () => {
       else process.env.ALLOW_LIVE_SCRAPE_IN_TEST = origAllow;
     }
   });
+
+  test('Post-5 daily assessment enforces completion, hides answers upfront, grades accurately, and prevents duplicate XP', async () => {
+    const WeakWordDailyProgress = require('../src/models/WeakWordDailyProgress');
+
+    // 1. Load today's 5 words
+    const dailyRes = await request(app)
+      .get('/api/weakwords/daily')
+      .set('Authorization', `Bearer ${studentToken}`);
+
+    expect(dailyRes.status).toBe(200);
+    expect(dailyRes.body.words).toHaveLength(5);
+    expect(dailyRes.body.assessmentUnlocked).toBe(false);
+    expect(dailyRes.body.assessmentCompleted).toBe(false);
+    expect(dailyRes.body.assessmentQuestions).toHaveLength(5);
+    dailyRes.body.assessmentQuestions.forEach((q) => {
+      expect(q.options).toHaveLength(4);
+      expect(q.correctIndex).toBeUndefined();
+      expect(q.explanation).toBeUndefined();
+    });
+
+    // 2. Submitting assessment before finishing all 5 words returns 400
+    const premature = await request(app)
+      .post('/api/weakwords/daily/assessment')
+      .set('Authorization', `Bearer ${studentToken}`)
+      .send({ answers: [0, 0, 0, 0, 0] });
+    expect(premature.status).toBe(400);
+
+    // 3. Complete all 5 words
+    let lastCompleteRes;
+    for (const w of dailyRes.body.words) {
+      lastCompleteRes = await request(app)
+        .post('/api/weakwords/daily/complete')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ word: w.word });
+      expect(lastCompleteRes.status).toBe(200);
+    }
+    expect(lastCompleteRes.body.assessmentUnlocked).toBe(true);
+    expect(lastCompleteRes.body.assessmentCompleted).toBe(false);
+
+    // 4. Fetch stored correct answers to verify 100% score grading & concurrency idempotency
+    const progDoc = await WeakWordDailyProgress.findOne({
+      userId: studentUser._id,
+      dateStr: dailyRes.body.dateStr,
+    }).lean();
+    expect(progDoc).toBeTruthy();
+    const correctAnswers = progDoc.assessmentQuestions.map((q) => q.correctIndex);
+
+    const [sub1, sub2] = await Promise.all([
+      request(app)
+        .post('/api/weakwords/daily/assessment')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ answers: correctAnswers }),
+      request(app)
+        .post('/api/weakwords/daily/assessment')
+        .set('Authorization', `Bearer ${studentToken}`)
+        .send({ answers: correctAnswers }),
+    ]);
+
+    const statuses = [sub1.status, sub2.status].sort();
+    expect(statuses).toEqual([200, 409]);
+
+    const winner = sub1.status === 200 ? sub1 : sub2;
+    expect(winner.body.assessmentCompleted).toBe(true);
+    expect(winner.body.assessmentResult.score).toBe(100);
+    expect(winner.body.assessmentResult.correctCount).toBe(5);
+    expect(winner.body.xpAwarded).toBe(50);
+    expect(winner.body.xpEarnedToday).toBe(120); // 70 from 5 words + bonus, +50 from assessment
+    expect(winner.body.assessmentQuestions[0].correctIndex).toBe(correctAnswers[0]);
+    expect(winner.body.assessmentQuestions[0].explanation).toBeTruthy();
+
+    // 5. Re-fetching GET /api/weakwords/daily preserves completed assessment state
+    const afterRes = await request(app)
+      .get('/api/weakwords/daily')
+      .set('Authorization', `Bearer ${studentToken}`);
+    expect(afterRes.status).toBe(200);
+    expect(afterRes.body.assessmentCompleted).toBe(true);
+    expect(afterRes.body.assessmentResult.score).toBe(100);
+  });
+
+  test('Scraper decodes HTML entities, normalizes protocol-relative audio URLs, and handles missing dictionary examples', async () => {
+    const { scrapeDailyFiveWords } = require('../src/services/weakWordService');
+    const { fetchFromFreeDictionaryApi } = require('../src/services/wordScraperService');
+    const origAllow = process.env.ALLOW_LIVE_SCRAPE_IN_TEST;
+    const origFetch = global.fetch;
+
+    process.env.ALLOW_LIVE_SCRAPE_IN_TEST = '1';
+    global.fetch = jest.fn(async (url) => {
+      if (url.includes('merriam-webster.com')) {
+        return {
+          ok: true,
+          text: async () => `
+            <rss><channel>
+              <item>
+                <title>eloquent</title>
+                <merriam:shortdef>marked by &ldquo;fluent&rdquo; &amp; <em>clear</em> expression</merriam:shortdef>
+                <itunes:summary>adjective // an eloquent&rsquo;s tone</itunes:summary>
+              </item>
+            </channel></rss>
+          `,
+        };
+      }
+      if (url.includes('api.datamuse.com')) {
+        return {
+          ok: true,
+          json: async () => [
+            { word: 'sagacious', defs: ['adj\thaving keen &amp; wise judgment'] },
+            { word: 'artifice', defs: ['n\tclever or cunning devices'] },
+            { word: 'cognition', defs: ['n\tthe mental action of acquiring knowledge'] },
+            { word: 'veracity', defs: ['n\tconformity to facts and accuracy'] },
+          ],
+        };
+      }
+      if (url.includes('api.dictionaryapi.dev')) {
+        const w = decodeURIComponent(url.split('/').pop());
+        return {
+          ok: true,
+          json: async () => [{
+            word: w,
+            phonetic: `/ipa-${w}/`,
+            phonetics: [{ text: `/ipa-${w}/`, audio: `//ssl.example.com/${w}.mp3` }],
+            meanings: [{
+              partOfSpeech: 'adjective',
+              definitions: [{ definition: `Dictionary definition of ${w}.` }], // No example!
+            }],
+          }],
+        };
+      }
+      return { ok: false };
+    });
+
+    try {
+      const scraped = await scrapeDailyFiveWords('2099-11-15');
+      expect(scraped.sourceType).toBe('scraped');
+      expect(scraped.words).toHaveLength(5);
+      expect(scraped.words[0].meaning).not.toContain('&ldquo;');
+      expect(scraped.words[0].meaning).not.toContain('<em>');
+      expect(scraped.words[0].audioUrl).toBe('https://ssl.example.com/eloquent.mp3');
+
+      const vocabEntry = await fetchFromFreeDictionaryApi('eloquent');
+      expect(vocabEntry).not.toBeNull();
+      expect(vocabEntry.normalizedWord).toBe('eloquent');
+      expect(vocabEntry.pronunciation).toBe('https://ssl.example.com/eloquent.mp3');
+      expect(vocabEntry.exampleSentence.length).toBeGreaterThan(10);
+    } finally {
+      global.fetch = origFetch;
+      if (origAllow === undefined) delete process.env.ALLOW_LIVE_SCRAPE_IN_TEST;
+      else process.env.ALLOW_LIVE_SCRAPE_IN_TEST = origAllow;
+    }
+  });
 });

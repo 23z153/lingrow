@@ -88,6 +88,8 @@ const LEARNER_PREFIXES = [
   '/api/tests',
   '/api/exams',
   '/api/challenges',
+  '/api/dashboard',
+  '/api/daily-challenge',
   '/api/lessons',
   '/api/notifications',
   '/api/progress',

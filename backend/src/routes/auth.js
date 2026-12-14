@@ -106,16 +106,6 @@ router.post('/login', async (req, res) => {
       });
     }
 
-    // streak bookkeeping
-    const today = new Date().toDateString();
-    const last = user.lastActiveDate ? new Date(user.lastActiveDate).toDateString() : null;
-    if (last !== today) {
-      const yesterday = new Date(Date.now() - 86400000).toDateString();
-      user.streak = last === yesterday ? user.streak + 1 : 1;
-      user.lastActiveDate = new Date();
-      await user.save();
-    }
-
     const accessToken = await issueSession(user, res);
     res.json({ token: accessToken, user: user.toSafeJSON() });
   } catch (err) {

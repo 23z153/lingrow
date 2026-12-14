@@ -1084,6 +1084,14 @@ First, give a 1-sentence crisp definition. Second, state a concrete technical or
   await seedIdiomsData();
   await seedThreeLevelContent();
 
+  try {
+    const { ensureCentralVocabularyPool } = require('./services/wordScraperService');
+    const poolStatus = await ensureCentralVocabularyPool({ minRequired: 36, allowBackfill: true });
+    console.log(`[seed] Central VocabularyWord pool ready (${poolStatus.count} words).`);
+  } catch (err) {
+    console.warn('[seed] Central VocabularyWord pool seed warning:', err.message);
+  }
+
   console.log('[seed] Done. Demo logins:');
   console.log('  student@lingrow.demo  / password123 (Student 1 - Aarav Krishnan)');
   console.log('  student2@lingrow.demo / password123 (Student 2 - Rohan Verma)');

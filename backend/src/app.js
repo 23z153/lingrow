@@ -137,6 +137,8 @@ function createApp() {
   app.use('/api/tests', requireAuth, requireOnboarded, require('./routes/test'));
   app.use('/api/exams', requireAuth, requireOnboarded, require('./routes/exam'));
   app.use('/api/challenges', requireAuth, requireOnboarded, require('./routes/challenges'));
+  app.use('/api/dashboard', requireAuth, requireOnboarded, require('./routes/dashboard'));
+  app.use('/api/daily-challenge', requireAuth, requireOnboarded, require('./routes/dailyChallenge'));
   app.use('/api/lessons', requireAuth, requireOnboarded, require('./routes/lessons'));
   app.use('/api/notifications', requireAuth, requireOnboarded, require('./routes/notifications'));
   app.use('/api/progress', requireAuth, requireOnboarded, require('./routes/progress'));

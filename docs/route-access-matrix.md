@@ -24,6 +24,8 @@
 | `GET` | `/api/situational/attempts/me` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
 | `GET` | `/api/situational/scenarios/:id` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
 | `POST` | `/api/situational/scenarios/:id/submit` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
+| `GET` | `/api/weakwords/daily` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
+| `POST` | `/api/weakwords/daily/complete` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
 | `GET` | `/api/weakwords/class-summary` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
 | `POST` | `/api/weakwords/bulk` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
 | `GET` | `/api/weakwords/due` | `requireAuth -> requireOnboarded -> anonymous` | **Beginner** | Teacher, Admin |
@@ -108,8 +110,42 @@
 | `PATCH` | `/api/tests/:id` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
 | `DELETE` | `/api/tests/:id` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
 | `GET` | `/api/tests/:id/results` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/topics` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/draw-preview` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/my` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/:id/lobby` | `requireAuth -> requireOnboarded -> loadExamForStudent -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/start` | `requireAuth -> requireOnboarded -> loadExamForStudent -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/:id/questions` | `requireAuth -> requireOnboarded -> loadExamForStudent -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `PUT` | `/api/exams/:id/answers` | `requireAuth -> requireOnboarded -> loadExamForStudent -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/submit` | `requireAuth -> requireOnboarded -> loadExamForStudent -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/:id/my-result` | `requireAuth -> requireOnboarded -> loadExamForStudent -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/:id` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `PATCH` | `/api/exams/:id` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `DELETE` | `/api/exams/:id` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/duplicate` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/reroll` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/schedule` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/cancel-schedule` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/start-now` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/extend` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/close` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/release-results` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/exams/:id/unrelease-results` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/:id/live` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/:id/results` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/exams/:id/results/csv` | `requireAuth -> requireOnboarded -> anonymous -> loadExamForManager` | **None (Onboarded only)** | Teacher, Admin |
 | `GET` | `/api/challenges/` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
 | `POST` | `/api/challenges/:id/complete` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/dashboard/overview` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/dashboard/activity` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/dashboard/streaks` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/daily-challenge/today` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/daily-challenge/history` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `GET` | `/api/daily-challenge/:id` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/daily-challenge/:id/complete-word` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
+| `POST` | `/api/daily-challenge/:id/submit` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
 | `GET` | `/api/lessons/` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
 | `POST` | `/api/lessons/:id/sections/:index/complete` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |
 | `GET` | `/api/notifications/` | `requireAuth -> requireOnboarded -> anonymous` | **None (Onboarded only)** | Teacher, Admin |

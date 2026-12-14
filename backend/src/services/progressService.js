@@ -24,7 +24,7 @@ async function ensureUserBadgeIndex() {
   }
 }
 
-async function awardXP(user, amount) {
+async function awardXP(user, amount, options = {}) {
   const User = require('../models/User');
   const cleanAmount = Number(amount) || 0;
   const updated = await User.findByIdAndUpdate(
@@ -34,6 +34,28 @@ async function awardXP(user, amount) {
   );
   if (!updated) return { xp: user.xp, level: user.level, leveledUp: false };
   user.xp = updated.xp;
+
+  if (cleanAmount > 0 && !options.skipActivityLog) {
+    try {
+      const { recordLearningActivity } = require('./activityService');
+      const result = await recordLearningActivity({
+        user: updated,
+        xpEarned: cleanAmount,
+        wordsLearned: options.wordsLearned || 0,
+        challengesCompleted: options.challengesCompleted || 0,
+        activityType: options.activityType || 'learning',
+        title: options.title || '',
+        dedupeKey: options.dedupeKey || null,
+      });
+      if (result?.streaks) {
+        user.streak = result.streaks.currentStreak;
+        user.longestStreak = result.streaks.longestStreak;
+      }
+    } catch (_) {
+      // Do not fail XP award if activity tracking hits teardown in unit tests
+    }
+  }
+
   return { xp: user.xp, level: user.level, leveledUp: false };
 }
 
@@ -107,7 +129,7 @@ async function maybeAwardBadge(user, key, bonusXp = 0) {
   try {
     await UserBadge.create({ user: user._id, badge: badge._id });
     if (bonusXp > 0) {
-      await awardXP(user, bonusXp);
+      await awardXP(user, bonusXp, { skipActivityLog: true });
     }
     await Notification.create({ user: user._id, type: 'badge', text: `New badge unlocked: ${def.name}!` });
     return badge;

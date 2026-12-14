@@ -22,6 +22,13 @@
     replayMode: false,
     wordSolvedInCard: false,
     lastResultMessage: null,
+    assessmentUnlocked: false,
+    assessmentCompleted: false,
+    assessmentQuestions: [],
+    assessmentResult: null,
+    selectedAnswers: [],
+    viewMode: 'cards', // 'cards' | 'assessment' | 'complete'
+    submittingAssessment: false,
   };
 
   /**
@@ -64,14 +71,26 @@
     WWState.wordsLearntToday = Number(data.wordsLearntToday) || 0;
     WWState.dailyGoal = Number(data.dailyGoal) || WWState.words.length || 5;
     WWState.totalWordsLearnt = Number(data.totalWordsLearnt) || 0;
+    WWState.assessmentUnlocked = Boolean(data.assessmentUnlocked);
+    WWState.assessmentCompleted = Boolean(data.assessmentCompleted);
+    WWState.assessmentQuestions = Array.isArray(data.assessmentQuestions) ? data.assessmentQuestions : [];
+    WWState.assessmentResult = data.assessmentResult || null;
+    WWState.selectedAnswers = new Array(WWState.assessmentQuestions.length || 5).fill(null);
+    WWState.submittingAssessment = false;
     WWState.replayMode = false;
     WWState.wordSolvedInCard = false;
     WWState.lastResultMessage = null;
     WWState.sessionPassed = new Set();
 
-    // Start on the first uncompleted word for today
+    // Start on the first uncompleted word, or assessment if all 5 words done, or complete summary
     const firstPendingIdx = WWState.words.findIndex((w) => !w.completed);
-    WWState.currentIndex = firstPendingIdx === -1 ? WWState.words.length : firstPendingIdx;
+    if (firstPendingIdx === -1 && WWState.words.length > 0) {
+      WWState.currentIndex = WWState.words.length;
+      WWState.viewMode = WWState.assessmentCompleted ? 'complete' : 'assessment';
+    } else {
+      WWState.currentIndex = firstPendingIdx === -1 ? WWState.words.length : firstPendingIdx;
+      WWState.viewMode = 'cards';
+    }
   }
 
   function renderTopInfoBarHTML() {
@@ -111,7 +130,7 @@
             </span>
           </div>
           <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
-            <span class="pill amber" style="font-size:11px;font-weight:700" id="ww-exp-val">⚡ ${WWState.xpEarnedToday} / 70 EXP Today</span>
+            <span class="pill amber" style="font-size:11px;font-weight:700" id="ww-exp-val">⚡ ${WWState.xpEarnedToday} EXP Today</span>
             <span class="pill sprout" style="font-size:11px;font-weight:700" id="ww-total-learnt-pill">
               📚 ${WWState.totalWordsLearnt} Total Words Learnt
             </span>
@@ -146,21 +165,46 @@
   }
 
   function renderWeakWordsView(root) {
-    const isFinished =
+    const allWordsDone = WWState.words.length > 0 && WWState.words.every((w) => w.completed);
+    const isCardStageDone =
       WWState.words.length === 0 ||
       WWState.currentIndex >= WWState.words.length ||
-      (!WWState.replayMode && WWState.words.every((w) => w.completed));
+      (!WWState.replayMode && allWordsDone);
 
+    if (WWState.viewMode === 'assessment' && allWordsDone && !WWState.assessmentCompleted) {
+      root.innerHTML = `
+        <div class="ww-shell" id="ww-container">
+          ${renderTopInfoBarHTML()}
+          <div id="ww-card-stage">${renderAssessmentCardHTML()}</div>
+        </div>
+      `;
+      setupAssessmentListeners(root);
+      return;
+    }
+
+    if (isCardStageDone && allWordsDone && !WWState.assessmentCompleted && !WWState.replayMode) {
+      WWState.viewMode = 'assessment';
+      root.innerHTML = `
+        <div class="ww-shell" id="ww-container">
+          ${renderTopInfoBarHTML()}
+          <div id="ww-card-stage">${renderAssessmentCardHTML()}</div>
+        </div>
+      `;
+      setupAssessmentListeners(root);
+      return;
+    }
+
+    const showComplete = isCardStageDone;
     root.innerHTML = `
       <div class="ww-shell" id="ww-container">
         ${renderTopInfoBarHTML()}
         <div id="ww-card-stage">
-          ${isFinished ? renderDailyCompleteCardHTML() : renderQuestionCardHTML()}
+          ${showComplete ? renderDailyCompleteCardHTML() : renderQuestionCardHTML()}
         </div>
       </div>
     `;
 
-    if (isFinished) {
+    if (showComplete) {
       setupCompleteCardListeners(root);
     } else {
       setupQuestionCardListeners(root);
@@ -246,7 +290,7 @@
             <div class="row gap-sm" style="margin-top:10px;justify-content:center;flex-wrap:wrap">
               ${WWState.wordSolvedInCard ? `
                 <button type="button" class="btn btn-primary btn-sm" id="btn-next-word" style="padding:9px 24px;font-size:14px">
-                  ${idx + 1 < words.length ? `Next Word (${idx + 2}/${words.length}) ${ICONS.arrowRight}` : 'Complete Daily 5 🎉'}
+                  ${idx + 1 < words.length ? `Next Word (${idx + 2}/${words.length}) ${ICONS.arrowRight}` : (WWState.assessmentCompleted ? 'Complete Daily 5 🎉' : 'Finish & Start Assessment 📝')}
                 </button>
               ` : `
                 <button type="button" class="btn btn-primary btn-sm" id="btn-fallback-confirm" style="display:${SpeechInput.supported ? 'none' : 'inline-flex'}">
@@ -276,19 +320,127 @@
     `;
   }
 
+  function renderAssessmentCardHTML() {
+    const questions = WWState.assessmentQuestions || [];
+    const answeredCount = WWState.selectedAnswers.filter((v) => v !== null && v !== undefined).length;
+    const total = questions.length || 5;
+
+    return `
+      <div class="ww-question-card" id="ww-assessment-card">
+        <div class="ww-assess-wrap">
+          <div class="ww-assess-head">
+            <div>
+              <div class="row gap-xs" style="align-items:center;margin-bottom:4px">
+                <span class="pill voice" style="font-size:11px;font-weight:800">POST-5 ASSESSMENT</span>
+                <span class="pill amber" style="font-size:11px;font-weight:700">⚡ Up to +50 EXP</span>
+              </div>
+              <h2 style="margin:0;font-size:19px;font-weight:800;color:var(--color-text)">
+                Daily 5 Words Assessment (${answeredCount}/${total} answered)
+              </h2>
+              <div style="font-size:12.5px;color:var(--cream-dim);margin-top:2px">
+                Test your understanding of today's 5 scraped words to complete your daily session.
+              </div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="btn-review-words-before-assess">
+              &larr; Review 5 Words
+            </button>
+          </div>
+
+          <div class="col gap-md">
+            ${questions.map((q, qIdx) => `
+              <div class="ww-assess-qcard" id="ww-assess-q-${qIdx}">
+                <div class="row gap-xs" style="align-items:center">
+                  <span class="pill voice" style="font-size:10.5px;font-weight:700">Q${qIdx + 1} of ${total}</span>
+                  <span class="pill" style="font-size:10.5px;color:var(--cream-dim);border-color:var(--line)">${esc(q.typeLabel || 'Vocabulary')}</span>
+                </div>
+                <div class="ww-assess-prompt">${esc(q.prompt)}</div>
+                <div class="ww-assess-options">
+                  ${(q.options || []).map((opt, optIdx) => `
+                    <button
+                      type="button"
+                      class="ww-assess-opt ${WWState.selectedAnswers[qIdx] === optIdx ? 'selected' : ''}"
+                      data-assess-q="${qIdx}"
+                      data-assess-opt="${optIdx}"
+                    >
+                      <strong>${String.fromCharCode(65 + optIdx)}.</strong> ${esc(opt)}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <div class="row gap-sm" style="justify-content:flex-end;align-items:center;flex-wrap:wrap">
+            <button
+              type="button"
+              class="btn btn-primary"
+              id="btn-submit-ww-assessment"
+              ${answeredCount < total || WWState.submittingAssessment ? 'disabled' : ''}
+            >
+              ${WWState.submittingAssessment ? 'Grading Assessment…' : `Submit Assessment (${answeredCount}/${total})`}
+            </button>
+          </div>
+        </div>
+      </div>
+    `;
+  }
+
   function renderDailyCompleteCardHTML() {
+    const pendingWords = WWState.words
+      .map((w, idx) => ({ w, idx }))
+      .filter(({ w }) => !w.completed);
+    const qr = WWState.assessmentResult;
+    const questions = WWState.assessmentQuestions || [];
+
+    if (!WWState.replayMode && pendingWords.length > 0) {
+      return `
+        <div class="ww-question-card ww-complete-card" id="ww-pending-card">
+          <div style="padding:24px;text-align:center">
+            <div style="font-size:28px;margin-bottom:6px">📝</div>
+            <h2 style="font-size:20px;font-weight:800;color:var(--color-text);margin:0 0 6px">
+              Finish Remaining Words to Unlock Assessment
+            </h2>
+            <p style="color:var(--cream-dim);font-size:13px;max-width:520px;margin:0 auto 16px">
+              Complete pronunciation for all 5 daily scraped words (${WWState.words.length - pendingWords.length}/${WWState.words.length} done) to unlock your 5-question assessment.
+            </p>
+            <div class="row gap-xs" style="justify-content:center;flex-wrap:wrap;margin-bottom:14px">
+              ${pendingWords.map(({ w, idx }) => `
+                <button type="button" class="btn btn-primary btn-sm btn-jump-pending-word" data-word-idx="${idx}">
+                  Practice #${idx + 1}: ${esc(w.displayWord || w.word)} &rarr;
+                </button>
+              `).join('')}
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
     return `
       <div class="ww-question-card ww-complete-card" id="ww-complete-card">
         <div style="padding:22px 24px;text-align:center">
           <div class="row gap-sm" style="justify-content:center;align-items:center;margin-bottom:6px">
             <span style="font-size:28px">🎉</span>
             <h2 style="font-size:21px;font-weight:800;color:var(--color-text);margin:0">
-              Daily 5 Words Complete!
+              Daily 5 Words &amp; Assessment Complete!
             </h2>
           </div>
-          <p style="color:var(--cream-dim);font-size:13px;max-width:520px;margin:0 auto 16px">
-            You practiced all ${WWState.words.length} internet-scraped words for today and strengthened your pronunciation &amp; vocabulary.
+          <p style="color:var(--cream-dim);font-size:13px;max-width:540px;margin:0 auto 16px">
+            You practiced all ${WWState.words.length} internet-scraped words for today and completed your vocabulary assessment.
           </p>
+
+          ${qr ? `
+            <div class="ww-assess-score-banner" style="margin-bottom:16px">
+              <div style="font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:0.6px;color:#34D399">
+                ✓ Assessment Graded
+              </div>
+              <div style="font-size:22px;font-weight:900;color:var(--color-text);margin:4px 0">
+                Score: ${qr.correctCount} / ${qr.totalQuestions} (${qr.score}%)
+              </div>
+              <div style="font-size:13px;color:var(--cream-dim)">
+                Earned <strong>+${qr.xpAwarded} EXP</strong> from today's post-5 assessment
+              </div>
+            </div>
+          ` : ''}
 
           <div class="ww-recap-list">
             ${WWState.words.map((w, i) => `
@@ -308,7 +460,39 @@
             `).join('')}
           </div>
 
+          ${qr && questions.length ? `
+            <div class="col gap-sm" style="margin-top:18px;text-align:left">
+              <div style="font-size:14px;font-weight:800;color:var(--color-text)">📝 Assessment Review</div>
+              ${questions.map((q, qIdx) => {
+                const r = (qr.results || [])[qIdx] || {};
+                return `
+                  <div class="ww-assess-qcard">
+                    <div class="row" style="justify-content:space-between;align-items:center">
+                      <span class="pill" style="font-size:10.5px">Q${qIdx + 1} · ${esc(q.typeLabel || 'Vocabulary')}</span>
+                      <span class="pill ${r.isCorrect ? 'sprout' : 'coral'}" style="font-size:11px;font-weight:700">
+                        ${r.isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                      </span>
+                    </div>
+                    <div class="ww-assess-prompt">${esc(q.prompt)}</div>
+                    <div class="ww-assess-options">
+                      ${(q.options || []).map((opt, optIdx) => {
+                        const cls = optIdx === q.correctIndex ? 'correct' : (optIdx === r.selectedOption && !r.isCorrect ? 'wrong' : '');
+                        return `<button type="button" class="ww-assess-opt ${cls}" disabled><strong>${String.fromCharCode(65 + optIdx)}.</strong> ${esc(opt)}</button>`;
+                      }).join('')}
+                    </div>
+                    ${q.explanation ? `<div class="ww-assess-expl"><strong>Explanation:</strong> ${esc(q.explanation)}</div>` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
+
           <div class="row gap-sm" style="justify-content:center;margin-top:16px;flex-wrap:wrap">
+            ${!WWState.assessmentCompleted && WWState.assessmentUnlocked ? `
+              <button type="button" class="btn btn-primary btn-sm" id="btn-open-ww-assessment">
+                📝 Take 5-Question Assessment
+              </button>
+            ` : ''}
             <button type="button" class="btn btn-primary btn-sm" id="btn-practice-again">
               ${ICONS.refresh} Practice Today's 5 Words Again
             </button>
@@ -321,18 +505,69 @@
     `;
   }
 
-  function playWordAudio(item, rate = 1.0) {
+  let activeAudio = null;
+
+  function stopWordAudio() {
     SpeechOutput.stop();
+    if (activeAudio) {
+      try {
+        activeAudio.pause();
+        activeAudio.currentTime = 0;
+      } catch (_) {}
+      activeAudio = null;
+    }
+  }
+
+  function playWordAudio(item, rate = 1.0) {
+    if (SpeechInput.listening) SpeechInput.stop();
+    stopWordAudio();
     if (rate === 1.0 && item.audioUrl) {
       try {
         const audio = new Audio(item.audioUrl);
+        activeAudio = audio;
+        audio.onended = () => {
+          if (activeAudio === audio) activeAudio = null;
+        };
         audio.play().catch(() => {
+          if (activeAudio === audio) activeAudio = null;
           SpeechOutput.speak(item.word, { rate });
         });
         return;
       } catch (_) {}
     }
     SpeechOutput.speak(item.word, { rate });
+  }
+
+  function evaluateSpokenAttempt(root, item, spokenText, micBtn) {
+    if (micBtn) micBtn.classList.remove('recording');
+    const instructionEl = $('#ww-mic-instruction');
+    if (instructionEl && !WWState.wordSolvedInCard) {
+      instructionEl.textContent = 'Tap the microphone to pronounce again';
+    }
+
+    if (!spokenText) {
+      toast('No speech detected. Tap microphone and try again.', 'amber');
+      return;
+    }
+
+    if (isPronunciationMatch(spokenText, item.word)) {
+      markCurrentWordPassed(root, item, spokenText);
+      return;
+    }
+
+    WWState.lastResultMessage = {
+      ok: false,
+      text: `Heard "${spokenText}". Try pronouncing "${item.displayWord || item.word}" again (use Listen Slow for help).`,
+    };
+    const fbBox = $('#ww-card-feedback');
+    if (fbBox) {
+      fbBox.innerHTML = `
+        <div class="ww-feedback-badge wrong">
+          <span>✗</span>
+          <span>${esc(WWState.lastResultMessage.text)}</span>
+        </div>
+      `;
+    }
   }
 
   function setupQuestionCardListeners(root) {
@@ -352,7 +587,7 @@
     const skipBtn = $('#btn-skip-card');
     if (skipBtn) {
       skipBtn.onclick = () => {
-        SpeechOutput.stop();
+        stopWordAudio();
         if (SpeechInput.listening) SpeechInput.stop();
         advanceToNextWord(root);
       };
@@ -386,59 +621,102 @@
           return;
         }
 
-        SpeechOutput.stop();
+        stopWordAudio();
         micBtn.classList.add('recording');
         const inst = $('#ww-mic-instruction');
         if (inst) inst.textContent = 'Listening… Pronounce the word clearly now';
         const interimEl = $('#ww-interim-text');
         if (interimEl) interimEl.textContent = '';
 
+        const targetWord = item.word;
         let lastCaptured = '';
+        let evaluated = false;
+        let interimMatchTimer = null;
+
+        const clearInterimTimer = () => {
+          if (interimMatchTimer) {
+            clearTimeout(interimMatchTimer);
+            interimMatchTimer = null;
+          }
+        };
+
+        const isCurrentCardActive = () =>
+          !evaluated &&
+          !WWState.wordSolvedInCard &&
+          WWState.words[WWState.currentIndex]?.word === targetWord;
 
         SpeechInput.start({
+          continuous: false,
+          maxRestarts: 2,
+          shouldContinue: isCurrentCardActive,
           onResult: ({ final, interim }) => {
-            lastCaptured = (final || interim || '').trim();
-            const el = $('#ww-interim-text');
-            if (el) el.textContent = lastCaptured ? `"${lastCaptured}"` : '';
-          },
-          onEnd: (fullFinal) => {
-            micBtn.classList.remove('recording');
-            const spokenText = (fullFinal || lastCaptured || '').trim();
-            const instructionEl = $('#ww-mic-instruction');
-            if (instructionEl && !WWState.wordSolvedInCard) {
-              instructionEl.textContent = 'Tap the microphone to pronounce again';
+            if (!isCurrentCardActive()) return;
+            const candidate = (final || interim || '').trim();
+            if (candidate) {
+              lastCaptured = candidate;
+              const el = $('#ww-interim-text');
+              if (el) el.textContent = `"${candidate}"`;
             }
 
-            if (!spokenText) {
-              toast('No speech detected. Tap microphone and try again.', 'amber');
+            if (final && isPronunciationMatch(final, targetWord)) {
+              clearInterimTimer();
+              evaluated = true;
+              SpeechInput.stop();
+              micBtn.classList.remove('recording');
+              markCurrentWordPassed(root, item, final.trim());
               return;
             }
 
-            if (isPronunciationMatch(spokenText, item.word)) {
-              markCurrentWordPassed(root, item, spokenText);
-            } else {
-              WWState.lastResultMessage = {
-                ok: false,
-                text: `Heard "${spokenText}". Try pronouncing "${item.displayWord || item.word}" again (use Listen Slow for help).`,
-              };
-              const fbBox = $('#ww-card-feedback');
-              if (fbBox) {
-                fbBox.innerHTML = `
-                  <div class="ww-feedback-badge wrong">
-                    <span>✗</span>
-                    <span>${esc(WWState.lastResultMessage.text)}</span>
-                  </div>
-                `;
-              }
+            clearInterimTimer();
+            if (candidate && isPronunciationMatch(candidate, targetWord)) {
+              interimMatchTimer = setTimeout(() => {
+                interimMatchTimer = null;
+                if (isCurrentCardActive() && isPronunciationMatch(lastCaptured, targetWord)) {
+                  evaluated = true;
+                  SpeechInput.stop();
+                  micBtn.classList.remove('recording');
+                  markCurrentWordPassed(root, item, lastCaptured);
+                }
+              }, 350);
             }
           },
-          onError: (err) => {
+          onEnd: (fullFinal) => {
+            clearInterimTimer();
             micBtn.classList.remove('recording');
-            const fb = $('#btn-fallback-confirm');
-            if (fb) fb.style.display = 'inline-flex';
+            if (!isCurrentCardActive()) return;
+            evaluated = true;
+            const spokenText = (fullFinal || lastCaptured || '').trim();
+            evaluateSpokenAttempt(root, item, spokenText, micBtn);
+          },
+          onError: (err) => {
+            clearInterimTimer();
+            micBtn.classList.remove('recording');
+            if (!isCurrentCardActive()) return;
+            evaluated = true;
+
+            if (lastCaptured) {
+              evaluateSpokenAttempt(root, item, lastCaptured, micBtn);
+              return;
+            }
+
+            const errCode = typeof err === 'string' ? err : (err?.error || err?.message || '');
             const instructionEl = $('#ww-mic-instruction');
-            if (instructionEl) instructionEl.textContent = 'Microphone unavailable — use Confirm button below or retry';
-            toast(typeof err === 'string' ? err : 'Microphone error', 'coral');
+
+            if (errCode === 'not-allowed' || errCode === 'service-not-allowed' || errCode === 'audio-capture') {
+              const fb = $('#btn-fallback-confirm');
+              if (fb) fb.style.display = 'inline-flex';
+              if (instructionEl) instructionEl.textContent = 'Microphone unavailable — use Confirm button below or allow mic access';
+              toast(`Microphone access error (${errCode}). Use Confirm or check browser mic permissions.`, 'coral');
+            } else if (errCode === 'no-speech') {
+              if (instructionEl) instructionEl.textContent = 'No speech detected — tap the microphone and try again';
+              toast('No speech detected. Speak clearly closer to your mic and try again.', 'amber');
+            } else if (errCode === 'aborted') {
+              if (instructionEl) instructionEl.textContent = 'Listening interrupted — tap the microphone to try again';
+              toast('Speech capture was interrupted. Tap the microphone and try again.', 'amber');
+            } else {
+              if (instructionEl) instructionEl.textContent = 'Tap the microphone to try again';
+              toast(errCode || 'Microphone error — tap to retry', 'coral');
+            }
           },
         });
       };
@@ -464,6 +742,17 @@
       WWState.wordsLearntToday = Number(res.wordsLearntToday) ?? WWState.wordsLearntToday;
       WWState.totalWordsLearnt = Number(res.totalWordsLearnt) ?? WWState.totalWordsLearnt;
       WWState.xpProgress = res.xpProgress || WWState.xpProgress;
+      WWState.assessmentUnlocked = Boolean(res.assessmentUnlocked);
+      WWState.assessmentCompleted = Boolean(res.assessmentCompleted);
+      if (Array.isArray(res.assessmentQuestions) && res.assessmentQuestions.length) {
+        WWState.assessmentQuestions = res.assessmentQuestions;
+        if (WWState.selectedAnswers.length !== res.assessmentQuestions.length) {
+          WWState.selectedAnswers = new Array(res.assessmentQuestions.length).fill(null);
+        }
+      }
+      if (res.assessmentResult) {
+        WWState.assessmentResult = res.assessmentResult;
+      }
 
       if (xpAwarded > 0) {
         addStudentXP(xpAwarded);
@@ -499,7 +788,7 @@
   }
 
   function advanceToNextWord(root) {
-    SpeechOutput.stop();
+    stopWordAudio();
     if (SpeechInput.listening) SpeechInput.stop();
 
     WWState.wordSolvedInCard = false;
@@ -522,18 +811,118 @@
       WWState.currentIndex = nextIdx === -1 ? WWState.words.length : nextIdx;
     }
 
-    if (WWState.currentIndex >= WWState.words.length && window.DragonMascot && window.DragonMascot.celebrate) {
-      DragonMascot.celebrate({
-        title: 'Daily 5 Words Mastered!',
-        xp: WWState.xpEarnedToday || 25,
-        message: 'You pronounced all 5 scraped words and learned their meanings today!',
-      });
+    if (WWState.currentIndex >= WWState.words.length) {
+      if (WWState.words.every((w) => w.completed) && !WWState.assessmentCompleted) {
+        WWState.viewMode = 'assessment';
+      } else {
+        WWState.viewMode = 'complete';
+        if (window.DragonMascot && window.DragonMascot.celebrate) {
+          DragonMascot.celebrate({
+            title: 'Daily 5 Words Mastered!',
+            xp: WWState.xpEarnedToday || 25,
+            message: 'You pronounced all 5 scraped words and learned their meanings today!',
+          });
+        }
+      }
     }
 
     renderWeakWordsView(root);
   }
 
+  function setupAssessmentListeners(root) {
+    const backBtn = $('#btn-review-words-before-assess');
+    if (backBtn) {
+      backBtn.onclick = () => {
+        WWState.replayMode = true;
+        WWState.viewMode = 'cards';
+        WWState.currentIndex = 0;
+        WWState.wordSolvedInCard = false;
+        WWState.lastResultMessage = null;
+        renderWeakWordsView(root);
+      };
+    }
+
+    document.querySelectorAll('.ww-assess-opt[data-assess-q]').forEach((btn) => {
+      btn.onclick = () => {
+        const qIdx = Number(btn.dataset.assessQ);
+        const optIdx = Number(btn.dataset.assessOpt);
+        WWState.selectedAnswers[qIdx] = optIdx;
+        renderWeakWordsView(root);
+      };
+    });
+
+    const submitBtn = $('#btn-submit-ww-assessment');
+    if (submitBtn) {
+      submitBtn.onclick = async () => {
+        if (WWState.selectedAnswers.some((v) => v === null || v === undefined)) {
+          toast('Please answer all 5 questions before submitting.', 'amber');
+          return;
+        }
+        WWState.submittingAssessment = true;
+        renderWeakWordsView(root);
+        try {
+          const res = await Api.submitWeakWordsDailyAssessment(WWState.selectedAnswers);
+          WWState.submittingAssessment = false;
+          WWState.assessmentCompleted = true;
+          WWState.assessmentResult = res.assessmentResult || null;
+          if (Array.isArray(res.assessmentQuestions)) {
+            WWState.assessmentQuestions = res.assessmentQuestions;
+          }
+          WWState.xp = Number(res.xp) ?? WWState.xp;
+          WWState.xpEarnedToday = Number(res.xpEarnedToday) ?? WWState.xpEarnedToday;
+          WWState.xpProgress = res.xpProgress || WWState.xpProgress;
+          WWState.viewMode = 'complete';
+
+          if (window.syncStudentStats) {
+            window.syncStudentStats({
+              xp: res.xp,
+              streak: res.streaks?.currentStreak,
+              longestStreak: res.streaks?.longestStreak,
+            });
+          } else if (res.xpAwarded) {
+            addStudentXP(res.xpAwarded);
+          }
+
+          if (window.DragonMascot && window.DragonMascot.celebrate) {
+            DragonMascot.celebrate({
+              title: 'Daily 5 Assessment Complete!',
+              xp: res.xpAwarded || 10,
+              message: `Scored ${res.assessmentResult?.correctCount ?? 0}/${res.assessmentResult?.totalQuestions ?? 5} (${res.assessmentResult?.score ?? 0}%) on today's 5 scraped words!`,
+            });
+          } else {
+            toast(`Assessment complete! +${res.xpAwarded || 0} EXP`, 'sprout');
+          }
+          renderWeakWordsView(root);
+        } catch (err) {
+          WWState.submittingAssessment = false;
+          apiError(err);
+          renderWeakWordsView(root);
+        }
+      };
+    }
+  }
+
   function setupCompleteCardListeners(root) {
+    document.querySelectorAll('.btn-jump-pending-word').forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.wordIdx);
+        WWState.viewMode = 'cards';
+        WWState.currentIndex = Number.isNaN(idx) ? 0 : idx;
+        WWState.wordSolvedInCard = false;
+        WWState.lastResultMessage = null;
+        renderWeakWordsView(root);
+      };
+    });
+
+    const openAssessBtn = $('#btn-open-ww-assessment');
+    if (openAssessBtn) {
+      openAssessBtn.onclick = () => {
+        WWState.replayMode = false;
+        WWState.viewMode = 'assessment';
+        renderWeakWordsView(root);
+      };
+    }
+
     document.querySelectorAll('.btn-recap-speak').forEach((btn) => {
       btn.onclick = () => {
         const w = btn.dataset.word;
@@ -546,6 +935,7 @@
     if (replayBtn) {
       replayBtn.onclick = () => {
         WWState.replayMode = true;
+        WWState.viewMode = 'cards';
         WWState.sessionPassed = new Set();
         WWState.currentIndex = 0;
         WWState.wordSolvedInCard = false;

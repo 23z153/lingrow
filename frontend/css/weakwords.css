@@ -815,4 +815,109 @@
   letter-spacing: 0.05em;
 }
 
+/* 8. Post-5 Daily Assessment */
+.ww-assess-wrap {
+  padding: 22px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ww-assess-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.ww-assess-qcard {
+  background: var(--color-surface-2);
+  border: 1px solid var(--color-border);
+  border-radius: 14px;
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.ww-assess-prompt {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.45;
+  white-space: pre-line;
+}
+
+.ww-assess-options {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+
+@media (max-width: 680px) {
+  .ww-assess-options {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ww-assess-opt {
+  text-align: left;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  color: var(--color-text);
+  font-size: 13.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.18s ease;
+  line-height: 1.4;
+}
+
+.ww-assess-opt:hover:not(:disabled) {
+  border-color: #818CF8;
+  background: rgba(99, 102, 241, 0.1);
+}
+
+.ww-assess-opt.selected {
+  border-color: #6366F1;
+  background: rgba(99, 102, 241, 0.18);
+  box-shadow: 0 0 0 2px rgba(99, 102, 241, 0.25);
+  font-weight: 700;
+}
+
+.ww-assess-opt.correct {
+  border-color: #10B981;
+  background: rgba(16, 185, 129, 0.16);
+  color: #34D399;
+  font-weight: 700;
+}
+
+.ww-assess-opt.wrong {
+  border-color: #EF4444;
+  background: rgba(239, 68, 68, 0.16);
+  color: #F87171;
+}
+
+.ww-assess-expl {
+  font-size: 12.5px;
+  color: var(--cream-dim);
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--color-surface);
+  border-left: 3px solid #6366F1;
+}
+
+.ww-assess-score-banner {
+  padding: 16px 20px;
+  border-radius: 14px;
+  border: 1px solid rgba(16, 185, 129, 0.4);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.12), rgba(99, 102, 241, 0.12));
+  text-align: center;
+}
+
+
 

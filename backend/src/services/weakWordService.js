@@ -8,6 +8,7 @@ const WeakWordDailyProgress = require('../models/WeakWordDailyProgress');
 const User = require('../models/User');
 const { chatCompletion, DEFAULT_FAST_MODEL } = require('./ollamaClient');
 const { awardXP, maybeAwardBadge, getDragonEvolution } = require('./progressService');
+const { getDateInTimezone, resolveTimezone, recordLearningActivity } = require('./activityService');
 
 // Built-in phonetic dictionary for instant fallback without network latency
 const LOCAL_PHONETICS = {
@@ -374,6 +375,28 @@ function syllabifyWord(word) {
   return segs.join(' · ');
 }
 
+function decodeHtmlEntitiesAndStripTags(str) {
+  return String(str || '')
+    .replace(/<[^>]*>/g, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;|&rsquo;|&lsquo;/gi, "'")
+    .replace(/&ldquo;|&rdquo;/gi, '"')
+    .replace(/&mdash;|&ndash;/gi, '—')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&#(\d+);/g, (_, code) => String.fromCharCode(Number(code)))
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function normalizeAudioUrl(rawUrl) {
+  const s = String(rawUrl || '').trim();
+  if (!s) return '';
+  if (s.startsWith('//')) return `https:${s}`;
+  if (/^https?:\/\//i.test(s)) return s;
+  return '';
+}
+
 /**
  * Enriches a scraped candidate word using the public Free Dictionary API
  */
@@ -381,15 +404,15 @@ async function enrichScrapedWordFromDictionaryApi(candidate) {
   const cleanWord = String(candidate.word || '').toLowerCase().trim();
   const displayWord = capitalizeWord(cleanWord);
   let phonetic = candidate.phonetic || '';
-  let audioUrl = '';
-  let partOfSpeech = candidate.partOfSpeech || '';
-  let meaning = candidate.meaning || '';
-  let exampleSentence = candidate.exampleSentence || '';
+  let audioUrl = normalizeAudioUrl(candidate.audioUrl);
+  let partOfSpeech = decodeHtmlEntitiesAndStripTags(candidate.partOfSpeech || '');
+  let meaning = decodeHtmlEntitiesAndStripTags(candidate.meaning || '');
+  let exampleSentence = decodeHtmlEntitiesAndStripTags(candidate.exampleSentence || '');
 
   try {
     const res = await fetch(`https://api.dictionaryapi.dev/api/v2/entries/en/${encodeURIComponent(cleanWord)}`, {
       headers: { 'User-Agent': 'LinGrowAI-WeakWordsScraper/1.0' },
-      signal: AbortSignal.timeout(4000),
+      signal: AbortSignal.timeout(6000),
     });
 
     if (res.ok) {
@@ -399,17 +422,17 @@ async function enrichScrapedWordFromDictionaryApi(candidate) {
         if (!phonetic) {
           phonetic = entry.phonetic || (entry.phonetics || []).find((p) => p.text)?.text || '';
         }
-        const audioObj = (entry.phonetics || []).find((p) => p.audio && p.audio.startsWith('http'));
-        if (audioObj) audioUrl = audioObj.audio;
+        const audioObj = (entry.phonetics || []).find((p) => normalizeAudioUrl(p.audio));
+        if (audioObj && !audioUrl) audioUrl = normalizeAudioUrl(audioObj.audio);
 
         for (const m of entry.meanings || []) {
           if (!partOfSpeech && m.partOfSpeech) partOfSpeech = m.partOfSpeech;
           for (const def of m.definitions || []) {
             if (!meaning && def.definition) {
-              meaning = def.definition;
+              meaning = decodeHtmlEntitiesAndStripTags(def.definition);
             }
             if (!exampleSentence && def.example) {
-              exampleSentence = def.example;
+              exampleSentence = decodeHtmlEntitiesAndStripTags(def.example);
             }
             if (meaning && exampleSentence) break;
           }
@@ -425,7 +448,7 @@ async function enrichScrapedWordFromDictionaryApi(candidate) {
     word: cleanWord,
     displayWord,
     syllabification: candidate.syllabification || syllabifyWord(cleanWord),
-    pronunciationGuide: candidate.pronunciationGuide || '',
+    pronunciationGuide: decodeHtmlEntitiesAndStripTags(candidate.pronunciationGuide || ''),
     phonetic: phonetic || `/${cleanWord}/`,
     audioUrl,
     partOfSpeech: partOfSpeech || 'vocabulary',
@@ -446,7 +469,7 @@ async function scrapeInternetWordCandidates(dateStr, excludeSet = new Set()) {
   try {
     const res = await fetch('https://www.merriam-webster.com/wotd/feed/rss2', {
       headers: { 'User-Agent': 'Mozilla/5.0 (compatible; LinGrowAI-Scraper/1.0)' },
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.timeout(6500),
     });
     if (res.ok) {
       const xml = await res.text();
@@ -457,23 +480,27 @@ async function scrapeInternetWordCandidates(dateStr, excludeSet = new Set()) {
       for (const match of rotated) {
         const itemXml = match[1];
         const rawWord = itemXml.match(/<title>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/title>/i)?.[1]?.trim().toLowerCase();
-        const shortDef = itemXml.match(/<merriam:shortdef>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?<\/merriam:shortdef>/i)?.[1]?.trim();
-        const summary = itemXml.match(/<itunes:summary>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/itunes:summary>/i)?.[1]?.trim();
-        const description = itemXml.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/i)?.[1]?.trim();
+        const rawShortDef = itemXml.match(/<merriam:shortdef>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/merriam:shortdef>/i)?.[1];
+        const rawSummary = itemXml.match(/<itunes:summary>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/itunes:summary>/i)?.[1];
+        const rawDescription = itemXml.match(/<description>(?:<!\[CDATA\[)?([\s\S]*?)(?:\]\]>)?<\/description>/i)?.[1];
+
+        const shortDef = decodeHtmlEntitiesAndStripTags(rawShortDef);
+        const summary = decodeHtmlEntitiesAndStripTags(rawSummary);
+        const description = decodeHtmlEntitiesAndStripTags(rawDescription);
 
         // Keep standard ASCII alphabet words for clean speech recognition
         if (rawWord && /^[a-z]{4,18}$/.test(rawWord) && shortDef && !seen.has(rawWord)) {
           seen.add(rawWord);
           const posMatch = summary?.match(/\b(noun|verb|adjective|adverb)\b/i);
-          const exampleMatch = summary?.match(/\/\/\s*(.*?)(?=\n|\[|$)/);
+          const exampleMatch = (rawSummary || '').match(/\/\/\s*([\s\S]*?)(?=\n|\[|$)/);
           const pronGuideMatch = (description || summary || '').match(/\\([^\\]+)\\/);
           candidates.push({
             word: rawWord,
             syllabification: syllabifyWord(rawWord),
-            pronunciationGuide: pronGuideMatch ? pronGuideMatch[1].trim() : '',
+            pronunciationGuide: pronGuideMatch ? decodeHtmlEntitiesAndStripTags(pronGuideMatch[1]) : '',
             meaning: shortDef.charAt(0).toUpperCase() + shortDef.slice(1),
             partOfSpeech: posMatch ? posMatch[1].toLowerCase() : '',
-            exampleSentence: exampleMatch ? exampleMatch[1].trim() : '',
+            exampleSentence: exampleMatch ? decodeHtmlEntitiesAndStripTags(exampleMatch[1]) : '',
             source: 'Merriam-Webster WOTD',
           });
         }
@@ -484,46 +511,50 @@ async function scrapeInternetWordCandidates(dateStr, excludeSet = new Set()) {
     // Graceful network fallback
   }
 
-  // 2. Scrape rich academic/professional words from Datamuse API using daily rotating theme
+  // 2. Scrape rich academic/professional words from Datamuse API using daily rotating themes
   if (candidates.length < 5) {
-    try {
-      const themeIdx = getDaySeed(dateStr) % DAILY_THEMES.length;
-      const theme = DAILY_THEMES[themeIdx];
-      const res = await fetch(`https://api.datamuse.com/words?ml=${encodeURIComponent(theme)}&md=dp&max=30`, {
-        headers: { 'User-Agent': 'LinGrowAI-WeakWordsScraper/1.0' },
-        signal: AbortSignal.timeout(5000),
-      });
+    const baseIdx = getDaySeed(dateStr) % DAILY_THEMES.length;
+    const themeOrder = [DAILY_THEMES[baseIdx], DAILY_THEMES[(baseIdx + 7) % DAILY_THEMES.length]];
+    const posMap = { n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb' };
 
-      if (res.ok) {
-        const data = await res.json();
-        if (Array.isArray(data)) {
-          const posMap = { n: 'noun', v: 'verb', adj: 'adjective', adv: 'adverb' };
-          for (const item of data) {
-            const w = String(item.word || '').toLowerCase().trim();
-            if (!/^[a-z]{5,15}$/.test(w) || seen.has(w)) continue;
-            // Skip simple plurals (e.g., "leaders") for cleaner vocabulary practice
-            if (w.endsWith('s') && !/(ss|us|is|ous)$/.test(w)) continue;
+    for (const theme of themeOrder) {
+      if (candidates.length >= 5) break;
+      try {
+        const res = await fetch(`https://api.datamuse.com/words?ml=${encodeURIComponent(theme)}&md=dp&max=40`, {
+          headers: { 'User-Agent': 'LinGrowAI-WeakWordsScraper/1.0' },
+          signal: AbortSignal.timeout(6500),
+        });
 
-            const firstDef = Array.isArray(item.defs) && item.defs.length > 0 ? item.defs[0] : '';
-            if (!firstDef) continue;
+        if (res.ok) {
+          const data = await res.json();
+          if (Array.isArray(data)) {
+            for (const item of data) {
+              const w = String(item.word || '').toLowerCase().trim();
+              if (!/^[a-z]{5,15}$/.test(w) || seen.has(w)) continue;
+              // Skip simple plurals (e.g., "leaders") for cleaner vocabulary practice
+              if (w.endsWith('s') && !/(ss|us|is|ous)$/.test(w)) continue;
 
-            const [rawPos, rawMeaning] = firstDef.split('\t');
-            const cleanMeaning = (rawMeaning || firstDef).trim();
-            if (!cleanMeaning || /\b(band|album|film|surname)\b/i.test(cleanMeaning)) continue;
+              const firstDef = Array.isArray(item.defs) && item.defs.length > 0 ? item.defs[0] : '';
+              if (!firstDef) continue;
 
-            seen.add(w);
-            candidates.push({
-              word: w,
-              meaning: cleanMeaning.charAt(0).toUpperCase() + cleanMeaning.slice(1),
-              partOfSpeech: posMap[rawPos] || '',
-              source: 'Datamuse & Dictionary API',
-            });
-            if (candidates.length >= 5) break;
+              const [rawPos, rawMeaning] = firstDef.split('\t');
+              const cleanMeaning = decodeHtmlEntitiesAndStripTags(rawMeaning || firstDef);
+              if (!cleanMeaning || cleanMeaning.length < 6 || /\b(band|album|film|surname|genus|species)\b/i.test(cleanMeaning)) continue;
+
+              seen.add(w);
+              candidates.push({
+                word: w,
+                meaning: cleanMeaning.charAt(0).toUpperCase() + cleanMeaning.slice(1),
+                partOfSpeech: posMap[rawPos] || '',
+                source: 'Datamuse & Dictionary API',
+              });
+              if (candidates.length >= 5) break;
+            }
           }
         }
+      } catch (err) {
+        // Graceful network fallback
       }
-    } catch (err) {
-      // Graceful network fallback
     }
   }
 
@@ -596,8 +627,13 @@ async function getDailyWeakWordSet(dateStr = getFormattedDateStr()) {
   let existing = await DailyWeakWordSet.findOne({ dateStr });
   const isTest = process.env.NODE_ENV === 'test' && process.env.ALLOW_LIVE_SCRAPE_IN_TEST !== '1';
 
+  const hasWeakPlaceholders = (doc) =>
+    (doc?.words || []).some(
+      (w) => !w.meaning || String(w.meaning).startsWith('An important English vocabulary term:')
+    );
+
   if (existing && Array.isArray(existing.words) && existing.words.length >= 5) {
-    if (existing.sourceType !== 'curated' || isTest) {
+    if ((existing.sourceType !== 'curated' && !hasWeakPlaceholders(existing)) || isTest) {
       return existing;
     }
   }
@@ -625,6 +661,140 @@ async function getDailyWeakWordSet(dateStr = getFormattedDateStr()) {
   }
 }
 
+function escapeRegExpForBlank(str) {
+  return String(str || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+function shuffleSimple(arr) {
+  const copy = [...arr];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+function buildFourUniqueOptions(correctOption, distractors, fallbacks = []) {
+  const seen = new Set();
+  const options = [];
+  const add = (val) => {
+    const clean = String(val || '').trim();
+    if (!clean) return;
+    const key = clean.toLowerCase();
+    if (!seen.has(key)) {
+      seen.add(key);
+      options.push(clean);
+    }
+  };
+
+  add(correctOption);
+  for (const d of distractors) {
+    if (options.length >= 4) break;
+    add(d);
+  }
+  for (const f of fallbacks) {
+    if (options.length >= 4) break;
+    add(f);
+  }
+  let pad = 1;
+  while (options.length < 4) {
+    add(`Option ${pad++}`);
+  }
+
+  const shuffled = shuffleSimple(options);
+  const correctIndex = shuffled.findIndex(
+    (o) => o.toLowerCase() === String(correctOption).trim().toLowerCase()
+  );
+  return { options: shuffled, correctIndex };
+}
+
+/**
+ * Generates a 5-question assessment directly from today's 5 daily scraped words.
+ */
+function generateWeakWordsAssessment(dailyWords = []) {
+  const words = dailyWords.slice(0, 5);
+  if (!words.length) return [];
+
+  const formats = shuffleSimple(['meaning_match', 'fill_blank', 'reverse_match', 'meaning_match', 'fill_blank']);
+  const allWordNames = words.map((w) => w.displayWord || capitalizeWord(w.word));
+  const allMeanings = words.map((w) => w.meaning);
+
+  return words.map((target, idx) => {
+    const display = target.displayWord || capitalizeWord(target.word);
+    const others = words.filter((w) => w.word !== target.word);
+    let fmt = formats[idx % formats.length];
+
+    // Prefer fill_blank only when exampleSentence actually contains the word
+    const wordRegex = new RegExp(`\\b${escapeRegExpForBlank(target.word)}\\b`, 'i');
+    if (fmt === 'fill_blank' && !wordRegex.test(String(target.exampleSentence || ''))) {
+      fmt = idx % 2 === 0 ? 'meaning_match' : 'reverse_match';
+    }
+
+    if (fmt === 'fill_blank') {
+      const blanked = String(target.exampleSentence).replace(
+        new RegExp(`\\b${escapeRegExpForBlank(target.word)}\\b`, 'gi'),
+        '______'
+      );
+      const distractors = shuffleSimple(others.map((w) => w.displayWord || capitalizeWord(w.word)));
+      const { options, correctIndex } = buildFourUniqueOptions(display, distractors, allWordNames);
+      return {
+        word: target.word,
+        type: 'fill_blank',
+        typeLabel: 'Fill in the Blank',
+        prompt: `Choose the daily word that best completes this sentence:\n"${blanked}"`,
+        options,
+        correctIndex,
+        explanation: `"${display}" (${target.partOfSpeech || 'word'}) completes the sentence and means: ${target.meaning}`,
+      };
+    }
+
+    if (fmt === 'reverse_match') {
+      const distractors = shuffleSimple(others.map((w) => w.displayWord || capitalizeWord(w.word)));
+      const { options, correctIndex } = buildFourUniqueOptions(display, distractors, allWordNames);
+      return {
+        word: target.word,
+        type: 'reverse_match',
+        typeLabel: 'Match the Definition',
+        prompt: `Which of today's 5 words matches this meaning?\n"${target.meaning}"`,
+        options,
+        correctIndex,
+        explanation: `"${display}" (${target.partOfSpeech || 'word'}) means: ${target.meaning}`,
+      };
+    }
+
+    // default: meaning_match
+    const distractors = shuffleSimple(others.map((w) => w.meaning));
+    const { options, correctIndex } = buildFourUniqueOptions(target.meaning, distractors, allMeanings);
+    return {
+      word: target.word,
+      type: 'meaning_match',
+      typeLabel: 'Select the Meaning',
+      prompt: `What is the meaning of "${display}" (${target.partOfSpeech || 'vocabulary'})?`,
+      options,
+      correctIndex,
+      explanation: `"${display}" (${target.partOfSpeech || 'word'}) means: ${target.meaning}`,
+    };
+  });
+}
+
+function sanitizeWeakWordsAssessment(questions = [], completed = false) {
+  return (questions || []).map((q, idx) => {
+    const item = {
+      questionIndex: idx,
+      word: q.word,
+      type: q.type,
+      typeLabel: q.typeLabel,
+      prompt: q.prompt,
+      options: q.options || [],
+    };
+    if (completed) {
+      item.correctIndex = q.correctIndex;
+      item.explanation = q.explanation || '';
+    }
+    return item;
+  });
+}
+
 /**
  * Computes total unique words learnt across all daily sessions for a user
  */
@@ -639,18 +809,50 @@ async function getTotalWordsLearntCount(userId) {
   return unique.size;
 }
 
+function resolveUserDateStr(user, explicitDateStr) {
+  if (explicitDateStr && /^\d{4}-\d{2}-\d{2}$/.test(explicitDateStr)) return explicitDateStr;
+  return getDateInTimezone(new Date(), resolveTimezone(user?.timezone));
+}
+
 /**
- * Returns today's 5 scraped words + user's EXP and words-learnt progress
+ * Returns today's 5 scraped words + user's EXP, words-learnt progress, and post-5 assessment state
  */
-async function getDailyWeakWordsForUser(user, dateStr = getFormattedDateStr()) {
-  const [wordSet, dailyProgress, totalWordsLearnt] = await Promise.all([
-    getDailyWeakWordSet(dateStr),
-    WeakWordDailyProgress.findOne({ userId: user._id, dateStr }).lean(),
+async function getDailyWeakWordsForUser(user, dateStr = null) {
+  const targetDateStr = resolveUserDateStr(user, dateStr);
+  const [wordSet, initialProgress, totalWordsLearnt] = await Promise.all([
+    getDailyWeakWordSet(targetDateStr),
+    WeakWordDailyProgress.findOne({ userId: user._id, dateStr: targetDateStr }),
     getTotalWordsLearntCount(user._id),
   ]);
 
+  let dailyProgress = initialProgress;
+  const setWords = (wordSet?.words || []).slice(0, 5);
+
+  if (dailyProgress && (!Array.isArray(dailyProgress.assessmentQuestions) || dailyProgress.assessmentQuestions.length === 0) && setWords.length > 0) {
+    dailyProgress.assessmentQuestions = generateWeakWordsAssessment(setWords);
+    await dailyProgress.save();
+  } else if (!dailyProgress && setWords.length > 0) {
+    try {
+      dailyProgress = await WeakWordDailyProgress.findOneAndUpdate(
+        { userId: user._id, dateStr: targetDateStr },
+        {
+          $setOnInsert: {
+            userId: user._id,
+            dateStr: targetDateStr,
+            completedWords: [],
+            xpEarnedToday: 0,
+            assessmentQuestions: generateWeakWordsAssessment(setWords),
+          },
+        },
+        { upsert: true, new: true }
+      );
+    } catch (_) {
+      dailyProgress = await WeakWordDailyProgress.findOne({ userId: user._id, dateStr: targetDateStr });
+    }
+  }
+
   const completedSet = new Set((dailyProgress?.completedWords || []).map((w) => w.toLowerCase()));
-  const words = (wordSet?.words || []).slice(0, 5).map((w) => ({
+  const words = setWords.map((w) => ({
     _id: w._id,
     word: w.word,
     displayWord: w.displayWord || capitalizeWord(w.word),
@@ -666,9 +868,15 @@ async function getDailyWeakWordsForUser(user, dateStr = getFormattedDateStr()) {
   }));
 
   const currentXp = Number(user.xp) || 0;
+  const assessmentCompleted = Boolean(dailyProgress?.assessmentCompleted);
+  const assessmentUnlocked = words.length > 0 && completedSet.size >= words.length;
+  const rawQuestions =
+    Array.isArray(dailyProgress?.assessmentQuestions) && dailyProgress.assessmentQuestions.length > 0
+      ? dailyProgress.assessmentQuestions
+      : generateWeakWordsAssessment(setWords);
 
   return {
-    dateStr,
+    dateStr: targetDateStr,
     sourceType: wordSet?.sourceType || 'scraped',
     words,
     completedWords: Array.from(completedSet),
@@ -678,13 +886,18 @@ async function getDailyWeakWordsForUser(user, dateStr = getFormattedDateStr()) {
     xp: currentXp,
     xpEarnedToday: dailyProgress?.xpEarnedToday || 0,
     xpProgress: getDragonEvolution(currentXp),
+    assessmentUnlocked,
+    assessmentCompleted,
+    assessmentQuestions: sanitizeWeakWordsAssessment(rawQuestions, assessmentCompleted),
+    assessmentResult: assessmentCompleted ? dailyProgress?.assessmentResult || null : null,
   };
 }
 
 /**
  * Marks one of today's daily words as learnt and awards XP
  */
-async function completeDailyWeakWord({ user, word, dateStr = getFormattedDateStr() }) {
+async function completeDailyWeakWord({ user, word, dateStr = null }) {
+  const targetDateStr = resolveUserDateStr(user, dateStr);
   const cleanWord = String(word || '').toLowerCase().trim();
   if (!cleanWord) {
     const err = new Error('word is required');
@@ -692,24 +905,33 @@ async function completeDailyWeakWord({ user, word, dateStr = getFormattedDateStr
     throw err;
   }
 
-  const wordSet = await getDailyWeakWordSet(dateStr);
-  const validToday = (wordSet?.words || []).some((w) => w.word.toLowerCase() === cleanWord);
+  const wordSet = await getDailyWeakWordSet(targetDateStr);
+  const setWords = (wordSet?.words || []).slice(0, 5);
+  const validToday = setWords.some((w) => w.word.toLowerCase() === cleanWord);
   if (!validToday) {
     const err = new Error('Word is not in today\'s daily 5 practice set');
     err.status = 400;
     throw err;
   }
 
-  // Ensure daily progress document exists
+  // Ensure daily progress document exists with stable assessment questions
   await WeakWordDailyProgress.findOneAndUpdate(
-    { userId: user._id, dateStr },
-    { $setOnInsert: { userId: user._id, dateStr, completedWords: [], xpEarnedToday: 0 } },
+    { userId: user._id, dateStr: targetDateStr },
+    {
+      $setOnInsert: {
+        userId: user._id,
+        dateStr: targetDateStr,
+        completedWords: [],
+        xpEarnedToday: 0,
+        assessmentQuestions: generateWeakWordsAssessment(setWords),
+      },
+    },
     { upsert: true, new: true }
   );
 
   // Atomically add word only once per day so XP cannot be farmed by repeats
   const updatedProgress = await WeakWordDailyProgress.findOneAndUpdate(
-    { userId: user._id, dateStr, completedWords: { $ne: cleanWord } },
+    { userId: user._id, dateStr: targetDateStr, completedWords: { $ne: cleanWord } },
     { $addToSet: { completedWords: cleanWord }, $inc: { xpEarnedToday: 10 } },
     { new: true }
   );
@@ -725,7 +947,7 @@ async function completeDailyWeakWord({ user, word, dateStr = getFormattedDateStr
     xpAwarded = 10;
 
     // Daily 5-word goal completion bonus (+20 XP when completing all 5 words)
-    const dailyGoal = Math.min(5, (wordSet?.words || []).length || 5);
+    const dailyGoal = Math.min(5, setWords.length || 5);
     if (updatedProgress.completedWords.length === dailyGoal) {
       bonusAwarded = 20;
       xpAwarded += bonusAwarded;
@@ -738,7 +960,12 @@ async function completeDailyWeakWord({ user, word, dateStr = getFormattedDateStr
 
     await awardXP(user, xpAwarded);
   } else {
-    progressDoc = await WeakWordDailyProgress.findOne({ userId: user._id, dateStr });
+    progressDoc = await WeakWordDailyProgress.findOne({ userId: user._id, dateStr: targetDateStr });
+  }
+
+  if (progressDoc && (!Array.isArray(progressDoc.assessmentQuestions) || progressDoc.assessmentQuestions.length === 0)) {
+    progressDoc.assessmentQuestions = generateWeakWordsAssessment(setWords);
+    await progressDoc.save();
   }
 
   const totalWordsLearnt = await getTotalWordsLearntCount(user._id);
@@ -747,6 +974,9 @@ async function completeDailyWeakWord({ user, word, dateStr = getFormattedDateStr
   }
 
   const currentXp = Number(user.xp) || 0;
+  const dailyGoal = setWords.length || 5;
+  const completedCount = (progressDoc?.completedWords || []).length;
+  const assessmentCompleted = Boolean(progressDoc?.assessmentCompleted);
 
   return {
     word: cleanWord,
@@ -755,12 +985,145 @@ async function completeDailyWeakWord({ user, word, dateStr = getFormattedDateStr
     bonusAwarded,
     xp: currentXp,
     xpEarnedToday: progressDoc?.xpEarnedToday || 0,
-    wordsLearntToday: (progressDoc?.completedWords || []).length,
-    dailyGoal: (wordSet?.words || []).length || 5,
+    wordsLearntToday: completedCount,
+    dailyGoal,
     totalWordsLearnt,
     completedWords: progressDoc?.completedWords || [],
     xpProgress: getDragonEvolution(currentXp),
     badgeUnlocked,
+    assessmentUnlocked: completedCount >= dailyGoal,
+    assessmentCompleted,
+    assessmentQuestions: sanitizeWeakWordsAssessment(progressDoc?.assessmentQuestions || [], assessmentCompleted),
+    assessmentResult: assessmentCompleted ? progressDoc?.assessmentResult || null : null,
+  };
+}
+
+/**
+ * Grades & persists the 5-question assessment after completing all 5 daily scraped words.
+ */
+async function submitDailyWeakWordsAssessment({ user, answers, dateStr = null }) {
+  const targetDateStr = resolveUserDateStr(user, dateStr);
+  const wordSet = await getDailyWeakWordSet(targetDateStr);
+  const setWords = (wordSet?.words || []).slice(0, 5);
+  const dailyGoal = Math.min(5, setWords.length || 5);
+
+  let progressDoc = await WeakWordDailyProgress.findOne({ userId: user._id, dateStr: targetDateStr });
+  if (!progressDoc || (progressDoc.completedWords || []).length < dailyGoal) {
+    const err = new Error('Complete all 5 daily words before taking the assessment');
+    err.status = 400;
+    err.code = 'WORDS_INCOMPLETE';
+    throw err;
+  }
+
+  if (progressDoc.assessmentCompleted) {
+    const err = new Error('Today\'s daily 5 assessment has already been completed');
+    err.status = 409;
+    err.code = 'ALREADY_COMPLETED';
+    throw err;
+  }
+
+  if (!Array.isArray(progressDoc.assessmentQuestions) || progressDoc.assessmentQuestions.length === 0) {
+    progressDoc.assessmentQuestions = generateWeakWordsAssessment(setWords);
+    await progressDoc.save();
+  }
+
+  const questions = progressDoc.assessmentQuestions;
+  if (!Array.isArray(answers) || answers.length !== questions.length) {
+    const err = new Error(`Exactly ${questions.length} answers are required`);
+    err.status = 400;
+    throw err;
+  }
+
+  const normalizedAnswers = answers.map((a) => Number(a));
+  if (normalizedAnswers.some((a) => !Number.isInteger(a) || a < 0 || a > 3)) {
+    const err = new Error('Each answer must be an option index between 0 and 3');
+    err.status = 400;
+    throw err;
+  }
+
+  let correctCount = 0;
+  const results = questions.map((q, idx) => {
+    const selectedOption = normalizedAnswers[idx];
+    const isCorrect = selectedOption === q.correctIndex;
+    if (isCorrect) correctCount += 1;
+    return {
+      questionIndex: idx,
+      word: q.word,
+      selectedOption,
+      correctIndex: q.correctIndex,
+      isCorrect,
+      explanation: q.explanation || '',
+    };
+  });
+
+  const totalQuestions = questions.length;
+  const score = Math.round((correctCount / Math.max(1, totalQuestions)) * 100);
+  const xpAwarded = Math.max(10, correctCount * 10);
+  const submittedAt = new Date();
+
+  const assessmentResult = {
+    submittedAt,
+    answers: normalizedAnswers,
+    score,
+    correctCount,
+    totalQuestions,
+    xpAwarded,
+    results,
+  };
+
+  const updated = await WeakWordDailyProgress.findOneAndUpdate(
+    {
+      _id: progressDoc._id,
+      userId: user._id,
+      assessmentCompleted: { $ne: true },
+    },
+    {
+      $set: {
+        assessmentCompleted: true,
+        assessmentResult,
+      },
+      $inc: {
+        xpEarnedToday: xpAwarded,
+      },
+    },
+    { new: true }
+  );
+
+  if (!updated) {
+    const err = new Error('Today\'s daily 5 assessment has already been completed');
+    err.status = 409;
+    err.code = 'ALREADY_COMPLETED';
+    throw err;
+  }
+
+  await awardXP(user, xpAwarded, { skipActivityLog: true });
+  let streaks = null;
+  try {
+    const actRes = await recordLearningActivity({
+      user,
+      activityDate: targetDateStr,
+      xpEarned: xpAwarded,
+      wordsLearned: 0,
+      challengesCompleted: 1,
+      activityType: 'vocabulary',
+      title: `Weak Words Daily 5 Assessment (${correctCount}/${totalQuestions})`,
+      dedupeKey: `weakwords_assessment:${targetDateStr}`,
+    });
+    streaks = actRes?.streaks || null;
+  } catch (_) {}
+
+  const currentXp = Number(user.xp) || 0;
+
+  return {
+    dateStr: targetDateStr,
+    assessmentCompleted: true,
+    assessmentResult,
+    assessmentQuestions: sanitizeWeakWordsAssessment(updated.assessmentQuestions, true),
+    xpAwarded,
+    xp: currentXp,
+    xpEarnedToday: updated.xpEarnedToday || 0,
+    xpProgress: getDragonEvolution(currentXp),
+    streaks,
   };
 }
 
@@ -770,11 +1133,15 @@ module.exports = {
   recordReviewResult,
   getClassWeakWordsSummary,
   getFormattedDateStr,
+  capitalizeWord,
+  syllabifyWord,
   enrichScrapedWordFromDictionaryApi,
   scrapeInternetWordCandidates,
   scrapeDailyFiveWords,
   getDailyWeakWordSet,
   getDailyWeakWordsForUser,
   completeDailyWeakWord,
+  generateWeakWordsAssessment,
+  submitDailyWeakWordsAssessment,
 };
 

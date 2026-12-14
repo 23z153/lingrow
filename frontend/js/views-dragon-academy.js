@@ -108,32 +108,132 @@ const DRAGON_KINGDOMS = [
 ];
 
 /* --------------------------------------------------------------------------
-   VIEW 1: DRAGON KINGDOM DASHBOARD
+   VIEW 1: PERSONALIZED DRAGON KINGDOM DASHBOARD & DAILY VOCABULARY CHALLENGE
    -------------------------------------------------------------------------- */
-VIEW_RENDERERS['dashboard'] = async (mount) => {
-  const [progress, dragonData, attempts, dailyRes, weakDailyRes, challengeRes] = await Promise.all([
-    Api.myProgress().catch(() => ({ xp: 0, level: 'Beginner', streak: 0, badges: [] })),
-    Api.myDragonProgress().catch(() => null),
-    Api.myReadAloudAttempts().catch(() => []),
-    Api.getDailyWord().catch(() => null),
-    Api.getWeakWordsDaily().catch(() => null),
-    Api.getChallenges().catch(() => null),
-  ]);
+function renderDashboardSkeleton(mount) {
+  mount.innerHTML = `
+    <div class="col gap-md" aria-busy="true" aria-label="Loading personalized dashboard">
+      <div class="da-skeleton-box" style="height:210px"></div>
+      <div class="da-skeleton-grid">
+        <div class="da-skeleton-box"></div>
+        <div class="da-skeleton-box"></div>
+        <div class="da-skeleton-box"></div>
+        <div class="da-skeleton-box"></div>
+      </div>
+      <div class="da-skeleton-box" style="height:280px"></div>
+    </div>
+  `;
+}
 
-  const evo = dragonData?.dragon || DragonMascot.getEvolutionByXp(progress.xp || 0);
+function playDailyWordAudio(wordObj) {
+  if (!wordObj) return;
+  if (window.SpeechOutput && window.SpeechOutput.stop) window.SpeechOutput.stop();
+  const audioUrl = wordObj.pronunciation || '';
+  if (audioUrl && /^https?:\/\//i.test(audioUrl)) {
+    try {
+      const audio = new Audio(audioUrl);
+      audio.play().catch(() => {
+        if (window.SpeechOutput && window.SpeechOutput.speak) {
+          window.SpeechOutput.speak(wordObj.word, { rate: 0.92 });
+        }
+      });
+      return;
+    } catch (_) {}
+  }
+  if (window.SpeechOutput && window.SpeechOutput.speak) {
+    window.SpeechOutput.speak(wordObj.word, { rate: 0.92 });
+  }
+}
+
+VIEW_RENDERERS['dashboard'] = async (mount) => {
+  renderDashboardSkeleton(mount);
+
+  let overview;
+  let calendar;
+  let dailyChallengeRes;
+  let dragonData;
+  let weakDailyRes;
+  let challengeRes;
+  let myExamsRes;
+
+  try {
+    [overview, calendar, dailyChallengeRes, dragonData, weakDailyRes, challengeRes, myExamsRes] = await Promise.all([
+      Api.dashboardOverview(),
+      Api.dashboardActivity(),
+      Api.dailyChallengeToday(),
+      Api.myDragonProgress().catch(() => null),
+      Api.getWeakWordsDaily().catch(() => null),
+      Api.getChallenges().catch(() => null),
+      Api.myExams().catch(() => ({ exams: [] })),
+    ]);
+  } catch (err) {
+    mount.innerHTML = `
+      <div class="card empty-state col gap-sm" style="text-align:center;padding:36px">
+        <div style="font-size:32px">⚠️</div>
+        <h3>Unable to load your dashboard</h3>
+        <p style="color:var(--color-text-muted)">${esc(err.message || 'Network error while fetching dashboard metrics')}</p>
+        <button class="btn btn-primary btn-sm" id="dash-retry-btn" style="align-self:center">Retry</button>
+      </div>
+    `;
+    const retryBtn = mount.querySelector('#dash-retry-btn');
+    if (retryBtn) retryBtn.onclick = () => VIEW_RENDERERS['dashboard'](mount);
+    return;
+  }
+
+  // Keep global user state & topbar in sync with authoritative DB stats
+  if (window.syncStudentStats && overview?.stats) {
+    window.syncStudentStats({
+      xp: overview.stats.totalXp,
+      streak: overview.streaks?.currentStreak,
+      longestStreak: overview.streaks?.longestStreak,
+    });
+  }
+
+  const student = overview.student || {};
+  const stats = overview.stats || {};
+  const streaks = overview.streaks || {};
+  const overall = overview.overallActivity || {};
+  const evo = overview.levelProgress?.dragon || dragonData?.dragon || DragonMascot.getEvolutionByXp(stats.totalXp || 0);
   const missions = dragonData?.missions || [];
   const completedMissions = missions.filter((m) => m.completed).length;
-  const recent = (attempts || []).slice(0, 3);
   const weakLearntToday = Number(weakDailyRes?.wordsLearntToday) || 0;
   const weakDailyGoal = Number(weakDailyRes?.dailyGoal) || 5;
   const weakRemaining = Math.max(0, weakDailyGoal - weakLearntToday);
-  const dueCount = weakRemaining;
-  const dailyWord = dailyRes?.dailyWord || null;
+  const myExams = myExamsRes?.exams || [];
+  const exLive = myExams.filter((e) => e.status === 'live' && e.attempt?.status !== 'submitted').length;
+  const exUpcoming = myExams.filter((e) => e.status === 'scheduled').length;
+  const exCompleted = myExams.filter((e) => e.status === 'closed' || e.attempt?.status === 'submitted').length;
+
   const challengeLevels = challengeRes?.levels || null;
-  const studentLevel = (S.user && typeof getStudentLevel === 'function') ? getStudentLevel(S.user) : (progress.level || 'Beginner');
+  const studentLevel = student.level || ((S.user && typeof getStudentLevel === 'function') ? getStudentLevel(S.user) : 'Beginner');
+  const tierTitle = overview.levelProgress?.tierTitle || (studentLevel === 'Advanced' ? 'Sky Guardian' : studentLevel === 'Intermediate' ? 'Flame Keeper' : 'Hatchling');
   const isIntermUnlocked = typeof canAccessLevel === 'function' ? canAccessLevel(studentLevel, 'Intermediate') : (studentLevel === 'Intermediate' || studentLevel === 'Advanced');
   const isAdvUnlocked = typeof canAccessLevel === 'function' ? canAccessLevel(studentLevel, 'Advanced') : (studentLevel === 'Advanced');
   const highestTier = studentLevel;
+
+  // Interactive local UI state for Heatmap & Daily Challenge Workspace
+  let activeCalendar = calendar;
+  let selectedDateStr = calendar?.todayDateStr || (calendar?.days?.[0]?.dateStr) || '';
+  const initAssignment = dailyChallengeRes?.assignment || null;
+  const initCompletedCount = initAssignment?.progress?.completedCount || 0;
+  const initQuizUnlocked = !!initAssignment?.progress?.quizUnlocked;
+  const initFirstPendingIdx = Math.max(0, (initAssignment?.words || []).findIndex((w) => !w.completed));
+
+  let dcState = {
+    available: dailyChallengeRes?.available !== false,
+    unavailableInfo: dailyChallengeRes?.available === false ? dailyChallengeRes : null,
+    assignment: initAssignment,
+    mode: initAssignment?.status === 'completed'
+      ? 'review'
+      : initQuizUnlocked
+        ? 'quiz'
+        : initCompletedCount > 0
+          ? 'cards'
+          : 'collapsed', // 'collapsed' | 'cards' | 'quiz' | 'review'
+    cardIdx: initFirstPendingIdx,
+    selectedAnswers: Array(5).fill(null),
+    submitting: false,
+  };
 
   const recommendations = highestTier === 'Advanced' ? [
     { icon: '🎙️', tag: 'World Stage', title: 'TED Global Amphitheater', desc: 'Deliver an executive oratory with real-time rhetorical feedback.', nav: 'world-stage' },
@@ -153,31 +253,35 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
   ];
 
   mount.innerHTML = `
-    <!-- CINEMATIC DRAGON HERO SECTION -->
+    <!-- TOP SECTION: PERSONALIZED WELCOME & LEVEL PROGRESS -->
     <div class="dragon-hero-card">
       <div class="dragon-hero-layout">
         <div class="dragon-hero-content">
           <div class="dragon-realm-badge">
-            <span>✨</span> Dragon Academy &middot; LinGrow AI Universe
+            <span>✨</span> ${esc(tierTitle)} &middot; ${esc(studentLevel)} Rank &middot; ${esc(student.timezone || 'Asia/Kolkata')}
           </div>
-          <h1 class="dragon-hero-title">Welcome Back, Dragon Rider ${esc(S.user?.name ? S.user.name.split(' ')[0] : '')}!</h1>
+          <h1 class="dragon-hero-title">Welcome back, ${esc(student.name || S.user?.name || 'Dragon Rider')}!</h1>
           <p class="dragon-hero-subtitle">
             Train Your Mind. Awaken Your Dragon. Master English.<br/>
-            Your companion is currently a <strong>${esc(evo.name)}</strong> (${esc(evo.title)}).
+            Level: <strong>${esc(studentLevel)} (${esc(tierTitle)})</strong> &middot; Dragon Form: <strong>${esc(evo.name)}</strong>
           </p>
 
           <div class="dragon-hero-stats">
             <div class="dragon-stat-pill">
-              <span style="font-size:18px">🔥</span>
-              <span>Streak: <b>${progress.streak || 0} Days</b></span>
-            </div>
-            <div class="dragon-stat-pill">
               <span style="font-size:18px">⚡</span>
-              <span>Power: <b>${progress.xp || 0} XP</b></span>
+              <span>Total XP: <b id="dash-hero-xp">${stats.totalXp || 0} XP</b></span>
             </div>
             <div class="dragon-stat-pill">
-              <span style="font-size:18px">📜</span>
-              <span>Missions: <b>${completedMissions}/${missions.length || 4} Completed</b></span>
+              <span style="font-size:18px">🔥</span>
+              <span>Current Streak: <b id="dash-hero-streak">${streaks.currentStreak || 0} Days</b></span>
+            </div>
+            <div class="dragon-stat-pill">
+              <span style="font-size:18px">🏆</span>
+              <span>Longest Streak: <b id="dash-hero-longest">${streaks.longestStreak || 0} Days</b></span>
+            </div>
+            <div class="dragon-stat-pill">
+              <span style="font-size:18px">📅</span>
+              <span>Active Days: <b id="dash-hero-active-days">${streaks.totalActiveDays || 0}</b></span>
             </div>
           </div>
 
@@ -192,8 +296,8 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
           </div>
 
           <div class="dragon-hero-actions">
-            <button class="btn-dragon-primary" id="dash-continue-training-btn">
-              <span>⚔️</span> Continue Your Training
+            <button class="btn-dragon-primary" id="dash-start-daily-btn">
+              <span>📖</span> ${dcState.assignment?.status === 'completed' ? 'Review Daily Challenge' : 'Start Daily Challenge'}
             </button>
             <button class="btn-dragon-secondary" id="dash-view-kingdoms-btn">
               <span>🗺️</span> Explore The 7 Kingdoms
@@ -209,6 +313,110 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
             ${DragonMascot.renderArt ? DragonMascot.renderArt(evo.stage, { mode: 'hero', maxWidth: '340px' }) : DragonMascot.renderSVG(evo.stage, 'idle', 210)}
           </div>
         </div>
+      </div>
+    </div>
+
+    <!-- REAL DATABASE METRICS ROW -->
+    <div class="da-stats-row">
+      <div class="da-stat-card">
+        <div class="da-stat-label">Total XP Earned</div>
+        <div class="da-stat-value" id="dash-stat-xp">${stats.totalXp || 0}</div>
+        <div class="da-stat-sub">${stats.todayXp || 0} XP earned today</div>
+      </div>
+      <div class="da-stat-card">
+        <div class="da-stat-label">Current / Longest Streak</div>
+        <div class="da-stat-value" id="dash-stat-streaks">${streaks.currentStreak || 0}d / ${streaks.longestStreak || 0}d</div>
+        <div class="da-stat-sub">${streaks.activeToday ? '✓ Streak active today' : 'Complete a task today to extend'}</div>
+      </div>
+      <div class="da-stat-card">
+        <div class="da-stat-label">Active Learning Days</div>
+        <div class="da-stat-value" id="dash-stat-active-days">${streaks.totalActiveDays || 0}</div>
+        <div class="da-stat-sub">${stats.totalActivities || 0} total learning activities</div>
+      </div>
+      <div class="da-stat-card">
+        <div class="da-stat-label">Vocabulary Mastered</div>
+        <div class="da-stat-value" id="dash-stat-vocab">${stats.totalVocabularyMastered || 0}</div>
+        <div class="da-stat-sub">${overall.dailyChallengesCompleted || 0} daily challenges completed</div>
+      </div>
+    </div>
+
+    <!-- MIDDLE SECTION: MONTHLY LEETCODE-STYLE HEATMAP & STREAK CONSISTENCY -->
+    <div class="da-heatmap-layout">
+      <div class="da-heatmap-card" id="da-heatmap-card"></div>
+
+      <div class="da-heatmap-card col gap-sm" style="justify-content:space-between">
+        <div>
+          <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h3 style="margin:0;font-size:17px;font-weight:800;color:var(--color-text)">🔥 Consistency &amp; Streaks</h3>
+            <span class="pill ${streaks.activeToday ? 'sprout' : 'amber'}" style="font-size:11px;font-weight:700">
+              ${streaks.activeToday ? 'Active Today' : 'Pending Today'}
+            </span>
+          </div>
+          <p style="font-size:13px;color:var(--color-text-muted);margin:0 0 14px;line-height:1.5">
+            Every qualifying grammar trial, speaking drill, exam, or Daily Vocabulary Challenge keeps your streak alive in <strong>${esc(student.timezone || 'Asia/Kolkata')}</strong>.
+          </p>
+          <div class="col gap-xs" id="da-streak-summary-list">
+            <div class="row" style="justify-content:space-between;padding:8px 10px;background:var(--color-surface-2);border-radius:10px">
+              <span style="font-size:13px;color:var(--color-text-muted)">Current Daily Streak</span>
+              <strong style="font-size:14px;color:var(--color-text)">${streaks.currentStreak || 0} day${streaks.currentStreak === 1 ? '' : 's'}</strong>
+            </div>
+            <div class="row" style="justify-content:space-between;padding:8px 10px;background:var(--color-surface-2);border-radius:10px">
+              <span style="font-size:13px;color:var(--color-text-muted)">Longest Streak</span>
+              <strong style="font-size:14px;color:var(--color-text)">${streaks.longestStreak || 0} day${streaks.longestStreak === 1 ? '' : 's'}</strong>
+            </div>
+            <div class="row" style="justify-content:space-between;padding:8px 10px;background:var(--color-surface-2);border-radius:10px">
+              <span style="font-size:13px;color:var(--color-text-muted)">Total Active Learning Days</span>
+              <strong style="font-size:14px;color:var(--color-text)">${streaks.totalActiveDays || 0}</strong>
+            </div>
+            <div class="row" style="justify-content:space-between;padding:8px 10px;background:var(--color-surface-2);border-radius:10px">
+              <span style="font-size:13px;color:var(--color-text-muted)">Last Qualifying Activity</span>
+              <strong style="font-size:14px;color:var(--color-text)">${streaks.lastActiveDate ? esc(streaks.lastActiveDate) : 'None yet'}</strong>
+            </div>
+          </div>
+        </div>
+        ${(streaks.totalActiveDays || 0) === 0 ? `
+          <div style="margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--color-primary-soft);color:var(--color-primary);font-size:12.5px;font-weight:600">
+            🌱 No active days recorded yet. Complete today's Daily Vocabulary Challenge below to start your streak!
+          </div>
+        ` : ''}
+      </div>
+    </div>
+
+    <!-- LEARNING SECTION: DAILY VOCABULARY CHALLENGE -->
+    <div class="da-daily-challenge-card" id="da-daily-challenge-section"></div>
+
+    <!-- EXAM HALL & WEAK WORDS CALLOUTS -->
+    <div class="grid grid-2" style="margin-bottom:22px">
+      <div class="card row gap-md" style="align-items:center;border:1px solid ${exLive > 0 ? 'var(--color-success)' : 'var(--color-border)'};border-radius:14px;padding:16px 20px;flex-wrap:wrap">
+        <div style="font-size:28px;line-height:1">🛡️</div>
+        <div class="col" style="flex:1;min-width:180px">
+          <div class="row gap-xs" style="font-weight:700;font-size:15px;color:var(--color-text);flex-wrap:wrap">
+            <span>Exam Hall</span>
+            ${exLive > 0 ? `<span class="pill sprout">${exLive} Live Now</span>` : ''}
+            ${exUpcoming > 0 ? `<span class="pill amber">${exUpcoming} Upcoming</span>` : ''}
+            <span class="pill">${exCompleted} Completed</span>
+          </div>
+          <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px">
+            ${exLive > 0 ? 'A scheduled MCQ exam is live right now!' : exUpcoming > 0 ? 'Scheduled assessments waiting in lobby.' : 'View scheduled exams and graded reviews.'}
+          </div>
+        </div>
+        <button class="btn ${exLive > 0 ? 'btn-primary' : 'btn-secondary'} btn-sm" data-nav="exams">Open Exam Hall &rarr;</button>
+      </div>
+
+      <div class="card row gap-md" style="align-items:center;border:1px solid var(--color-border);border-radius:14px;padding:16px 20px;flex-wrap:wrap">
+        <div style="font-size:28px;line-height:1">🎯</div>
+        <div class="col" style="flex:1;min-width:180px">
+          <div style="font-weight:700;font-size:15px;color:var(--color-text)">
+            Weak Words Lab
+            ${weakRemaining > 0
+              ? `<span class="pill voice" style="font-size:11px;margin-left:6px">${weakLearntToday}/${weakDailyGoal} today</span>`
+              : `<span class="pill sprout" style="font-size:11px;margin-left:6px">Daily 5 Complete</span>`}
+          </div>
+          <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px">
+            ${weakRemaining > 0 ? `Pronounce ${weakRemaining} remaining word${weakRemaining === 1 ? '' : 's'} aloud.` : 'All 5 pronunciation drills complete today!'}
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" data-nav="weakwords">Practice Speech &rarr;</button>
       </div>
     </div>
 
@@ -256,15 +464,14 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
     </div>
 
     <!-- 3-TIER DIFFICULTY & PROGRESSION SECTION -->
-    <div class="dragon-section-header">
+    <div class="dragon-section-header" style="margin-top:26px">
       <h2 class="dragon-section-title">
-        <span>🏆</span> 3-Level Challenge & Difficulty Progression
+        <span>🏆</span> 3-Level Challenge &amp; Difficulty Progression
       </h2>
       <button class="btn btn-ghost btn-sm" data-nav="adventures">Open Adventure Quests &rarr;</button>
     </div>
 
     <div class="dragon-levels-grid" style="margin-bottom:32px">
-      <!-- BEGINNER TIER: HATCHLING -->
       <div class="tier-level-card" style="--tier-accent:#10B981; --tier-glow:rgba(16,185,129,0.35);padding:18px">
         <div>
           <div class="tier-badge-row" style="margin-bottom:8px">
@@ -295,7 +502,6 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
         </div>
       </div>
 
-      <!-- INTERMEDIATE TIER: FLAME KEEPER -->
       <div class="tier-level-card ${isIntermUnlocked ? '' : 'tier-locked'}" style="--tier-accent:#06B6D4; --tier-glow:rgba(6,182,212,0.35);padding:18px">
         <div>
           <div class="tier-badge-row" style="margin-bottom:8px">
@@ -334,7 +540,6 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
         </div>
       </div>
 
-      <!-- ADVANCED TIER: SKY GUARDIAN -->
       <div class="tier-level-card ${isAdvUnlocked ? '' : 'tier-locked'}" style="--tier-accent:#8B5CF6; --tier-glow:rgba(139,92,246,0.35);padding:18px">
         <div>
           <div class="tier-badge-row" style="margin-bottom:8px">
@@ -429,115 +634,685 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
         </div>
       `).join('')}
     </div>
-
-    <!-- LEARNING MASTERY PROGRESS CARDS (7 SKILL DOMAINS) -->
-    <div class="dragon-section-header">
-      <h2 class="dragon-section-title">
-        <span>📊</span> Realm Skill Mastery
-      </h2>
-      <span style="font-size:13px;color:var(--color-text-muted)">Real-time student progress snapshot</span>
-    </div>
-
-    <div class="dragon-mastery-grid">
-      <div class="dragon-skill-card">
-        <div class="skill-row">
-          <span class="skill-name">🏰 Grammar Mastery</span>
-          <span class="skill-pct">78%</span>
-        </div>
-        <div class="mission-progress-bar"><div class="mission-progress-fill" style="width:78%"></div></div>
-      </div>
-      <div class="dragon-skill-card">
-        <div class="skill-row">
-          <span class="skill-name">🌲 Vocabulary Mastery</span>
-          <span class="skill-pct">84%</span>
-        </div>
-        <div class="mission-progress-bar"><div class="mission-progress-fill" style="width:84%"></div></div>
-      </div>
-      <div class="dragon-skill-card">
-        <div class="skill-row">
-          <span class="skill-name">🌋 Speaking & Fluency</span>
-          <span class="skill-pct">72%</span>
-        </div>
-        <div class="mission-progress-bar"><div class="mission-progress-fill" style="width:72%"></div></div>
-      </div>
-      <div class="dragon-skill-card">
-        <div class="skill-row">
-          <span class="skill-name">🌊 Listening Comprehension</span>
-          <span class="skill-pct">80%</span>
-        </div>
-        <div class="mission-progress-bar"><div class="mission-progress-fill" style="width:80%"></div></div>
-      </div>
-      <div class="dragon-skill-card">
-        <div class="skill-row">
-          <span class="skill-name">📚 Reading & Analysis</span>
-          <span class="skill-pct">85%</span>
-        </div>
-        <div class="mission-progress-bar"><div class="mission-progress-fill" style="width:85%"></div></div>
-      </div>
-      <div class="dragon-skill-card">
-        <div class="skill-row">
-          <span class="skill-name">🖋️ Professional Writing</span>
-          <span class="skill-pct">68%</span>
-        </div>
-        <div class="mission-progress-bar"><div class="mission-progress-fill" style="width:68%"></div></div>
-      </div>
-      <div class="dragon-skill-card">
-        <div class="skill-row">
-          <span class="skill-name">🎯 Pronunciation Precision</span>
-          <span class="skill-pct">${dueCount > 0 ? '76%' : '92%'}</span>
-        </div>
-        <div class="mission-progress-bar"><div class="mission-progress-fill" style="width:${dueCount > 0 ? 76 : 92}%"></div></div>
-      </div>
-    </div>
-
-    <!-- RECENT PRACTICE & WEAK WORDS LAB SUMMARY -->
-    <div class="grid grid-2" style="margin-top:12px">
-      <div class="card">
-        <div class="section-title">
-          <span>🎯</span> Weak Words Lab
-          ${weakRemaining > 0
-            ? `<span class="pill voice" style="font-size:11px;margin-left:6px">${weakLearntToday}/${weakDailyGoal} learnt today</span>`
-            : `<span class="pill sprout" style="font-size:11px;margin-left:6px">Daily 5 Complete</span>`}
-        </div>
-        <div style="font-size:13.5px;color:var(--color-text-muted);line-height:1.5;margin-bottom:14px">
-          ${weakRemaining > 0
-            ? `Today's 5 internet-scraped words are ready (${weakRemaining} left). Pronounce each word with its meaning to earn EXP.`
-            : `Great work! You learnt all ${weakDailyGoal} scraped words today.`}
-        </div>
-        <button class="btn btn-primary btn-sm" data-nav="weakwords">
-          Open Weak Words Lab &rarr;
-        </button>
-      </div>
-
-      <div class="card">
-        <div class="section-title">
-          <span>🎙️</span> Recent Speaking Trials
-        </div>
-        ${
-          recent.length
-            ? recent.map((a) => `
-              <div class="row" style="padding:8px 0;border-bottom:1px solid var(--line);align-items:center">
-                <div class="col" style="flex:1">
-                  <div style="font-weight:700;font-size:14px">${esc(a.passage?.title || 'Speaking Drill')}</div>
-                  <div style="font-size:12px;color:var(--color-text-muted)">${timeAgo(a.createdAt)}</div>
-                </div>
-                <div class="pill" style="color:${scoreColor(a.accuracy)};border-color:transparent">${a.accuracy}% accuracy</div>
-              </div>
-            `).join('')
-            : '<div class="empty-state">No recent speaking trials. Enter Speaking Volcano or Read Aloud to begin!</div>'
-        }
-        <button class="btn btn-primary btn-sm" style="margin-top:14px" data-nav="read-aloud">Practice Read Aloud &rarr;</button>
-      </div>
-    </div>
   `;
+
+  /* ------------------------------------------------------------------------
+     RENDER & INTERACTION: MONTHLY ACTIVITY HEATMAP (LEETCODE-STYLE)
+     ------------------------------------------------------------------------ */
+  function renderHeatmapSection() {
+    const hmCard = mount.querySelector('#da-heatmap-card');
+    if (!hmCard || !activeCalendar) return;
+
+    const days = activeCalendar.days || [];
+    const selectedDay = days.find((d) => d.dateStr === selectedDateStr) || days.find((d) => d.isToday) || days[0] || null;
+    if (selectedDay) selectedDateStr = selectedDay.dateStr;
+
+    const spacers = Array.from({ length: activeCalendar.firstWeekdayOffset || 0 }, () => `<div class="da-heatmap-spacer"></div>`).join('');
+    const cells = days
+      .map((d) => {
+        const cls = [
+          'da-heatmap-cell',
+          `level-${d.intensityLevel || 0}`,
+          d.isToday ? 'is-today' : '',
+          d.isFuture ? 'is-future' : '',
+          d.dateStr === selectedDateStr ? 'is-selected' : '',
+        ].filter(Boolean).join(' ');
+
+        return `
+          <button
+            type="button"
+            class="${cls}"
+            data-date="${d.dateStr}"
+            aria-label="${d.dateStr}: ${d.totalActivities} activities, ${d.xpEarned} XP"
+            title="${d.dateStr} · ${d.totalActivities} activities · ${d.xpEarned} XP · ${d.wordsLearned} words"
+          >${d.day}</button>
+        `;
+      })
+      .join('');
+
+    hmCard.innerHTML = `
+      <div class="da-heatmap-header">
+        <div>
+          <div class="da-heatmap-month-title" id="da-hm-month-label">${esc(activeCalendar.monthName)} ${activeCalendar.year}</div>
+          <div style="font-size:12px;color:var(--color-text-muted)">
+            ${activeCalendar.summary?.activeDaysInMonth || 0} active day${activeCalendar.summary?.activeDaysInMonth === 1 ? '' : 's'} &middot; ${activeCalendar.summary?.totalActivitiesInMonth || 0} activities &middot; ${activeCalendar.summary?.xpInMonth || 0} XP this month
+          </div>
+        </div>
+        <div class="da-heatmap-nav">
+          <button type="button" class="btn btn-outline btn-xs" id="da-hm-prev" aria-label="Previous month">&larr; Prev</button>
+          <button type="button" class="btn btn-ghost btn-xs" id="da-hm-today">Today</button>
+          <button type="button" class="btn btn-outline btn-xs" id="da-hm-next" aria-label="Next month">Next &rarr;</button>
+        </div>
+      </div>
+
+      <div class="da-heatmap-weekdays">
+        <div class="da-heatmap-weekday">Mon</div>
+        <div class="da-heatmap-weekday">Tue</div>
+        <div class="da-heatmap-weekday">Wed</div>
+        <div class="da-heatmap-weekday">Thu</div>
+        <div class="da-heatmap-weekday">Fri</div>
+        <div class="da-heatmap-weekday">Sat</div>
+        <div class="da-heatmap-weekday">Sun</div>
+      </div>
+
+      <div class="da-heatmap-grid">
+        ${spacers}${cells}
+      </div>
+
+      <div class="da-heatmap-legend">
+        <span>Click or hover any day for details</span>
+        <div class="da-legend-scale">
+          <span>Less</span>
+          <span class="da-legend-sq level-0" title="No activity"></span>
+          <span class="da-legend-sq level-1" title="Low activity"></span>
+          <span class="da-legend-sq level-2" title="Moderate activity"></span>
+          <span class="da-legend-sq level-3" title="High activity"></span>
+          <span class="da-legend-sq level-4" title="Very high activity"></span>
+          <span>More</span>
+        </div>
+      </div>
+
+      <div class="da-heatmap-inspector" id="da-heatmap-inspector"></div>
+    `;
+
+    function updateInspector(dayObj) {
+      const box = hmCard.querySelector('#da-heatmap-inspector');
+      if (!box || !dayObj) return;
+      box.innerHTML = `
+        <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">
+          <strong style="font-size:13.5px;color:var(--color-text)">📅 ${esc(dayObj.dateStr)} ${dayObj.isToday ? '<span class="pill amber" style="font-size:10px;margin-left:4px">Today</span>' : ''}</strong>
+          <span class="pill ${dayObj.streakMaintained ? 'sprout' : ''}" style="font-size:11px;font-weight:700">
+            ${dayObj.streakMaintained ? '✓ Streak Maintained' : 'No qualifying activity'}
+          </span>
+        </div>
+        <div class="da-inspector-grid">
+          <div class="da-inspector-metric"><div class="lbl">Activities</div><div class="val">${dayObj.totalActivities || 0}</div></div>
+          <div class="da-inspector-metric"><div class="lbl">XP Earned</div><div class="val">${dayObj.xpEarned || 0}</div></div>
+          <div class="da-inspector-metric"><div class="lbl">Words Learned</div><div class="val">${dayObj.wordsLearned || 0}</div></div>
+          <div class="da-inspector-metric"><div class="lbl">Challenges</div><div class="val">${dayObj.challengesCompleted || 0}</div></div>
+        </div>
+      `;
+    }
+
+    updateInspector(selectedDay);
+
+    hmCard.querySelectorAll('.da-heatmap-cell').forEach((cell) => {
+      const dateStr = cell.dataset.date;
+      const dayObj = days.find((d) => d.dateStr === dateStr);
+      cell.onmouseenter = () => updateInspector(dayObj);
+      cell.onclick = () => {
+        selectedDateStr = dateStr;
+        hmCard.querySelectorAll('.da-heatmap-cell').forEach((c) => c.classList.toggle('is-selected', c.dataset.date === dateStr));
+        updateInspector(dayObj);
+      };
+    });
+
+    async function loadMonth(targetYear, targetMonth) {
+      try {
+        activeCalendar = await Api.dashboardActivity(targetYear, targetMonth);
+        selectedDateStr = activeCalendar.todayDateStr >= `${targetYear}-${String(targetMonth).padStart(2, '0')}-01` &&
+          activeCalendar.todayDateStr <= `${targetYear}-${String(targetMonth).padStart(2, '0')}-31`
+          ? activeCalendar.todayDateStr
+          : activeCalendar.days?.[0]?.dateStr || '';
+        renderHeatmapSection();
+      } catch (err) {
+        apiError(err);
+      }
+    }
+
+    hmCard.querySelector('#da-hm-prev').onclick = () => {
+      let m = activeCalendar.month - 1;
+      let y = activeCalendar.year;
+      if (m < 1) { m = 12; y -= 1; }
+      loadMonth(y, m);
+    };
+    hmCard.querySelector('#da-hm-next').onclick = () => {
+      let m = activeCalendar.month + 1;
+      let y = activeCalendar.year;
+      if (m > 12) { m = 1; y += 1; }
+      loadMonth(y, m);
+    };
+    hmCard.querySelector('#da-hm-today').onclick = () => {
+      loadMonth(undefined, undefined);
+    };
+  }
+
+  /* ------------------------------------------------------------------------
+     RENDER & INTERACTION: DAILY VOCABULARY CHALLENGE (5 CARDS + 5-Q QUIZ)
+     ------------------------------------------------------------------------ */
+  function renderDailyChallengeSection() {
+    const sec = mount.querySelector('#da-daily-challenge-section');
+    if (!sec) return;
+
+    if (!dcState.available || !dcState.assignment) {
+      const info = dcState.unavailableInfo || {};
+      sec.innerHTML = `
+        <div class="da-dc-header">
+          <div>
+            <div class="pill voice" style="font-size:11px;font-weight:800;margin-bottom:6px">DAILY VOCABULARY CHALLENGE</div>
+            <h2 style="margin:0;font-size:20px;font-weight:800;color:var(--color-text)">Today's Vocabulary Pool Status</h2>
+          </div>
+          <span class="pill amber" style="font-size:11.5px;font-weight:700">Controlled Availability</span>
+        </div>
+        <div class="empty-state" style="padding:20px;text-align:left;background:var(--color-surface-2);border-radius:12px">
+          <div style="font-weight:700;color:var(--color-text);margin-bottom:4px">Unique vocabulary words are currently being replenished</div>
+          <div style="font-size:13.5px;color:var(--color-text-muted)">
+            ${esc(info.message || 'Not enough unique, non-repeating words are available in the pool right now. LinGrow never silently repeats words within your 6-day rotation.')}
+          </div>
+        </div>
+      `;
+      return;
+    }
+
+    const a = dcState.assignment;
+    const words = a.words || [];
+    const prog = a.progress || { completedCount: 0, totalWords: words.length, quizUnlocked: false };
+    const isCompleted = a.status === 'completed';
+
+    const wordChipsHTML = words
+      .map((w, i) => `
+        <button
+          type="button"
+          class="da-dc-word-chip ${w.completed ? 'learned' : ''} ${dcState.mode === 'cards' && dcState.cardIdx === i ? 'active' : ''}"
+          data-word-idx="${i}"
+        >
+          <span>${w.completed ? '✓' : i + 1}</span>
+          <span>${esc(w.word)}</span>
+        </button>
+      `)
+      .join('');
+
+    let workspaceHTML = '';
+
+    if (dcState.mode === 'cards') {
+      const w = words[dcState.cardIdx] || words[0];
+      const syns = (w.synonyms || []).length
+        ? w.synonyms.map((s) => `<span class="da-tag-syn">${esc(s)}</span>`).join('')
+        : '<span style="color:var(--color-text-muted);font-size:12.5px">None listed</span>';
+      const ants = (w.antonyms || []).length
+        ? w.antonyms.map((s) => `<span class="da-tag-ant">${esc(s)}</span>`).join('')
+        : '<span style="color:var(--color-text-muted);font-size:12.5px">Not directly applicable</span>';
+
+      const highlightTargetWord = (sentence, target) => {
+        const safe = esc(sentence || '');
+        if (!target) return safe;
+        const re = new RegExp(`\\b(${String(target).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}[a-z]*)\\b`, 'gi');
+        return safe.replace(re, '<mark class="da-word-highlight">$1</mark>');
+      };
+
+      workspaceHTML = `
+        <div class="da-word-card" id="da-word-card">
+          <div class="da-word-accent-bar"></div>
+          <div class="da-word-card-top">
+            <div class="da-word-hero-left">
+              <div class="row gap-xs" style="align-items:center;flex-wrap:wrap;margin-bottom:6px">
+                <span class="pill voice" style="font-size:11px;font-weight:800">CARD ${dcState.cardIdx + 1} OF ${words.length}</span>
+                <span class="da-pos-pill">${esc(w.partOfSpeech)}</span>
+                ${w.completed ? '<span class="pill sprout" style="font-size:11px;font-weight:700">✓ Mastered</span>' : '<span class="pill amber" style="font-size:11px;font-weight:700">In Progress</span>'}
+              </div>
+              <h3 class="da-word-title">${esc(w.word)}</h3>
+              <div class="da-phonetic-row">
+                <span class="da-phonetic-badge">${esc(w.phonetic)}</span>
+                ${w.syllabification ? `<span class="da-syllable-text">${esc(w.syllabification)}</span>` : ''}
+              </div>
+            </div>
+            <div class="da-word-hero-actions">
+              <button type="button" class="da-speak-pill-btn" id="da-dc-speak-btn" title="Listen to pronunciation">
+                <span class="da-speak-icon">🔊</span>
+                <span>Pronounce</span>
+              </button>
+              ${!isCompleted ? `
+                <button type="button" class="btn ${w.completed ? 'btn-secondary' : 'btn-primary'} btn-sm" id="da-dc-mark-word-btn">
+                  ${w.completed ? '✓ Learned' : 'Mark Learned ✓'}
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <div class="da-word-meaning-spotlight">
+            <div class="da-detail-kicker">Core Meaning</div>
+            <div class="da-meaning-lead">${esc(w.meaning)}</div>
+          </div>
+
+          <div class="da-word-detail-grid">
+            <div class="da-word-detail-box">
+              <div class="da-detail-kicker">💡 Detailed Explanation</div>
+              <div class="da-detail-body">${esc(w.explanation)}</div>
+            </div>
+            <div class="da-word-detail-box">
+              <div class="da-detail-kicker">🎯 Real-World Usage Context</div>
+              <div class="da-detail-body">${esc(w.usageContext)}</div>
+            </div>
+            <div class="da-word-detail-box full da-example-spotlight">
+              <div class="da-detail-kicker">💬 Example Sentence</div>
+              <div class="da-example-quote">"${highlightTargetWord(w.exampleSentence, w.word)}"</div>
+            </div>
+            <div class="da-word-detail-box">
+              <div class="da-detail-kicker">🔗 Synonyms</div>
+              <div class="row gap-xs" style="flex-wrap:wrap;margin-top:6px">${syns}</div>
+            </div>
+            <div class="da-word-detail-box">
+              <div class="da-detail-kicker">↔️ Antonyms</div>
+              <div class="row gap-xs" style="flex-wrap:wrap;margin-top:6px">${ants}</div>
+            </div>
+          </div>
+
+          <div class="da-word-card-footer">
+            <div class="da-source-meta">
+              <span>📚 Source: ${esc(w.sourceName || 'Verified Lexicon')}</span>
+            </div>
+            <div class="row gap-xs" style="flex-wrap:wrap">
+              <button type="button" class="btn btn-outline btn-sm" id="da-dc-prev-card" ${dcState.cardIdx === 0 ? 'disabled' : ''}>&larr; Previous</button>
+              ${!isCompleted && !w.completed
+                ? `<button type="button" class="btn btn-primary btn-sm" id="da-dc-learn-next-btn">
+                    ${prog.completedCount >= words.length - 1 ? 'Learn &amp; Start Assessment &rarr;' : 'Learn &amp; Next &rarr;'}
+                  </button>`
+                : ''
+              }
+              ${dcState.cardIdx < words.length - 1
+                ? `<button type="button" class="btn ${!isCompleted && !w.completed ? 'btn-outline' : 'btn-primary'} btn-sm" id="da-dc-next-card">Next Word &rarr;</button>`
+                : ''
+              }
+              ${!isCompleted && prog.quizUnlocked
+                ? `<button type="button" class="btn btn-primary btn-sm da-open-quiz-trigger" id="da-dc-open-quiz">Start 5-Question Assessment &rarr;</button>`
+                : (!isCompleted && w.completed && !prog.quizUnlocked
+                    ? (() => {
+                        const remIdx = words.findIndex((item) => !item.completed);
+                        return remIdx >= 0
+                          ? `<button type="button" class="btn btn-primary btn-sm" data-jump-word="${remIdx}">Learn Remaining: ${esc(words[remIdx].word)} &rarr;</button>`
+                          : '';
+                      })()
+                    : (isCompleted
+                        ? `<button type="button" class="btn btn-primary btn-sm" id="da-dc-open-review">View Quiz Review &rarr;</button>`
+                        : ''
+                      )
+                  )
+              }
+            </div>
+          </div>
+        </div>
+      `;
+    } else if (dcState.mode === 'quiz' && !isCompleted) {
+      const questions = a.quizQuestions || [];
+      const answeredCount = dcState.selectedAnswers.filter((v) => v !== null && v !== undefined).length;
+      workspaceHTML = `
+        <div class="da-quiz-container" id="da-quiz-container">
+          <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px">
+            <div>
+              <h3 style="margin:0;font-size:18px;font-weight:800;color:var(--color-text)">5-Question Daily Vocabulary Quiz</h3>
+              <div style="font-size:12.5px;color:var(--color-text-muted)">${answeredCount}/5 answered &middot; Earn +${a.xpReward} XP upon completion</div>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm" id="da-dc-back-cards">&larr; Back to Learning Cards</button>
+          </div>
+
+          ${questions.map((q, qIdx) => `
+            <div class="da-quiz-question-card">
+              <div class="row gap-xs" style="align-items:center;margin-bottom:6px">
+                <span class="pill voice" style="font-size:10.5px">Q${qIdx + 1} of 5</span>
+                <span class="pill" style="font-size:10.5px">${esc(q.typeLabel)}</span>
+              </div>
+              <div style="font-size:14.5px;font-weight:700;color:var(--color-text);white-space:pre-line;line-height:1.45">${esc(q.prompt)}</div>
+              <div class="da-quiz-options">
+                ${(q.options || []).map((opt, optIdx) => `
+                  <button
+                    type="button"
+                    class="da-quiz-option ${dcState.selectedAnswers[qIdx] === optIdx ? 'selected' : ''}"
+                    data-qidx="${qIdx}"
+                    data-optidx="${optIdx}"
+                  >${String.fromCharCode(65 + optIdx)}. ${esc(opt)}</button>
+                `).join('')}
+              </div>
+            </div>
+          `).join('')}
+
+          <div class="row" style="justify-content:flex-end;gap:10px">
+            <button type="button" class="btn btn-primary" id="da-dc-submit-quiz" ${answeredCount < 5 || dcState.submitting ? 'disabled' : ''}>
+              ${dcState.submitting ? 'Submitting…' : `Submit Quiz (+${a.xpReward} XP)`}
+            </button>
+          </div>
+        </div>
+      `;
+    } else if (dcState.mode === 'review' && isCompleted) {
+      const qr = a.quizResult || {};
+      const results = qr.results || [];
+      const questions = a.quizQuestions || [];
+
+      workspaceHTML = `
+        <div class="da-quiz-container" id="da-quiz-review">
+          <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px">
+            <div>
+              <span class="pill sprout" style="font-size:11px;font-weight:800">✓ COMPLETED &middot; READ-ONLY REVIEW</span>
+              <h3 style="margin:6px 0 2px;font-size:18px;font-weight:800;color:var(--color-text)">
+                Score: ${qr.correctCount ?? 0} / ${qr.totalQuestions ?? 5} (${qr.score ?? 0}%) &middot; +${a.xpAwarded || a.xpReward} XP Earned
+              </h3>
+              <div style="font-size:12.5px;color:var(--color-text-muted)">Completed on ${esc(a.assignmentDate)}</div>
+            </div>
+            <button type="button" class="btn btn-outline btn-sm" id="da-dc-review-cards">Review 5 Word Cards</button>
+          </div>
+
+          ${questions.map((q, qIdx) => {
+            const r = results[qIdx] || {};
+            const sel = r.selectedOption;
+            const corr = q.correctIndex;
+            return `
+              <div class="da-quiz-question-card">
+                <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:6px">
+                  <div class="row gap-xs">
+                    <span class="pill" style="font-size:10.5px">Q${qIdx + 1}</span>
+                    <span class="pill" style="font-size:10.5px">${esc(q.typeLabel)}</span>
+                  </div>
+                  <span class="pill ${r.isCorrect ? 'sprout' : 'coral'}" style="font-size:11px;font-weight:700">
+                    ${r.isCorrect ? '✓ Correct' : '✗ Incorrect'}
+                  </span>
+                </div>
+                <div style="font-size:14px;font-weight:700;color:var(--color-text);white-space:pre-line;margin-bottom:8px">${esc(q.prompt)}</div>
+                <div class="da-quiz-options">
+                  ${(q.options || []).map((opt, optIdx) => {
+                    const cls = optIdx === corr ? 'correct' : (optIdx === sel && sel !== corr ? 'wrong' : '');
+                    return `<button type="button" class="da-quiz-option ${cls}" disabled>${String.fromCharCode(65 + optIdx)}. ${esc(opt)}</button>`;
+                  }).join('')}
+                </div>
+                <div style="margin-top:8px;padding:8px 10px;border-radius:8px;background:var(--color-surface-2);font-size:12.5px;color:var(--color-text-muted)">
+                  <strong style="color:var(--color-text)">Explanation:</strong> ${esc(q.explanation || r.explanation || '')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    const unlearnedEntries = words
+      .map((item, idx) => ({ item, idx }))
+      .filter(({ item }) => !item.completed);
+
+    const assessmentBannerHTML = !isCompleted && dcState.mode !== 'quiz'
+      ? (prog.quizUnlocked
+          ? `
+            <div class="da-assessment-banner unlocked">
+              <div>
+                <div style="font-weight:800;font-size:14.5px;color:var(--color-success-text)">🎉 All 5 Words Learned — 5-Question Assessment Unlocked!</div>
+                <div style="font-size:12.5px;color:var(--color-text-muted);margin-top:2px">Complete the 5-question quiz using today's 5 words to earn +${a.xpReward} XP and extend your streak.</div>
+              </div>
+              <button type="button" class="btn btn-primary btn-sm da-open-quiz-trigger" id="da-dc-banner-quiz-btn">
+                Start 5-Question Assessment &rarr;
+              </button>
+            </div>
+          `
+          : `
+            <div class="da-assessment-banner locked">
+              <div>
+                <div style="font-weight:700;font-size:13.5px;color:var(--color-text)">📝 5-Question Vocabulary Assessment (${prog.completedCount}/${prog.totalWords} words learned)</div>
+                <div style="font-size:12px;color:var(--color-text-muted);margin-top:2px">
+                  Mark ${unlearnedEntries.length} remaining word${unlearnedEntries.length === 1 ? '' : 's'} learned to unlock your assessment:
+                  ${unlearnedEntries.map(({ item, idx }) => `<button type="button" class="btn btn-ghost btn-xs" data-jump-word="${idx}" style="margin-left:4px;padding:2px 8px;border:1px solid var(--color-border)">${idx + 1}. ${esc(item.word)} &rarr;</button>`).join('')}
+                </div>
+              </div>
+            </div>
+          `
+        )
+      : '';
+
+    sec.innerHTML = `
+      <div class="da-dc-header">
+        <div>
+          <div class="row gap-xs" style="align-items:center;flex-wrap:wrap;margin-bottom:6px">
+            <span class="pill voice" style="font-size:11px;font-weight:800">DAILY VOCABULARY CHALLENGE</span>
+            <span class="pill" style="font-size:11px">📅 ${esc(a.assignmentDate)}</span>
+            <span class="pill amber" style="font-size:11px;font-weight:700">⚡ +${a.xpReward} XP Reward</span>
+            ${isCompleted ? '<span class="pill sprout" style="font-size:11px;font-weight:700">✓ Completed</span>' : ''}
+          </div>
+          <h2 style="margin:0;font-size:20px;font-weight:800;color:var(--color-text)">
+            Your 5 Personalized Words Today (${prog.completedCount}/${prog.totalWords})
+          </h2>
+        </div>
+
+        <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
+          ${dcState.mode === 'collapsed'
+            ? `<button type="button" class="btn btn-primary btn-sm" id="da-dc-start-btn">${isCompleted ? 'Review Challenge' : (prog.completedCount > 0 ? 'Continue Challenge' : 'Start Challenge')} &rarr;</button>`
+            : `<button type="button" class="btn btn-ghost btn-sm" id="da-dc-collapse-btn">Collapse</button>`
+          }
+          ${!isCompleted && prog.quizUnlocked && dcState.mode !== 'quiz'
+            ? `<button type="button" class="btn btn-primary btn-sm da-open-quiz-trigger" id="da-dc-go-quiz-btn">Take 5-Question Assessment &rarr;</button>`
+            : ''
+          }
+        </div>
+      </div>
+
+      <div class="mission-progress-bar" style="height:8px">
+        <div class="mission-progress-fill" style="width:${Math.round((prog.completedCount / Math.max(1, prog.totalWords)) * 100)}%"></div>
+      </div>
+
+      <div class="da-dc-word-chips">
+        ${wordChipsHTML}
+      </div>
+
+      ${assessmentBannerHTML}
+
+      ${workspaceHTML}
+    `;
+
+    // Wire events
+    sec.querySelectorAll('.da-dc-word-chip').forEach((chip) => {
+      chip.onclick = async () => {
+        const idx = Number(chip.dataset.wordIdx);
+        dcState.cardIdx = idx;
+        dcState.mode = 'cards';
+        renderDailyChallengeSection();
+        const w = words[idx];
+        if (w && !w.viewed && !isCompleted) {
+          try {
+            const res = await Api.completeDailyChallengeWord(a.id, w._id, 'view');
+            if (res && res.assignment) {
+              dcState.assignment = res.assignment;
+              renderDailyChallengeSection();
+            }
+          } catch (_) {}
+        }
+      };
+    });
+
+    const startBtn = sec.querySelector('#da-dc-start-btn');
+    if (startBtn) {
+      startBtn.onclick = () => {
+        dcState.mode = isCompleted ? 'review' : 'cards';
+        const firstPending = words.findIndex((w) => !w.completed);
+        dcState.cardIdx = firstPending >= 0 ? firstPending : 0;
+        renderDailyChallengeSection();
+      };
+    }
+
+    const collapseBtn = sec.querySelector('#da-dc-collapse-btn');
+    if (collapseBtn) {
+      collapseBtn.onclick = () => {
+        dcState.mode = 'collapsed';
+        renderDailyChallengeSection();
+      };
+    }
+
+    sec.querySelectorAll('.da-open-quiz-trigger').forEach((btn) => {
+      btn.onclick = () => {
+        dcState.mode = 'quiz';
+        renderDailyChallengeSection();
+      };
+    });
+
+    sec.querySelectorAll('[data-jump-word]').forEach((btn) => {
+      btn.onclick = () => {
+        const idx = Number(btn.dataset.jumpWord);
+        if (!Number.isNaN(idx) && idx >= 0 && idx < words.length) {
+          dcState.cardIdx = idx;
+          dcState.mode = 'cards';
+          renderDailyChallengeSection();
+        }
+      };
+    });
+
+    const speakBtn = sec.querySelector('#da-dc-speak-btn');
+    if (speakBtn) {
+      speakBtn.onclick = () => playDailyWordAudio(words[dcState.cardIdx]);
+    }
+
+    async function handleMarkWordLearned(triggerBtn, autoAdvance = true) {
+      const w = words[dcState.cardIdx];
+      if (!w) return;
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        const res = await Api.completeDailyChallengeWord(a.id, w._id, 'complete');
+        const updatedAssignment = res?.assignment || res;
+        if (updatedAssignment && Array.isArray(updatedAssignment.words)) {
+          dcState.assignment = updatedAssignment;
+        }
+        const newWords = dcState.assignment?.words || [];
+        const newProg = dcState.assignment?.progress || {};
+        toast(`Learned "${w.word}"! (${newProg.completedCount || 0}/5)`, 'sprout');
+        if (autoAdvance) {
+          if (newProg.quizUnlocked) {
+            dcState.mode = 'quiz';
+          } else {
+            // Find next uncompleted word wrapping around from current index
+            let nextUnfinished = newWords.findIndex((item, idx) => idx > dcState.cardIdx && !item.completed);
+            if (nextUnfinished === -1) {
+              nextUnfinished = newWords.findIndex((item) => !item.completed);
+            }
+            if (nextUnfinished >= 0) {
+              dcState.cardIdx = nextUnfinished;
+            }
+          }
+        }
+        renderDailyChallengeSection();
+      } catch (err) {
+        apiError(err);
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    }
+
+    const markWordBtn = sec.querySelector('#da-dc-mark-word-btn');
+    if (markWordBtn) {
+      markWordBtn.onclick = () => handleMarkWordLearned(markWordBtn, true);
+    }
+
+    const learnNextBtn = sec.querySelector('#da-dc-learn-next-btn');
+    if (learnNextBtn) {
+      learnNextBtn.onclick = () => handleMarkWordLearned(learnNextBtn, true);
+    }
+
+    const prevCardBtn = sec.querySelector('#da-dc-prev-card');
+    if (prevCardBtn) {
+      prevCardBtn.onclick = () => {
+        if (dcState.cardIdx > 0) {
+          dcState.cardIdx -= 1;
+          renderDailyChallengeSection();
+        }
+      };
+    }
+
+    const nextCardBtn = sec.querySelector('#da-dc-next-card');
+    if (nextCardBtn) {
+      nextCardBtn.onclick = async () => {
+        if (dcState.cardIdx < words.length - 1) {
+          dcState.cardIdx += 1;
+          renderDailyChallengeSection();
+          const nextWord = words[dcState.cardIdx];
+          if (nextWord && !nextWord.viewed && !isCompleted) {
+            try {
+              const res = await Api.completeDailyChallengeWord(a.id, nextWord._id, 'view');
+              if (res && res.assignment) {
+                dcState.assignment = res.assignment;
+                renderDailyChallengeSection();
+              }
+            } catch (_) {}
+          }
+        }
+      };
+    }
+
+    const backCardsBtn = sec.querySelector('#da-dc-back-cards') || sec.querySelector('#da-dc-review-cards');
+    if (backCardsBtn) {
+      backCardsBtn.onclick = () => {
+        dcState.mode = 'cards';
+        dcState.cardIdx = 0;
+        renderDailyChallengeSection();
+      };
+    }
+
+    const openReviewBtn = sec.querySelector('#da-dc-open-review');
+    if (openReviewBtn) {
+      openReviewBtn.onclick = () => {
+        dcState.mode = 'review';
+        renderDailyChallengeSection();
+      };
+    }
+
+    sec.querySelectorAll('.da-quiz-option[data-qidx]').forEach((optBtn) => {
+      optBtn.onclick = () => {
+        const qIdx = Number(optBtn.dataset.qidx);
+        const optIdx = Number(optBtn.dataset.optidx);
+        dcState.selectedAnswers[qIdx] = optIdx;
+        renderDailyChallengeSection();
+      };
+    });
+
+    const submitQuizBtn = sec.querySelector('#da-dc-submit-quiz');
+    if (submitQuizBtn) {
+      submitQuizBtn.onclick = async () => {
+        if (dcState.selectedAnswers.some((v) => v === null || v === undefined)) {
+          toast('Please answer all 5 questions before submitting.', 'amber');
+          return;
+        }
+        dcState.submitting = true;
+        renderDailyChallengeSection();
+        try {
+          const res = await Api.submitDailyChallenge(a.id, dcState.selectedAnswers);
+          dcState.submitting = false;
+          dcState.assignment = res.assignment;
+          dcState.mode = 'review';
+
+          if (window.syncStudentStats) {
+            window.syncStudentStats({
+              xp: res.totalXp,
+              streak: res.streaks?.currentStreak,
+              longestStreak: res.streaks?.longestStreak,
+            });
+          }
+
+          if (window.DragonMascot && window.DragonMascot.celebrate) {
+            DragonMascot.celebrate({
+              title: 'Daily Vocabulary Challenge Complete!',
+              xp: res.xpAwarded || 50,
+              message: `Scored ${res.quizResult.correctCount}/5 (${res.quizResult.score}%)! Your streak and heatmap have been updated.`,
+              onDismiss: () => VIEW_RENDERERS['dashboard'](mount),
+            });
+          } else {
+            toast(`Daily Challenge complete! +${res.xpAwarded} XP`, 'sprout');
+            VIEW_RENDERERS['dashboard'](mount);
+          }
+        } catch (err) {
+          dcState.submitting = false;
+          apiError(err);
+          renderDailyChallengeSection();
+        }
+      };
+    }
+  }
+
+  renderHeatmapSection();
+  renderDailyChallengeSection();
 
   // Attach interactive navigation handlers
   mount.querySelectorAll('[data-nav]').forEach((b) => {
     b.onclick = () => setView(b.dataset.nav);
   });
 
-  const btnTrain = mount.querySelector('#dash-continue-training-btn');
-  if (btnTrain) btnTrain.onclick = () => setView('weakwords');
+  const btnStartDaily = mount.querySelector('#dash-start-daily-btn');
+  if (btnStartDaily) {
+    btnStartDaily.onclick = () => {
+      dcState.mode = dcState.assignment?.status === 'completed' ? 'review' : 'cards';
+      renderDailyChallengeSection();
+      const target = mount.querySelector('#da-daily-challenge-section');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
 
   const btnKingdoms = mount.querySelector('#dash-view-kingdoms-btn');
   if (btnKingdoms) btnKingdoms.onclick = () => setView('kingdoms');
@@ -567,7 +1342,7 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
     claimBtn.onclick = async () => {
       claimBtn.disabled = true;
       try {
-        const res = await Api.claimDailyMissions();
+        await Api.claimDailyMissions();
         if (window.addStudentXP) window.addStudentXP(30);
         DragonMascot.celebrate({
           title: 'Daily Rider Missions Mastered!',

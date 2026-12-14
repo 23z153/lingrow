@@ -25,6 +25,39 @@ const weakWordDailyProgressSchema = new mongoose.Schema(
       default: 0,
       min: 0,
     },
+    assessmentCompleted: {
+      type: Boolean,
+      default: false,
+    },
+    assessmentQuestions: [
+      {
+        word: { type: String, required: true },
+        type: { type: String, required: true },
+        typeLabel: { type: String, required: true },
+        prompt: { type: String, required: true },
+        options: [{ type: String }],
+        correctIndex: { type: Number, required: true },
+        explanation: { type: String, default: '' },
+      },
+    ],
+    assessmentResult: {
+      submittedAt: { type: Date },
+      answers: [{ type: Number }],
+      score: { type: Number },
+      correctCount: { type: Number },
+      totalQuestions: { type: Number },
+      xpAwarded: { type: Number },
+      results: [
+        {
+          questionIndex: { type: Number },
+          word: { type: String },
+          selectedOption: { type: Number },
+          correctIndex: { type: Number },
+          isCorrect: { type: Boolean },
+          explanation: { type: String },
+        },
+      ],
+    },
   },
   { timestamps: true }
 );

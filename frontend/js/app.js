@@ -381,6 +381,19 @@ function addStudentXP(amount) {
   }
 }
 
+function syncStudentStats({ xp, streak, longestStreak } = {}) {
+  if (!S.user || S.user.role !== 'student') return;
+  const oldXp = S.user.xp || 0;
+  if (typeof xp === 'number') S.user.xp = xp;
+  if (typeof streak === 'number') S.user.streak = streak;
+  if (typeof longestStreak === 'number') S.user.longestStreak = longestStreak;
+  renderTopbar();
+  if (typeof xp === 'number' && xp > oldXp && window.DragonMascot && window.DragonMascot.checkEvolution) {
+    window.DragonMascot.checkEvolution(oldXp, S.user.xp);
+  }
+}
+window.syncStudentStats = syncStudentStats;
+
 const NAV = {
   student: [
     { group:'Dragon Academy', items:[
