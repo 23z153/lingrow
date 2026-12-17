@@ -36,6 +36,9 @@ const Api = {
   },
 
   async _rawRequest(method, path, body) {
+    if (!this.token && typeof localStorage !== 'undefined') {
+      this.token = localStorage.getItem('lingrow_token') || null;
+    }
     const res = await fetch(`${API_BASE}/api${path}`, {
       method,
       credentials: 'include', // send/receive the httpOnly refresh cookie
@@ -76,10 +79,12 @@ const Api = {
     // Access token expired mid-session: try one silent refresh+retry
     // before surfacing an error. Skip this for the auth endpoints
     // themselves to avoid refresh-of-a-refresh loops.
-    if (res.status === 401 && this.token && !path.startsWith('/auth/')) {
+    if (res.status === 401 && !path.startsWith('/auth/')) {
       const refreshed = await this._refreshAccessToken();
       if (refreshed) {
         ({ res, data } = await this._rawRequest(method, path, body));
+      } else if (typeof window !== 'undefined' && typeof window.onAuthSessionExpired === 'function') {
+        window.onAuthSessionExpired();
       }
     }
 
@@ -160,9 +165,51 @@ const Api = {
   resendVerification() { return this.post('/auth/resend-verification'); },
 
   // practice
-  passages(level) { return this.getCached('/practice/passages' + (level ? `?level=${level}` : ''), 180000); },
+  passages(level, refresh = false) {
+    const params = new URLSearchParams();
+    if (level) params.set('level', level);
+    if (refresh) {
+      this.invalidateCache('practice');
+      params.set('refresh', '1');
+    }
+    const qs = params.toString();
+    return this.getCached('/practice/passages' + (qs ? `?${qs}` : ''), 180000);
+  },
   submitReadAloud(payload) { this.invalidateCache('practice'); this.invalidateCache('progress'); return this.post('/practice/attempts', payload); },
   myReadAloudAttempts() { return this.getCached('/practice/attempts/me', 30000); },
+  async transcribeAudio(pcm16Buffer) {
+    if (!this.token && typeof localStorage !== 'undefined') {
+      this.token = localStorage.getItem('lingrow_token') || null;
+    }
+    if (!this.token) {
+      await this._refreshAccessToken();
+    }
+    const send = async () => {
+      const headers = { 'Content-Type': 'application/octet-stream' };
+      if (this.token) headers.Authorization = `Bearer ${this.token}`;
+      return fetch(`${API_BASE}/api/practice/transcribe`, {
+        method: 'POST',
+        headers,
+        credentials: 'include',
+        body: pcm16Buffer,
+      });
+    };
+    let res = await send();
+    if (res.status === 401) {
+      const refreshed = await this._refreshAccessToken();
+      if (refreshed) {
+        res = await send();
+      } else {
+        if (typeof window !== 'undefined' && typeof window.onAuthSessionExpired === 'function') {
+          window.onAuthSessionExpired();
+        }
+        throw new Error('Session expired — please log in again.');
+      }
+    }
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Transcription HTTP ${res.status}`);
+    return data;
+  },
 
   // vocabulary
   vocab(level) { return this.getCached('/vocabulary' + (level ? `?level=${level}` : ''), 180000); },
@@ -531,7 +578,7 @@ const Api = {
 
   // Interest Onboarding & Profile Taxonomy
   getInterestTaxonomy() { return this.get('/profile/interests/taxonomy'); },
-  saveInterests(payload) { this.invalidateCache('progress'); return this.put('/profile/interests', payload); },
+  saveInterests(payload) { this.invalidateCache('progress'); this.invalidateCache('practice'); return this.put('/profile/interests', payload); },
   mapInterestFreeText(freeText) { return this.post('/profile/interests/map-freetext', { freeText }); },
   addTaxonomyInterest(payload) { return this.post('/profile/interests/taxonomy', payload); },
 

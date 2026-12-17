@@ -257,15 +257,23 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
 
 
 /* ---------------------------- READ ALOUD ---------------------------- */
-VIEW_RENDERERS['read-aloud'] = async (mount) => {
-  const passages = await Api.passages();
+VIEW_RENDERERS['read-aloud'] = async (mount, opts = {}) => {
+  const refresh = Boolean(opts && opts.refresh);
+  const [passages, taxonomyRes] = await Promise.all([
+    Api.passages(null, refresh),
+    Api.getInterestTaxonomy().catch(() => ({ categories: [] })),
+  ]);
+
+  const catMap = new Map((taxonomyRes?.categories || []).map(c => [c.key, c]));
+
   mount.innerHTML = `
-    <div class="row" style="margin-bottom:14px;align-items:center">
+    <div class="row" style="margin-bottom:14px;align-items:center;flex-wrap:wrap;gap:10px">
       <div>
         <div class="section-title" style="margin-bottom:2px">${ICONS.mic} Read Aloud</div>
         <div style="font-size:14px;color:var(--cream-dim)">Practice pronunciation and fluency with short English passages.</div>
       </div>
       <div class="spacer"></div>
+      <button class="btn btn-ghost btn-sm" id="edit-volcano-interests-btn">✨ Customize Interests</button>
       <button class="btn btn-ghost btn-sm" id="refresh-passages-btn">${ICONS.activity} Show different passages</button>
     </div>
     <div class="grid grid-3" id="passage-grid"></div>
@@ -274,33 +282,71 @@ VIEW_RENDERERS['read-aloud'] = async (mount) => {
   const grid = $('#passage-grid');
   passages.forEach(p => {
     const readingTime = p.estimatedReadingTime || `~${Math.max(1, Math.ceil((p.wordCount || 75) / 130))} min read`;
+    const primaryInterest = (Array.isArray(p.interestKeys) && p.interestKeys[0]) ? catMap.get(p.interestKeys[0]) : null;
+    const interestBadge = p.interestLabel || (primaryInterest ? `${primaryInterest.icon || ''} ${primaryInterest.label}` : '');
+    const sourceText = p.sourceName ? `${p.sourceName}${p.license ? ` · ${p.license}` : ''}` : '';
     grid.appendChild(el(`
       <div class="card" style="cursor:pointer" data-id="${p._id}">
-        <div class="row gap-sm" style="margin-bottom:10px;align-items:center">
+        <div class="row gap-sm" style="margin-bottom:10px;align-items:center;flex-wrap:wrap">
           <span class="pill ${levelColor(p.level)}">${p.level}</span>
+          ${interestBadge ? `<span class="pill" style="font-size:11px;background:rgba(6,182,212,0.1);color:var(--cyan);border-color:rgba(6,182,212,0.25)">${esc(interestBadge)}</span>` : ''}
           <div class="spacer"></div>
           <span style="font-size:12px;color:var(--cream-faint)">${readingTime}</span>
         </div>
         <h3 style="font-size:17px;margin-bottom:6px">${esc(p.title)}</h3>
-        <div style="font-size:13.5px;color:var(--cream-faint)">${p.wordCount || 75} words</div>
+        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
+          <span style="font-size:13.5px;color:var(--cream-faint)">${p.wordCount || 75} words</span>
+          ${sourceText ? `<span style="font-size:11.5px;color:var(--cream-faint);opacity:0.85">• ${esc(sourceText)}</span>` : ''}
+        </div>
       </div>`));
   });
   grid.querySelectorAll('[data-id]').forEach(card => {
     card.onclick = () => openReadAloudPractice(passages.find(p => p._id === card.dataset.id));
   });
 
-  $('#refresh-passages-btn').onclick = () => setView('read-aloud');
+  const editInterestsBtn = $('#edit-volcano-interests-btn');
+  if (editInterestsBtn) {
+    editInterestsBtn.onclick = () => {
+      if (typeof window.openEditInterestsModal === 'function') {
+        window.openEditInterestsModal({
+          onSaved: () => VIEW_RENDERERS['read-aloud'](mount, { refresh: true }),
+        });
+      } else {
+        setView('interests-onboarding');
+      }
+    };
+  }
+
+  $('#refresh-passages-btn').onclick = async () => {
+    const btn = $('#refresh-passages-btn');
+    if (btn) { btn.disabled = true; btn.textContent = 'Scraping fresh passages…'; }
+    try {
+      await VIEW_RENDERERS['read-aloud'](mount, { refresh: true });
+    } catch (err) {
+      apiError(err);
+      if (btn) { btn.disabled = false; btn.innerHTML = `${ICONS.activity} Show different passages`; }
+    }
+  };
 };
 
 function openReadAloudPractice(passage){
   const area = $('#practice-area');
+  const sourceBadge = passage.sourceName
+    ? `<div style="font-size:12px;color:var(--cream-faint);margin-bottom:10px">
+         ${passage.interestLabel ? `<span class="pill" style="font-size:11px;margin-right:8px">${esc(passage.interestLabel)}</span>` : ''}
+         Source: ${passage.sourceUrl
+           ? `<a href="${esc(passage.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);text-decoration:underline">${esc(passage.sourceName)}</a>`
+           : esc(passage.sourceName)}${passage.license ? ` (${esc(passage.license)})` : ''}
+       </div>`
+    : '';
   area.innerHTML = `
     <div class="card">
-      <div class="row" style="margin-bottom:14px">
+      <div class="row" style="margin-bottom:8px">
         <h3>${esc(passage.title)}</h3>
         <div class="spacer"></div>
         <button class="btn btn-ghost btn-sm" id="listen-ref">${ICONS.play} Listen to reference</button>
       </div>
+      ${sourceBadge}
       <div class="passage-box" id="passage-text">${esc(passage.text)}</div>
       <div class="row gap-md" style="margin-top:22px">
         <button class="rec-btn" id="rec-btn">${ICONS.mic}</button>
@@ -321,6 +367,7 @@ function openReadAloudPractice(passage){
     if (!SpeechInput.listening){
       recBtn.classList.add('on'); recBtn.innerHTML = ICONS.stop;
       $('#rec-status').textContent = 'Listening…';
+      $('#rec-transcript').textContent = '';
       startTime = Date.now();
       SpeechInput.start({
         onResult: ({final, interim}) => { $('#rec-transcript').textContent = (final + ' ' + interim).trim(); },
@@ -336,16 +383,17 @@ function openReadAloudPractice(passage){
             addStudentXP(xpGain);
 
             // Trigger dragon celebration animation if passed, or failure encouragement if unresolved
-            if (window.DragonMascot && (attempt.score >= 50 || xpGain > 0)) {
+            const fluencyVal = Math.round(attempt.fluency ?? attempt.accuracy ?? 0);
+            if (window.DragonMascot && (fluencyVal >= 50 || xpGain > 0)) {
               DragonMascot.celebrate({
                 title: 'Speaking Volcano Conquered!',
                 xp: xpGain || 20,
-                message: `Fluency: ${Math.round(attempt.score)}%! Your oral flame burns brighter!`,
+                message: `Fluency: ${fluencyVal}%! Your oral flame burns brighter!`,
               });
             } else if (window.DragonMascot && window.DragonMascot.encourage) {
               DragonMascot.encourage({
                 title: 'Volcano Speech Trial Unresolved',
-                message: `Fluency: ${Math.round(attempt.score)}%. Your vocal flame was hesitant. Review the mispronounced words below and roar again!`,
+                message: `Fluency: ${fluencyVal}%. Your vocal flame was hesitant. Review the mispronounced words below and roar again!`,
                 tip: 'Speak clearly into the microphone at a steady, rhythmic pace without pausing mid-clause.',
                 buttonText: '🔥 Rekindle Vocal Flame & Retry',
               });
@@ -363,129 +411,70 @@ function openReadAloudPractice(passage){
         onError: (e)=>{ recBtn.classList.remove('on'); recBtn.innerHTML = ICONS.mic; $('#rec-status').textContent = 'Mic error: '+e; },
       });
     } else {
+      recBtn.classList.remove('on'); recBtn.innerHTML = ICONS.mic;
+      $('#rec-status').textContent = 'Transcribing speech…';
       SpeechInput.stop();
     }
   };
 }
 
 function renderReadAloudResult(attempt, xpGain){
-  const wordsHTML = attempt.wordScores.map((w, idx) => `<span class="word ${w.status}" style="animation-delay:${idx * 35}ms">${esc(w.word)}</span>`).join(' ');
+  const wordsHTML = (attempt.wordScores || []).map((w, idx) => `<span class="word ${w.status}" style="animation-delay:${idx * 25}ms">${esc(w.word)}</span>`).join(' ');
   const pScore = attempt.pronunciationScore !== undefined ? attempt.pronunciationScore : attempt.accuracy;
-  const sScore = attempt.sentenceFormationScore !== undefined ? attempt.sentenceFormationScore : 85;
-  const aScore = attempt.accentScore !== undefined ? attempt.accentScore : 88;
-  const aClass = attempt.accentClassification || 'Neutral Professional Accent';
-  const pSugg = attempt.pronunciationSuggestions || 'Pronunciation clarity is good. Practice enunciating technical terms clearly.';
-  const sSugg = attempt.sentenceFormationSuggestions || 'Sentence formation closely matches the reference structure.';
-  const imps = attempt.improvements && attempt.improvements.length ? attempt.improvements : [
-    'Practice repeating difficult technical words slowly before reading at normal pace.',
-    'Listen to the reference audio clip to mirror natural sentence rhythm and intonation.'
-  ];
-  const trainingCards = attempt.accentTraining || [];
-  const drills = attempt.accentDrills || [];
+  const fluency = Math.round(attempt.fluency ?? attempt.accuracy ?? 0);
+  const pace = attempt.pace || 0;
+
+  // Deduplicate missed/near-match words for compact practice chips
+  const practiceWords = [];
+  const seenWords = new Set();
+  for (const w of (attempt.wordScores || [])) {
+    if (w.status === 'bad' || w.status === 'ok') {
+      const clean = String(w.word || '').replace(/[^a-zA-Z'-]/g, '').toLowerCase();
+      if (clean && !seenWords.has(clean)) {
+        seenWords.add(clean);
+        practiceWords.push(clean);
+      }
+    }
+    if (practiceWords.length >= 6) break;
+  }
+
+  const shortTip = attempt.pronunciationSuggestions || attempt.feedback || 'Great attempt! Keep practicing with steady cadence.';
 
   $('#result-area').innerHTML = `
-    <div class="grid grid-4" style="margin-bottom:16px">
-      <div class="card card-2" style="border-top:3px solid var(--purple)">
-        <div class="eyebrow">&#x1F3AF; Pronunciation Score</div>
-        <h3 style="color:${scoreColor(pScore)};font-size:26px;margin-top:4px">${pScore}%</h3>
-        <div style="font-size:12px;color:var(--cream-faint);margin-top:2px">Word Articulation & Clarity</div>
-      </div>
-      <div class="card card-2" style="border-top:3px solid var(--amber)">
-        <div class="eyebrow">&#x270F;&#xFE0F; Sentence Formation</div>
-        <h3 style="color:${scoreColor(sScore)};font-size:26px;margin-top:4px">${sScore}%</h3>
-        <div style="font-size:12px;color:var(--cream-faint);margin-top:2px">Syntax & Grammar Structure</div>
-      </div>
-      <div class="card card-2" style="border-top:3px solid var(--voice-blue)">
-        <div class="eyebrow">&#x1F399;&#xFE0F; Accent Alignment</div>
-        <h3 style="color:${scoreColor(aScore)};font-size:26px;margin-top:4px">${aScore}%</h3>
-        <div style="font-size:12px;color:var(--cream-faint);margin-top:2px">Neutral Clarity Rating</div>
-      </div>
-      <div class="card card-2" style="border-top:3px solid var(--emerald)">
-        <div class="eyebrow">&#x26A1; Overall Fluency & Speed</div>
-        <h3 style="color:${scoreColor(attempt.fluency)};font-size:26px;margin-top:4px">${attempt.fluency}% <span style="font-size:14px;font-weight:normal;color:var(--cream-dim)">(${attempt.pace} wpm)</span></h3>
-        <div style="font-size:12px;color:var(--cream-faint);margin-top:2px">Pace & Flow Composite</div>
-      </div>
-    </div>
-
-    <div class="card card-2" style="margin-bottom:16px;background:var(--color-surface-2);border-left:4px solid var(--purple)">
-      <div class="row gap-sm" style="align-items:center">
+    <div class="card card-2" style="background:var(--color-surface-2);border:1px solid var(--color-border)">
+      <div class="row gap-md" style="align-items:center;flex-wrap:wrap;margin-bottom:14px">
         <div>
-          <div style="font-size:12px;text-transform:uppercase;letter-spacing:0.8px;color:var(--purple);font-weight:700">&#x1F399;&#xFE0F; Speaker Accent Classification</div>
-          <div style="font-size:17px;font-weight:700;margin-top:2px;color:var(--color-text)">${esc(aClass)}</div>
+          <div class="eyebrow">Pronunciation</div>
+          <div style="font-size:24px;font-weight:800;color:${scoreColor(pScore)}">${pScore}%</div>
+        </div>
+        <div style="width:1px;height:34px;background:var(--line)"></div>
+        <div>
+          <div class="eyebrow">Fluency &amp; Pace</div>
+          <div style="font-size:24px;font-weight:800;color:${scoreColor(fluency)}">${fluency}% <span style="font-size:13px;font-weight:500;color:var(--cream-dim)">(${pace} wpm)</span></div>
         </div>
         <div class="spacer"></div>
-        <span class="pill voice" style="font-size:12.5px">${aScore >= 85 ? '&#x2714; High Interview Alignment' : '&#x1F3AF; Training Available'}</span>
+        <span class="pill sprout" style="font-size:13.5px;font-weight:700">+${xpGain} XP</span>
       </div>
-    </div>
 
-    <div class="card card-2" style="margin-bottom:16px">
-      <div class="eyebrow">&#x1F50D; Word-Level Pronunciation Breakdown</div>
-      <div class="passage-box" style="font-family:var(--font-body);font-size:15.5px;margin-top:8px">${wordsHTML}</div>
-      <div class="row gap-md" style="margin-top:8px;font-size:12.5px;color:var(--cream-dim)">
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--emerald);margin-right:4px"></span> Correct</span>
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--amber);margin-right:4px"></span> Near Match</span>
-        <span><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--coral);margin-right:4px"></span> Mispronounced / Missed</span>
+      <div class="passage-box" style="font-family:var(--font-body);font-size:15.5px;margin-bottom:10px">${wordsHTML}</div>
+      <div class="row gap-md" style="font-size:12px;color:var(--cream-dim);margin-bottom:12px">
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--emerald);margin-right:4px"></span>Correct</span>
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--amber);margin-right:4px"></span>Near Match</span>
+        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--coral);margin-right:4px"></span>Missed / Mispronounced</span>
       </div>
-    </div>
 
-    <div class="grid grid-2" style="margin-bottom:16px">
-      <div class="card card-2">
-        <div class="section-title" style="font-size:15px;margin-bottom:6px">${ICONS.mic} Pronunciation Suggestions</div>
-        <p style="font-size:14.5px;line-height:1.55;color:var(--cream)">${esc(pSugg)}</p>
-      </div>
-      <div class="card card-2">
-        <div class="section-title" style="font-size:15px;margin-bottom:6px">${ICONS.message} Sentence Formation Suggestions</div>
-        <p style="font-size:14.5px;line-height:1.55;color:var(--cream)">${esc(sSugg)}</p>
-      </div>
-    </div>
+      ${practiceWords.length ? `
+        <div class="row gap-xs" style="align-items:center;flex-wrap:wrap;margin-bottom:10px">
+          <span style="font-size:12.5px;font-weight:700;color:var(--cream-dim);margin-right:4px">Practice these words:</span>
+          ${practiceWords.map(w => `
+            <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:12.5px" data-speak-word="${esc(w)}">${ICONS.play} ${esc(w)}</button>
+          `).join('')}
+        </div>
+      ` : ''}
 
-    ${trainingCards.length ? `
-    <div class="card card-2" style="margin-bottom:16px;border:1px solid var(--color-border);background:var(--color-surface)">
-      <div class="row gap-sm" style="margin-bottom:12px;align-items:center">
-        <div class="section-title" style="font-size:16px;margin:0">&#x1F9E0; Targeted Phonetic & Accent Training Cards</div>
-        <div class="spacer"></div>
-        <span class="pill sprout" style="font-size:11.5px">Listen to correct audio & mouth tips</span>
+      <div style="font-size:13.5px;color:var(--cream-dim);line-height:1.5;padding-top:8px;border-top:1px solid var(--line)">
+        ${esc(shortTip)}
       </div>
-      <div class="grid grid-2 gap-sm" id="phonetic-cards-container">
-        ${trainingCards.map(tc => `
-          <div class="card card-2" style="background:var(--color-surface-2);border:1px solid var(--color-border)">
-            <div class="row gap-sm" style="align-items:center;margin-bottom:6px">
-              <span style="font-size:16px;font-weight:700;color:var(--amber)">"${esc(tc.word)}"</span>
-              <span style="font-family:monospace;font-size:13px;background:var(--color-surface-2);padding:2px 8px;border-radius:4px;color:var(--color-text)">${esc(tc.phonetic)}</span>
-              <div class="spacer"></div>
-              <button class="btn btn-ghost btn-sm" style="padding:4px 8px;font-size:12px" data-speak-word="${esc(tc.word)}">${ICONS.play} Listen</button>
-            </div>
-            <div style="font-size:13px;color:var(--emerald);font-weight:600;margin-top:4px">&#x1F3AF; ${esc(tc.stressPattern)}</div>
-            <div style="font-size:13px;color:var(--cream-dim);margin-top:4px;line-height:1.45">&#x1F4A1; <b>Mouth Position:</b> ${esc(tc.mouthPositionTip)}</div>
-          </div>
-        `).join('')}
-      </div>
-    </div>
-    ` : ''}
-
-    ${drills.length ? `
-    <div class="card card-2" style="margin-bottom:16px">
-      <div class="section-title" style="font-size:15px;margin-bottom:8px">&#x26A1; Recommended Accent & Intonation Drills</div>
-      <ul style="padding-left:20px;margin:0;font-size:14px;line-height:1.7;color:var(--cream)">
-        ${drills.map(d => `<li>${esc(d)}</li>`).join('')}
-      </ul>
-    </div>
-    ` : ''}
-
-    <div class="card card-2" style="background:var(--color-surface-2);border:1px solid var(--color-border)">
-      <div class="section-title" style="font-size:15px;margin-bottom:8px">&#x1F4A1; Actionable Steps to Improve</div>
-      <ul style="padding-left:20px;margin:0;font-size:14px;line-height:1.7;color:var(--cream)">
-        ${imps.map(imp => `<li>${esc(imp)}</li>`).join('')}
-      </ul>
-      <div style="font-size:13.5px;color:var(--cream-dim);margin-top:12px;padding-top:8px;border-top:1px solid var(--line);font-style:italic">
-        <b>Local AI Assessment:</b> ${esc(attempt.feedback)}
-      </div>
-    </div>
-
-    <div class="row gap-sm" style="margin-top:16px;align-items:center">
-      <div class="pill sprout" style="font-size:14px;font-weight:700">+${xpGain} XP earned</div>
-      <div class="spacer"></div>
-      <span class="pill voice" style="font-size:12px">&#x1F9E0; Evaluated by LinGrow Local AI Engine</span>
     </div>
   `;
 

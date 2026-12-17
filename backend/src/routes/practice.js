@@ -1,4 +1,5 @@
-const router = require('express').Router();
+const express = require('express');
+const router = express.Router();
 const { requireAuth } = require('../middleware/auth');
 const { requireMinXP } = require('../middleware/levelGate');
 const Passage = require('../models/Passage');
@@ -6,14 +7,59 @@ const ReadAloudAttempt = require('../models/ReadAloudAttempt');
 const { scorePronunciation } = require('../services/llmService');
 const { awardXP, maybeAwardBadge } = require('../services/progressService');
 const { canUserAccessLevel, recordActivityCompletion } = require('../services/progressionEngine');
+const { getPersonalizedSpeakingVolcanoPassages } = require('../services/speakingVolcanoScraperService');
+const { getDateInTimezone } = require('../services/activityService');
+const { getSpeakingVolcanoSchedulerStatus } = require('../services/speakingVolcanoScheduler');
+const { transcribePcm16 } = require('../services/localSttService');
 
-// GET /api/practice/passages — Returns 5 general passages sampled by student's level, excluding recently attempted
+// POST /api/practice/transcribe — Local offline Whisper STT fallback for browsers where cloud SpeechRecognition fails
+router.post(
+  '/transcribe',
+  requireAuth,
+  express.raw({ type: 'application/octet-stream', limit: '15mb' }),
+  async (req, res) => {
+    try {
+      const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
+      const result = await transcribePcm16(buf);
+      res.json(result);
+    } catch (err) {
+      res.status(500).json({ error: err.message || 'Local transcription failed' });
+    }
+  }
+);
+
+// GET /api/practice/daily-status — Returns today's daily Speaking Volcano batch date, passage count, and scheduler status
+router.get('/daily-status', requireAuth, async (req, res) => {
+  try {
+    const batchDate = getDateInTimezone(new Date(), req.user.timezone);
+    const unlocked = req.user.getUnlockedLevels ? req.user.getUnlockedLevels() : ['Beginner'];
+    const targetLevel = unlocked.includes('Advanced') ? 'Advanced' : unlocked.includes('Intermediate') ? 'Intermediate' : 'Beginner';
+    const todaysCount = await Passage.countDocuments({
+      active: true,
+      targetUser: req.user._id,
+      level: targetLevel,
+      batchDate,
+    });
+    res.json({
+      batchDate,
+      timezone: req.user.timezone || 'Asia/Kolkata',
+      targetLevel,
+      todaysPassagesCount: todaysCount,
+      scheduler: getSpeakingVolcanoSchedulerStatus(),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/practice/passages — Returns 5 personalized passages scraped from copyright-free sources based on user interests & level
 router.get('/passages', requireAuth, requireMinXP(0, 'Read Aloud'), async (req, res) => {
   try {
     const unlocked = req.user.getUnlockedLevels ? req.user.getUnlockedLevels() : ['Beginner'];
     const highestUnlocked = unlocked.includes('Advanced') ? 'Advanced' : unlocked.includes('Intermediate') ? 'Intermediate' : 'Beginner';
     const rawLevel = req.query.level || highestUnlocked;
     const targetLevel = rawLevel.charAt(0).toUpperCase() + rawLevel.slice(1).toLowerCase();
+    const refresh = req.query.refresh === '1' || req.query.refresh === 'true';
 
     // Strict level check if explicitly requested
     if (req.user.role === 'student' && !canUserAccessLevel(req.user, targetLevel)) {
@@ -25,37 +71,70 @@ router.get('/passages', requireAuth, requireMinXP(0, 'Read Aloud'), async (req, 
       });
     }
 
-    // Find recently attempted passage IDs for this user to exclude
-    const recentAttempts = await ReadAloudAttempt.find({ user: req.user._id })
-      .sort({ createdAt: -1 })
-      .limit(15)
-      .distinct('passage');
+    const hasUserInterests =
+      (Array.isArray(req.user.interests) && req.user.interests.length > 0) ||
+      Boolean(req.user.interestsFreeText);
 
-    const baseFilter = {
-      active: { $ne: false },
-      level: targetLevel,
-    };
+    const shouldPersonalize =
+      process.env.NODE_ENV !== 'test' ||
+      hasUserInterests ||
+      refresh ||
+      req.query.personalized === '1';
 
-    // First attempt: match level and exclude recent attempts
-    let passages = await Passage.aggregate([
-      { $match: { ...baseFilter, _id: { $nin: recentAttempts } } },
-      { $sample: { size: 5 } },
-    ]);
-
-    // Fallback 1: match level without recency filter
-    if (passages.length < 5) {
-      passages = await Passage.aggregate([
-        { $match: baseFilter },
-        { $sample: { size: 5 } },
-      ]);
+    let passages = [];
+    if (shouldPersonalize) {
+      const result = await getPersonalizedSpeakingVolcanoPassages({
+        user: req.user,
+        targetLevel,
+        refresh,
+        count: 5,
+      });
+      passages = result.passages || [];
     }
 
-    // Fallback 2: any active general passages
+    // Fallback to general shared passages (never exposing passages targeted to other users)
     if (passages.length < 5) {
-      passages = await Passage.aggregate([
-        { $match: { active: { $ne: false } } },
-        { $sample: { size: 5 } },
+      const recentAttempts = await ReadAloudAttempt.find({ user: req.user._id })
+        .sort({ createdAt: -1 })
+        .limit(15)
+        .distinct('passage');
+
+      const alreadyIds = passages.map((p) => p._id);
+      const userScope = {
+        $or: [
+          { targetUser: null },
+          { targetUser: { $exists: false } },
+          { targetUser: req.user._id },
+        ],
+      };
+
+      const baseFilter = {
+        active: { $ne: false },
+        level: targetLevel,
+        ...userScope,
+      };
+
+      const needed = 5 - passages.length;
+      let extra = await Passage.aggregate([
+        { $match: { ...baseFilter, _id: { $nin: [...recentAttempts, ...alreadyIds] } } },
+        { $sample: { size: needed } },
       ]);
+
+      if (extra.length < needed && passages.length === 0) {
+        extra = await Passage.aggregate([
+          { $match: baseFilter },
+          { $sample: { size: 5 } },
+        ]);
+      }
+
+      if (extra.length < needed && passages.length === 0) {
+        extra = await Passage.aggregate([
+          { $match: { active: { $ne: false }, ...userScope } },
+          { $sample: { size: 5 } },
+        ]);
+      }
+
+      passages = [...passages, ...extra].slice(0, 5);
     }
 
     // Format passages with word count and estimated reading time

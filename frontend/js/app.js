@@ -236,6 +236,30 @@ async function logout(){
   renderLogin();
 }
 
+let _sessionExpiredHandled = false;
+window.onAuthSessionExpired = function () {
+  if (_sessionExpiredHandled || !S.user) return;
+  _sessionExpiredHandled = true;
+  setTimeout(() => { _sessionExpiredHandled = false; }, 3000);
+  Api.setToken(null);
+  S.user = null;
+  S.cache = {};
+  $('#app').classList.remove('active');
+  const loginScreen = $('#login-screen');
+  if (loginScreen) {
+    loginScreen.classList.remove('hidden');
+    loginScreen.style.display = 'flex';
+  }
+  const fab = $('#global-chatbot-fab');
+  if (fab) fab.style.display = 'none';
+  const drawer = $('#global-chatbot-drawer');
+  if (drawer) drawer.classList.remove('open');
+  const dragonWidget = $('#dragon-floating-companion');
+  if (dragonWidget) dragonWidget.remove();
+  renderLogin();
+  toast('Your session expired — please log in again.', 'amber');
+};
+
 /* ---------------------------- NAV DEFINITIONS & LEVEL ACCESS ---------------------------- */
 const LEVEL_RANKS = { 'Beginner': 1, 'Intermediate': 2, 'Advanced': 3 };
 
