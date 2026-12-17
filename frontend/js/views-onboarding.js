@@ -910,10 +910,293 @@ VIEW_RENDERERS['onboarding'] = async (mount) => {
       if (window.DragonMascot && window.DragonMascot.initFloatingCompanion && S.user) {
         window.DragonMascot.initFloatingCompanion(S.user);
       }
-      setView('dashboard');
+      if (S.user && S.user.role === 'student' && !S.user.interestsOnboardingCompleted) {
+        setView('interests-onboarding');
+      } else {
+        setView('dashboard');
+      }
     };
   }
 
   // Initial render: launch INTRO
   renderIntro();
+};
+
+/* ==========================================================================
+   Dragon Academy — Choose Your Realms of Interest (Stage 1 Onboarding + Profile Editor)
+   ========================================================================== */
+async function renderInterestPickerCore(container, { isOnboarding = true, onDone, onCancel } = {}) {
+  container.innerHTML = `<div class="empty-state" style="padding:36px">${wave(5)}<div style="margin-top:10px">Loading Realms of Interest…</div></div>`;
+
+  let taxonomyRes;
+  try {
+    taxonomyRes = await Api.getInterestTaxonomy();
+  } catch (err) {
+    apiError(err);
+    return;
+  }
+
+  const categories = taxonomyRes?.categories || [];
+  const minSelect = taxonomyRes?.minSelect || 3;
+  const maxSelect = taxonomyRes?.maxSelect || 5;
+  const selectedKeys = new Set(Array.isArray(S.user?.interests) ? S.user.interests : []);
+  let freeTextVal = '';
+
+  function updateUIState() {
+    const count = selectedKeys.size;
+    const countEl = container.querySelector('#int-count-pill');
+    if (countEl) {
+      countEl.textContent = `${count} / ${maxSelect} Selected`;
+      countEl.className = `pill ${count >= minSelect ? 'sprout' : 'amber'}`;
+    }
+    const saveBtn = container.querySelector('#int-save-btn');
+    if (saveBtn) {
+      saveBtn.disabled = count < minSelect && !freeTextVal.trim();
+    }
+    container.querySelectorAll('.interest-realm-card').forEach((card) => {
+      const k = card.dataset.key;
+      const isSel = selectedKeys.has(k);
+      card.classList.toggle('is-selected', isSel);
+      card.setAttribute('aria-pressed', isSel ? 'true' : 'false');
+    });
+  }
+
+  container.innerHTML = `
+    <div class="col gap-md" style="max-width:980px;margin:0 auto">
+      ${
+        isOnboarding
+          ? `<div class="card card-fantasy" style="padding:28px 24px;text-align:center;border-radius:18px;background:var(--color-surface)">
+              <div class="pill sprout" style="font-size:11px;font-weight:800;letter-spacing:0.06em;margin-bottom:10px">
+                ✨ SCHOLAR'S CITADEL ATTUNEMENT
+              </div>
+              <h1 style="font-size:28px;font-family:var(--font-display);font-weight:900;margin:0 0 8px;color:var(--color-text)">
+                Choose your realms of interest
+              </h1>
+              <p style="font-size:14.5px;color:var(--cream-dim);max-width:620px;margin:0 auto;line-height:1.5">
+                Pick <strong>${minSelect} to ${maxSelect}</strong> realms so your reading passages in <b>Scholar's Citadel</b> match what inspires you. You can update these anytime in your profile.
+              </p>
+            </div>`
+          : ''
+      }
+
+      <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <div class="row gap-xs" style="align-items:center">
+          <span class="pill amber" id="int-count-pill">${selectedKeys.size} / ${maxSelect} Selected</span>
+          <span class="muted" style="font-size:12.5px">Minimum ${minSelect}, maximum ${maxSelect}</span>
+        </div>
+        ${isOnboarding ? `<button type="button" class="btn btn-ghost btn-sm" id="int-skip-btn">Skip for now &rarr;</button>` : ''}
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px" id="int-cards-grid">
+        ${categories
+          .map((cat) => {
+            const isSel = selectedKeys.has(cat.key);
+            return `
+            <button type="button"
+              class="card interest-realm-card ${isSel ? 'is-selected' : ''}"
+              data-key="${esc(cat.key)}"
+              aria-pressed="${isSel ? 'true' : 'false'}"
+              style="text-align:left;padding:14px 16px;cursor:pointer;display:flex;flex-direction:column;gap:6px;border:1.5px solid ${isSel ? 'var(--color-primary)' : 'var(--color-border)'};background:${isSel ? 'var(--color-primary-soft)' : 'var(--color-surface)'};transition:transform .14s ease,border-color .14s ease,background .14s ease">
+              <div class="row" style="justify-content:space-between;align-items:center;width:100%">
+                <span style="font-size:24px;line-height:1">${esc(cat.icon || '📘')}</span>
+                <span class="pill ${isSel ? 'sprout' : ''}" style="font-size:10.5px;padding:2px 7px">${isSel ? '✓ Selected' : 'Select'}</span>
+              </div>
+              <div style="font-weight:800;font-size:15px;color:var(--color-text)">${esc(cat.label)}</div>
+              <div style="font-size:12.5px;color:var(--color-text-muted);line-height:1.4">${esc(cat.description || '')}</div>
+              ${
+                (cat.subtopics || []).length
+                  ? `<div class="row gap-xs" style="flex-wrap:wrap;margin-top:auto;padding-top:4px">
+                      ${cat.subtopics.slice(0, 3).map((s) => `<span style="font-size:10.5px;padding:2px 6px;border-radius:6px;background:var(--color-surface-2);color:var(--color-text-muted)">${esc(s)}</span>`).join('')}
+                    </div>`
+                  : ''
+              }
+            </button>
+          `;
+          })
+          .join('')}
+      </div>
+
+      <div class="card col gap-xs" style="padding:16px">
+        <label class="field-label" for="int-freetext-input">Something else? (Optional)</label>
+        <div class="row gap-sm" style="flex-wrap:wrap">
+          <input type="text" id="int-freetext-input" class="input" maxlength="240" placeholder="e.g., Quantum computing, documentary filmmaking, urban sustainability…" style="flex:1;min-width:220px" />
+          <button type="button" class="btn btn-secondary btn-sm" id="int-map-btn">Suggest Realms</button>
+        </div>
+        <div class="muted" id="int-map-hint" style="font-size:12px">If you describe a niche topic, we will match it automatically to the closest realms.</div>
+      </div>
+
+      <div class="row" style="justify-content:flex-end;gap:10px;flex-wrap:wrap">
+        ${!isOnboarding && onCancel ? `<button type="button" class="btn btn-ghost" id="int-cancel-btn">Cancel</button>` : ''}
+        <button type="button" class="btn btn-primary" id="int-save-btn">
+          ${isOnboarding ? 'Save &amp; Enter Dragon Academy &rarr;' : 'Save Interests'}
+        </button>
+      </div>
+    </div>
+  `;
+
+  container.querySelectorAll('.interest-realm-card').forEach((card) => {
+    card.onclick = () => {
+      const k = card.dataset.key;
+      if (selectedKeys.has(k)) {
+        selectedKeys.delete(k);
+      } else {
+        if (selectedKeys.size >= maxSelect) {
+          toast(`You can choose up to ${maxSelect} realms.`, 'amber');
+          return;
+        }
+        selectedKeys.add(k);
+      }
+      const badge = card.querySelector('.pill');
+      const isSel = selectedKeys.has(k);
+      card.style.borderColor = isSel ? 'var(--color-primary)' : 'var(--color-border)';
+      card.style.background = isSel ? 'var(--color-primary-soft)' : 'var(--color-surface)';
+      if (badge) {
+        badge.className = `pill ${isSel ? 'sprout' : ''}`;
+        badge.textContent = isSel ? '✓ Selected' : 'Select';
+      }
+      updateUIState();
+    };
+  });
+
+  const ftInput = container.querySelector('#int-freetext-input');
+  if (ftInput) {
+    ftInput.oninput = (e) => {
+      freeTextVal = e.target.value;
+      updateUIState();
+    };
+  }
+
+  const mapBtn = container.querySelector('#int-map-btn');
+  if (mapBtn) {
+    mapBtn.onclick = async () => {
+      const text = (ftInput?.value || '').trim();
+      if (!text) return toast('Type an interest topic first.', 'amber');
+      try {
+        const res = await Api.mapInterestFreeText(text);
+        const mapped = res?.mappedKeys || [];
+        if (!mapped.length) {
+          container.querySelector('#int-map-hint').textContent = 'No close auto-match found — please tap cards above.';
+          return;
+        }
+        for (const mk of mapped) {
+          if (selectedKeys.size >= maxSelect) break;
+          selectedKeys.add(mk);
+        }
+        container.querySelectorAll('.interest-realm-card').forEach((card) => {
+          const isSel = selectedKeys.has(card.dataset.key);
+          card.style.borderColor = isSel ? 'var(--color-primary)' : 'var(--color-border)';
+          card.style.background = isSel ? 'var(--color-primary-soft)' : 'var(--color-surface)';
+          const badge = card.querySelector('.pill');
+          if (badge) {
+            badge.className = `pill ${isSel ? 'sprout' : ''}`;
+            badge.textContent = isSel ? '✓ Selected' : 'Select';
+          }
+        });
+        container.querySelector('#int-map-hint').textContent = `Matched to: ${mapped.join(', ')}`;
+        updateUIState();
+      } catch (err) {
+        apiError(err);
+      }
+    };
+  }
+
+  const skipBtn = container.querySelector('#int-skip-btn');
+  if (skipBtn) {
+    skipBtn.onclick = async () => {
+      skipBtn.disabled = true;
+      try {
+        const res = await Api.saveInterests({ skip: true });
+        if (S.user && res.user) {
+          Object.assign(S.user, res.user);
+        } else if (S.user) {
+          S.user.interestsOnboardingCompleted = true;
+        }
+        toast('Default realms applied — you can edit anytime in your profile!', 'sprout');
+        if (typeof onDone === 'function') onDone(res);
+      } catch (err) {
+        skipBtn.disabled = false;
+        apiError(err);
+      }
+    };
+  }
+
+  const cancelBtn = container.querySelector('#int-cancel-btn');
+  if (cancelBtn && typeof onCancel === 'function') {
+    cancelBtn.onclick = onCancel;
+  }
+
+  const saveBtn = container.querySelector('#int-save-btn');
+  if (saveBtn) {
+    saveBtn.onclick = async () => {
+      const picks = Array.from(selectedKeys);
+      const ft = (ftInput?.value || '').trim();
+      if (picks.length < minSelect && !ft) {
+        toast(`Please select at least ${minSelect} realms of interest (or Skip).`, 'coral');
+        return;
+      }
+      saveBtn.disabled = true;
+      try {
+        const res = await Api.saveInterests({ interests: picks, freeText: ft });
+        if (S.user && res.user) {
+          Object.assign(S.user, res.user);
+        }
+        toast('Your reading realms are attuned!', 'sprout');
+        if (typeof onDone === 'function') onDone(res);
+      } catch (err) {
+        saveBtn.disabled = false;
+        apiError(err);
+      }
+    };
+  }
+
+  updateUIState();
+}
+
+VIEW_RENDERERS['interests-onboarding'] = async (mount) => {
+  await renderInterestPickerCore(mount, {
+    isOnboarding: true,
+    onDone: () => {
+      if (typeof renderShell === 'function') renderShell();
+      if (typeof renderTopbar === 'function') renderTopbar();
+      if (typeof initGlobalChatbot === 'function') initGlobalChatbot();
+      setView('dashboard');
+    },
+  });
+};
+
+window.openEditInterestsModal = function ({ onSaved } = {}) {
+  const existing = document.getElementById('edit-interests-modal-overlay');
+  if (existing) existing.remove();
+
+  const overlay = document.createElement('div');
+  overlay.id = 'edit-interests-modal-overlay';
+  overlay.className = 'modal-overlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(15,23,42,0.65);display:flex;align-items:center;justify-content:center;z-index:9999;padding:16px;';
+  overlay.innerHTML = `
+    <div class="modal" style="max-width:920px;width:100%;max-height:90vh;overflow-y:auto;background:var(--color-surface);border:1px solid var(--color-border);border-radius:18px;padding:22px">
+      <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px">
+        <div>
+          <div class="eyebrow">SCHOLAR'S CITADEL PERSONALIZATION</div>
+          <h3 style="margin:2px 0 0">Edit Your Realms of Interest</h3>
+        </div>
+        <button type="button" class="icon-btn" id="close-edit-int-modal">${ICONS.x}</button>
+      </div>
+      <div id="edit-int-modal-body"></div>
+    </div>
+  `;
+  document.body.appendChild(overlay);
+  const close = () => overlay.remove();
+  overlay.querySelector('#close-edit-int-modal').onclick = close;
+  overlay.onclick = (e) => {
+    if (e.target === overlay) close();
+  };
+
+  renderInterestPickerCore(overlay.querySelector('#edit-int-modal-body'), {
+    isOnboarding: false,
+    onCancel: close,
+    onDone: (res) => {
+      close();
+      if (typeof onSaved === 'function') onSaved(res);
+    },
+  });
 };

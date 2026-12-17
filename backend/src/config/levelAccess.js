@@ -88,6 +88,7 @@ const TIER_DETAILS = {
       { id: 'story', name: 'Reading Grimoires' },
       { id: 'situational', name: 'Conversation Village' },
       { id: 'weakwords', name: 'Weak Words Lab' },
+      { id: 'reading', name: "Scholar's Citadel" },
       { id: 'tutor', name: 'Ignis: Dragon Mentor' },
     ],
     promotionCriteria: null,
@@ -129,6 +130,7 @@ const MODULE_MIN_LEVEL = {
   'story': LEVELS.BEGINNER,
   'situational': LEVELS.BEGINNER,
   'weakwords': LEVELS.BEGINNER,
+  'reading': LEVELS.BEGINNER,
   'tutor': LEVELS.BEGINNER,
 
   // Intermediate Modules

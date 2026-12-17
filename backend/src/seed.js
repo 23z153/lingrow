@@ -1083,6 +1083,8 @@ First, give a 1-sentence crisp definition. Second, state a concrete technical or
 
   await seedIdiomsData();
   await seedThreeLevelContent();
+  const { importCuratedPassages } = require('./importPassages');
+  await importCuratedPassages();
 
   try {
     const { ensureCentralVocabularyPool } = require('./services/wordScraperService');

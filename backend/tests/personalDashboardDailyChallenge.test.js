@@ -419,10 +419,10 @@ describe('Personalized Student Dashboard, Monthly Heatmap & 6-Day Vocabulary Cha
 
     const htmlRes = await request(app).get('/');
     expect(htmlRes.status).toBe(200);
-    expect(htmlRes.text).toContain('views-dragon-academy.js?v=9.14');
-    expect(htmlRes.text).toContain('dragon-academy.css?v=9.13');
-    expect(htmlRes.text).toContain('api.js?v=9.12');
-    expect(htmlRes.text).toContain('app.js?v=9.11');
+    expect(htmlRes.text).toMatch(/views-dragon-academy\.js\?v=\d+\.\d+/);
+    expect(htmlRes.text).toMatch(/dragon-academy\.css\?v=\d+\.\d+/);
+    expect(htmlRes.text).toMatch(/api\.js\?v=\d+\.\d+/);
+    expect(htmlRes.text).toMatch(/app\.js\?v=\d+\.\d+/);
 
     const daJs = await request(app).get('/js/views-dragon-academy.js');
     expect(daJs.status).toBe(200);

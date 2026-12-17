@@ -196,6 +196,7 @@ async function getClassWeakWordsSummary({ teacherUser }) {
         _id: '$word',
         totalMisses: { $sum: '$missCount' },
         studentIds: { $addToSet: '$userId' },
+        sources: { $addToSet: '$source' },
         masteredCount: {
           $sum: { $cond: [{ $eq: ['$stage', 'mastered'] }, 1, 0] },
         },
@@ -209,6 +210,7 @@ async function getClassWeakWordsSummary({ teacherUser }) {
         word: '$_id',
         totalMisses: 1,
         studentCount: { $size: '$studentIds' },
+        sources: 1,
         masteredCount: 1,
         learningCount: 1,
       },
@@ -217,8 +219,13 @@ async function getClassWeakWordsSummary({ teacherUser }) {
     { $limit: 10 },
   ]);
 
+  const enrichedSummary = summary.map((item) => ({
+    ...item,
+    sourceLabels: (item.sources || []).map((s) => formatWeakWordSource(s)),
+  }));
+
   return {
-    topMissed: summary,
+    topMissed: enrichedSummary,
     totalStudents: studentIds.length,
   };
 }
@@ -1127,7 +1134,21 @@ async function submitDailyWeakWordsAssessment({ user, answers, dateStr = null })
   };
 }
 
+const WEAKWORD_SOURCE_LABELS = {
+  'read-aloud': 'Speaking Volcano',
+  'world-stage': 'World Stage',
+  'simulator': 'Communication Simulator',
+  'reading': "Scholar's Citadel",
+  'manual': 'Manual / Forge',
+};
+
+function formatWeakWordSource(source) {
+  return WEAKWORD_SOURCE_LABELS[source] || source || 'Practice';
+}
+
 module.exports = {
+  WEAKWORD_SOURCE_LABELS,
+  formatWeakWordSource,
   enrichWordWithFastModel,
   calculateNextReview,
   recordReviewResult,

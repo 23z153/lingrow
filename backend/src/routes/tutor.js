@@ -5,6 +5,7 @@ const TutorMemory = require('../models/TutorMemory');
 const ReadAloudAttempt = require('../models/ReadAloudAttempt');
 const SituationalAttempt = require('../models/SituationalAttempt');
 const VocabProgress = require('../models/VocabProgress');
+const ReadingAttempt = require('../models/ReadingAttempt');
 const Document = require('../models/Document');
 const { tutorReply, getLLMStatus } = require('../services/llmService');
 const { scrapeLiveWebData } = require('../services/webScraperService');
@@ -289,6 +290,18 @@ router.post('/message', requireAuth, async (req, res) => {
       : null;
     const situationalDone = await SituationalAttempt.countDocuments({ user: req.user._id });
     const vocabMastered = await VocabProgress.countDocuments({ user: req.user._id, mastered: true });
+    const recentReading = await ReadingAttempt.find({ userId: req.user._id, status: 'completed' })
+      .sort({ finishedAt: -1 })
+      .limit(5)
+      .select('score wpm tierAtAttempt interestKeys')
+      .lean();
+    const readingPassagesDone = recentReading.length;
+    const readingAvgScore = readingPassagesDone
+      ? Math.round(recentReading.reduce((s, r) => s + (r.score || 0), 0) / readingPassagesDone)
+      : null;
+    const readingAvgWpm = readingPassagesDone
+      ? Math.round(recentReading.reduce((s, r) => s + (r.wpm || 0), 0) / readingPassagesDone)
+      : null;
 
     // Fetch long-term student memories & goals
     const memories = await getStudentMemories(req.user._id);
@@ -303,6 +316,10 @@ router.post('/message', requireAuth, async (req, res) => {
       readAloudAvg,
       situationalDone,
       vocabMastered,
+      readingInterests: Array.isArray(req.user.interests) ? req.user.interests : [],
+      readingPassagesDone,
+      readingAvgScore,
+      readingAvgWpm,
       memories,
       memoryContext,
     };

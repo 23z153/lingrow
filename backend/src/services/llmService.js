@@ -934,6 +934,7 @@ module.exports = {
   stripTranscriptTags,
   scoreStory,
   scoreListening,
+  generatePhoneticTip,
   tutorReply,
   getLLMStatus: getTwoModelLLMStatus,
 };

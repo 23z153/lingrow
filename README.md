@@ -52,6 +52,7 @@
 | **AI Tutor ("Draco")** | Floating Action Button (FAB) and collapsible drawer with persistent cross-session memory, syllabus RAG context extraction, and conversation management. | **Real & Active** |
 | **Two-Model Local AI** | Sequential pipeline on consumer GPUs (NVIDIA RTX 3050 6GB): Primary generator (Qwen2.5) + Strict verifier (DeepSeek-R1) via Ollama, plus Anthropic Claude cloud API support. | **Real & Active** |
 | **Exam Hall** | Teacher-controlled scheduled MCQ assessments mixing non-duplicate Grammar Bank slots and custom questions, frozen snapshots, server-synced waiting lobbies, autosave & resume, server timers, auto-submit, negative marking, 4 result-release policies, analytics, and CSV export. | **Real & Active** |
+| **Scholar's Citadel** | Interest-personalized Reading Comprehension module across 15 extendable realms & 5 CEFR tiers (A1–C2), 60 curated passages + validated two-model AI generation (`in-flight` locked), ~70/30 recommendation feed, adaptive difficulty, tap-a-word glossary & Vocabulary Forge export, TTS narration, WPM tracking, and class analytics. | **Real & Active** |
 | **Speech-to-Text & TTS** | Client-side speech recognition (`SpeechRecognition` API) with real-time word-diff alignment (`diffWords`) and browser speech synthesis (`SpeechSynthesis` API). | **Real & Active** |
 | **Teacher & Admin Portals** | Class performance analytics, live GD room observation, custom test creation, content library syllabus editor, and system health latency monitoring. | **Real & Active** |
 
@@ -241,6 +242,11 @@ USER QUERY / ESSAY / SPEECH
 - **Teacher / Admin:** `GET /api/exams/topics`, `POST /api/exams/draw-preview`, `GET/POST /api/exams`, `GET/PATCH/DELETE /api/exams/:id`, `POST /api/exams/:id/duplicate`, `POST /api/exams/:id/reroll`, `POST /api/exams/:id/schedule`, `POST /api/exams/:id/cancel-schedule`, `POST /api/exams/:id/start-now`, `POST /api/exams/:id/extend`, `POST /api/exams/:id/close`, `POST /api/exams/:id/release-results`, `POST /api/exams/:id/unrelease-results`, `GET /api/exams/:id/live`, `GET /api/exams/:id/results`, `GET /api/exams/:id/results/csv`.
 - **Student:** `GET /api/exams/my`, `GET /api/exams/:id/lobby`, `POST /api/exams/:id/start`, `GET /api/exams/:id/questions`, `PUT /api/exams/:id/answers`, `POST /api/exams/:id/submit`, `GET /api/exams/:id/my-result`.
 
+### 🏛️ Scholar's Citadel & Interest Onboarding API Summary (`/api/reading`, `/api/profile`)
+- **Profile & Interests (`/api/profile`):** `GET /api/profile/interests/taxonomy`, `PUT /api/profile/interests`, `POST /api/profile/interests/map-freetext`, `POST /api/profile/interests/taxonomy` *(Teacher/Admin)*.
+- **Student Reading (`/api/reading`, `requireOnboarded`):** `GET /api/reading/feed`, `GET /api/reading/passages/:id`, `POST /api/reading/passages/:id/start`, `POST /api/reading/passages/:id/submit`, `POST /api/reading/passages/:id/flag`, `POST /api/reading/attempts/:attemptId/feedback`, `GET /api/reading/history`, `GET /api/reading/progress`, `GET /api/reading/words/:word`, `POST /api/reading/words/:word/forge`.
+- **Teacher / Admin (`/api/reading`):** `GET /api/reading/analytics`, `GET/POST /api/reading/admin/passages`, `PUT /api/reading/admin/passages/:id`, `PATCH /api/reading/admin/passages/:id/status`, `POST /api/reading/admin/generate`.
+
 ### 🛡️ Administrator Console (`views-admin.js`)
 - **User & Role Provisioning**: Manage student, teacher, and admin accounts.
 - **Curriculum Library Editor**: Add, edit, or reorder curriculum passages, vocabulary lists, and debate topics.
@@ -287,7 +293,11 @@ lingrow-ai/
 │   │   ├── seed.js                    # Multi-role database seeder & QBank importer
 │   │   ├── seedIdioms.js              # Level 4-5 Idioms & Phrasal Verbs curriculum seeder
 │   │   ├── importQBank.js             # Automated 243-topic JSON parser & importer
-│   │   ├── config/db.js               # MongoDB Mongoose connection manager
+│   │   ├── importPassages.js          # Curated 60-passage Scholar's Citadel importer (`npm run import-passages`)
+│   │   ├── config/
+│   │   │   ├── db.js                  # MongoDB Mongoose connection manager
+│   │   │   ├── levelAccess.js         # 3-tier access matrix & module gating
+│   │   │   └── readingConfig.js       # 5-tier (CEFR A1-C2) Scholar's Citadel readability bands
 │   │   ├── middleware/auth.js         # JWT auth & RBAC route guards
 │   │   ├── utils/tokens.js            # Access/refresh token generation & hashing
 │   │   ├── models/                    # 30+ Mongoose data models
@@ -296,6 +306,7 @@ lingrow-ai/
 │   │   │   ├── IdiomPhrase.js, IdiomProgress.js...
 │   │   │   ├── Exam.js, ExamAttempt.js...
 │   │   │   ├── DailyActivity.js, VocabularyWord.js, VocabularyRotation.js, DailyVocabularyAssignment.js...
+│   │   │   ├── ReadingPassage.js, ReadingAttempt.js, InterestCategory.js...
 │   │   │   └── TutorMemory.js, TutorMessage.js, DebateAttempt.js...
 │   │   ├── services/                  # Business logic & AI engines
 │   │   │   ├── llmService.js          # Claude API, word-diff alignment, prompt engines
@@ -306,17 +317,23 @@ lingrow-ai/
 │   │   │   ├── examScheduler.js       # DB-backed poller for auto-start, close & release
 │   │   │   ├── activityService.js     # Monthly activity heatmap & timezone-aware streak engine
 │   │   │   ├── vocabularyDistributionService.js # 6-day rotational allocation & 5-question quiz
+│   │   │   ├── readingService.js      # Passage validation, AI pipeline lock, grading, WPM, XP & analytics
+│   │   │   ├── recommendationService.js # 70/30 interest/exploration feed & adaptive tier engine
+│   │   │   ├── readabilityService.js  # Word count, avg sentence length & Flesch-Kincaid metrics
+│   │   │   ├── interestTaxonomyService.js # Extendable interest taxonomy & free-text mapper
 │   │   │   ├── weakWordService.js     # Mistake logging & spaced repetition logic
 │   │   │   ├── ragService.js          # In-memory document embeddings (@xenova)
 │   │   │   └── emailService.js        # SMTP & mock verification email delivery
 │   │   └── routes/                    # Modular Express REST endpoints
 │   │       ├── auth.js, gd.js, peer.js, grammar.js, vocabulary.js, practice.js...
 │   │       ├── dashboard.js, dailyChallenge.js, idioms.js, weakwords.js...
-│   │       └── worldStage.js, simulation.js, tutor.js, debate.js, story.js, test.js, exam.js, admin.js, progress.js, teacher.js...
+│   │       ├── worldStage.js, simulation.js, tutor.js, debate.js, story.js...
+│   │       └── test.js, exam.js, reading.js, profile.js, admin.js, progress.js, teacher.js...
 │   └── tests/                         # Automated Jest & Supertest test suites
 │       ├── setup.js                   # In-memory Mongo test environment
 │       ├── auth.test.js, idioms.test.js, gdRoom.test.js, debatePractice.test.js...
-│       └── grammar.test.js, weakwords.test.js, simulation.test.js, examHall.test.js, personalDashboardDailyChallenge.test.js...
+│       ├── interestOnboarding.test.js, readingCitadel.test.js, personalDashboardDailyChallenge.test.js...
+│       └── grammar.test.js, weakwords.test.js, simulation.test.js, examHall.test.js...
 └── frontend/                          # Zero-build static web client
     ├── index.html                     # Main single-page application shell
     ├── css/
@@ -324,6 +341,7 @@ lingrow-ai/
     │   ├── dragon-academy.css         # Fantasy Dragon Academy styling & animations
     │   ├── world-stage.css            # World Stage audience chamber UI
     │   ├── weakwords.css              # Weak Words Lab & drill cards
+    │   ├── reading.css                # Scholar's Citadel reader, glossary & analytics UI
     │   └── exams.css                  # Exam Hall builder, lobby, runner & analytics styles
     └── js/
         ├── app.js                     # Application controller & navigation router
@@ -334,6 +352,8 @@ lingrow-ai/
         ├── views-dragon-academy.js    # Realm map, Dragon Kingdom dashboard & quest hubs
         ├── views-student.js           # Read-aloud, vocab, grammar, debate, peer GD views
         ├── views-exams.js             # Exam Hall teacher control center & student runner
+        ├── views-reading.js           # Scholar's Citadel feed, distraction-free reader & analytics
+        ├── views-onboarding.js        # Dragon Egg level placement & interest onboarding modal/view
         ├── views-idioms.js            # Whispering Grove 4-stage Idioms & Phrasal Verbs player
         ├── views-weakwords.js         # Weak Words Lab dashboard & drill sessions
         ├── views-world-stage.js       # World Stage speech recording & audience feed
@@ -483,7 +503,9 @@ npm test
 | `ANTHROPIC_MODEL` | Optional | `claude-sonnet-4-6` | Anthropic Claude model version. |
 | `OLLAMA_BASE_URL` | Optional | `http://127.0.0.1:11434` | Endpoint for local two-model AI inference. |
 | `PRIMARY_MODEL` | Optional | `qwen2.5:3b` | Primary generator model for local AI. |
+| `DRAFT_MODEL` | Optional | `qwen2.5:7b` | Generator model used for Scholar's Citadel passages & complex RAG/drafting. |
 | `VERIFIER_MODEL` | Optional | `deepseek-r1:1.5b` | Verifier model for local AI factual checks. |
+| `READING_BG_GENERATION` | Optional | `true` | Set to `false` to disable background AI passage generation from student feed requests. |
 | `SMTP_HOST` | Optional | — | SMTP server host for real verification emails. |
 | `SMTP_PORT` | Optional | `587` | SMTP port (e.g., 587 or 465). |
 | `SMTP_USER` | Optional | — | SMTP username / API key. |

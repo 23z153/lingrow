@@ -528,4 +528,61 @@ const Api = {
     this.invalidateCache('progress');
     return this.post(`/daily-challenge/${id}/submit`, { answers });
   },
+
+  // Interest Onboarding & Profile Taxonomy
+  getInterestTaxonomy() { return this.get('/profile/interests/taxonomy'); },
+  saveInterests(payload) { this.invalidateCache('progress'); return this.put('/profile/interests', payload); },
+  mapInterestFreeText(freeText) { return this.post('/profile/interests/map-freetext', { freeText }); },
+  addTaxonomyInterest(payload) { return this.post('/profile/interests/taxonomy', payload); },
+
+  // Scholar's Citadel — Personalized Reading Comprehension
+  readingFeed(params = {}) {
+    const qs = new URLSearchParams();
+    if (params.limit) qs.set('limit', params.limit);
+    if (params.interest) qs.set('interest', params.interest);
+    if (params.mode) qs.set('mode', params.mode);
+    if (params.lastInterestKey) qs.set('lastInterestKey', params.lastInterestKey);
+    if (params.tier) qs.set('tier', params.tier);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return this.get(`/reading/feed${query}`);
+  },
+  readingPassage(id) { return this.get(`/reading/passages/${encodeURIComponent(id)}`); },
+  readingStart(id) { return this.post(`/reading/passages/${encodeURIComponent(id)}/start`, {}); },
+  readingAbandon(id, attemptId) {
+    return this.post(`/reading/passages/${encodeURIComponent(id)}/abandon`, { attemptId: attemptId || null });
+  },
+  readingSubmit(id, payload) {
+    this.invalidateCache('progress');
+    return this.post(`/reading/passages/${encodeURIComponent(id)}/submit`, payload);
+  },
+  readingFlag(id, reason) { return this.post(`/reading/passages/${encodeURIComponent(id)}/flag`, { reason }); },
+  readingFeedback(attemptId, thumb) { return this.post(`/reading/attempts/${encodeURIComponent(attemptId)}/feedback`, { thumb }); },
+  readingHistory(limit = 20) { return this.get(`/reading/history?limit=${limit}`); },
+  readingProgress() { return this.get('/reading/progress'); },
+  readingWordLookup(word, passageId, attemptId) {
+    const qs = new URLSearchParams();
+    if (passageId) qs.set('passageId', passageId);
+    if (attemptId) qs.set('attemptId', attemptId);
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return this.get(`/reading/words/${encodeURIComponent(word)}${query}`);
+  },
+  readingAddWordToForge(word, payload = {}) {
+    return this.post(`/reading/words/${encodeURIComponent(word)}/forge`, payload);
+  },
+  readingAnalytics(section) {
+    const qs = section ? `?section=${encodeURIComponent(section)}` : '';
+    return this.get(`/reading/analytics${qs}`);
+  },
+  readingAdminPassages(params = {}) {
+    const qs = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, v);
+    });
+    const query = qs.toString() ? `?${qs.toString()}` : '';
+    return this.get(`/reading/admin/passages${query}`);
+  },
+  readingAdminCreatePassage(payload) { return this.post('/reading/admin/passages', payload); },
+  readingAdminUpdatePassage(id, payload) { return this.put(`/reading/admin/passages/${encodeURIComponent(id)}`, payload); },
+  readingAdminSetStatus(id, payload) { return this.patch(`/reading/admin/passages/${encodeURIComponent(id)}/status`, payload); },
+  readingAdminGeneratePassage(payload) { return this.post('/reading/admin/generate', payload); },
 };

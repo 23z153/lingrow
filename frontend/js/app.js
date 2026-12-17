@@ -262,6 +262,12 @@ function isUserOnboarded(user) {
   return user.onboardingCompleted === true && typeof user.level === 'string' && user.level.trim().length > 0;
 }
 
+function hasCompletedInterests(user) {
+  if (!user) return false;
+  if (user.role === 'teacher' || user.role === 'admin') return true;
+  return user.interestsOnboardingCompleted === true;
+}
+
 async function loadLevelConfig() {
   if (S.levelConfig) return S.levelConfig;
   try {
@@ -276,7 +282,7 @@ async function loadLevelConfig() {
         Advanced: { id: 'Advanced', rank: 3, title: 'Sky Guardian', badge: 'SKY_GUARDIAN' }
       },
       modules: {
-        grammar: 'Beginner', vocabulary: 'Beginner', listening: 'Beginner', story: 'Beginner',
+        grammar: 'Beginner', vocabulary: 'Beginner', listening: 'Beginner', story: 'Beginner', reading: 'Beginner',
         situational: 'Beginner', weakwords: 'Beginner', tutor: 'Beginner',
         'read-aloud': 'Intermediate', practice: 'Intermediate', simulator: 'Intermediate',
         idioms: 'Intermediate', peer: 'Intermediate', 'world-stage': 'Advanced', debate: 'Advanced'
@@ -410,6 +416,7 @@ const NAV = {
       {id:'vocabulary', label:'Vocabulary Forest', icon:'book', minLevel:'Beginner'},
       {id:'read-aloud', label:'Speaking Volcano (Read Aloud)', icon:'mic', minLevel:'Beginner'},
       {id:'listening', label:'Listening Ocean', icon:'headphones', minLevel:'Beginner'},
+      {id:'reading', label:"Scholar's Citadel", icon:'library', minLevel:'Beginner'},
       {id:'situational', label:'Conversation Village', icon:'message', minLevel:'Beginner'},
       {id:'story', label:'Reading Grimoires & Stories', icon:'feather', minLevel:'Beginner'},
       {id:'simulator', label:'Communication Simulator', icon:'message', minLevel:'Intermediate', badge:'NEW'},
@@ -442,6 +449,7 @@ const NAV = {
 const VIEW_TITLES = {
   'dashboard':['Dragon Kingdom','Train Your Mind. Awaken Your Dragon. Master English.'],
   'onboarding':['The Dragon Egg Trial','Awaken Your Dragon Companion & Attune Your English Rank'],
+  'interests-onboarding':['Choose Your Realms of Interest','Personalize Scholar’s Citadel reading passages to topics you enjoy'],
   'kingdoms':['The 7 Dragon Kingdoms','Curriculum world map of enchanted English learning realms'],
   'adventures':['Special Adventure Experiences','Quests, detective cases, escape rooms & high-stakes simulations'],
   'weakwords':['Weak Words Lab','Practice 5 fresh internet-scraped words daily — pronounce each word with its meaning'],
@@ -454,6 +462,7 @@ const VIEW_TITLES = {
   'situational':['Conversation Village','Master real-life campus & professional English conversations'],
   'listening':['Listening Ocean','Train your ear for natural speech, accents & rhythms'],
   'story':['Reading Grimoires & Stories','Advanced — improvisation, narrative & creativity'],
+  'reading':["Scholar's Citadel",'Personalized reading comprehension across your realms of interest'],
   'debate':['Dragon Debate Arena','Advanced — collegiate debate & persuasion vs AI Drake'],
   'peer':['Peer Practice Duels','Talk to a real classmate, voice-anonymized'],
   'tutor':['Ignis: Your Dragon Mentor','Your personal intelligent English teacher and companion'],
@@ -498,6 +507,7 @@ function renderShell(){
     'read-aloud': 'volcano',
     'listening': 'ocean',
     'story': 'grimoire',
+    'reading': 'citadel',
     'simulator': 'workshop',
     'situational': 'village',
     'weakwords': 'flame-lab',
@@ -564,6 +574,12 @@ function renderShell(){
       if (S.user && S.user.role === 'student' && !isUserOnboarded(S.user)) {
         toast('Complete the Dragon Egg Trial before exploring academy chambers.', 'coral');
         setView('onboarding');
+        closeMobileSidebar();
+        return;
+      }
+      if (S.user && S.user.role === 'student' && !hasCompletedInterests(S.user)) {
+        toast('Pick your realms of interest (or click Skip) first.', 'amber');
+        setView('interests-onboarding');
         closeMobileSidebar();
         return;
       }
@@ -704,11 +720,13 @@ async function setView(view){
     }
   }
 
-  // Level gating check for student role
+  // Level & interest gating checks for student role (level placement first, then interests)
   if (S.user && S.user.role === 'student') {
     if (!isUserOnboarded(S.user)) {
       view = 'onboarding';
-    } else {
+    } else if (!hasCompletedInterests(S.user) && view !== 'interests-onboarding') {
+      view = 'interests-onboarding';
+    } else if (view !== 'interests-onboarding') {
       const userLevel = getStudentLevel(S.user);
       const allStudentNav = NAV.student.flatMap(g => g.items);
       const item = allStudentNav.find(i => i.id === view);
@@ -797,7 +815,8 @@ async function setView(view){
 async function enterApp(){
   await loadLevelConfig();
   const onboarded = isUserOnboarded(S.user);
-  if (onboarded) {
+  const interestsDone = hasCompletedInterests(S.user);
+  if (onboarded && interestsDone) {
     initGlobalChatbot();
   }
   const loginScreen = $('#login-screen');
@@ -811,12 +830,16 @@ async function enterApp(){
   if (onboarded && window.DragonMascot && window.DragonMascot.initFloatingCompanion) {
     window.DragonMascot.initFloatingCompanion(S.user);
   }
-  const home = S.user.role === 'student' ? (onboarded ? 'dashboard' : 'onboarding') : S.user.role === 'teacher' ? 't-dashboard' : 'a-users';
+  const home = S.user.role === 'student'
+    ? (!onboarded ? 'onboarding' : !interestsDone ? 'interests-onboarding' : 'dashboard')
+    : S.user.role === 'teacher' ? 't-dashboard' : 'a-users';
   const hashView = (location.hash || '').replace(/^#/, '').trim();
   const sessionView = sessionStorage.getItem('lingrow_current_view');
   let targetView = home;
   if (!onboarded && S.user.role === 'student') {
     targetView = 'onboarding';
+  } else if (!interestsDone && S.user.role === 'student') {
+    targetView = 'interests-onboarding';
   } else if (hashView && VIEW_RENDERERS[hashView]) {
     targetView = hashView;
   } else if (sessionView && VIEW_RENDERERS[sessionView]) {
@@ -895,7 +918,7 @@ function updateGlobalChatbotVisibility(view) {
   if (!fab) return;
   const currentView = view || S.view;
   const isAuth = !!S.user;
-  const isTutorPage = currentView === 'tutor' || currentView === 'onboarding' || (S.user?.role === 'student' && !isUserOnboarded(S.user));
+  const isTutorPage = currentView === 'tutor' || currentView === 'onboarding' || currentView === 'interests-onboarding' || (S.user?.role === 'student' && (!isUserOnboarded(S.user) || !hasCompletedInterests(S.user)));
   const shouldHide = !isAuth || isTutorPage || isMicRecording;
   fab.style.display = shouldHide ? 'none' : 'flex';
   if (shouldHide) {

@@ -66,6 +66,12 @@ function buildFastSinglePassPrompt(question, studentProfile = null) {
     const unlocked = studentProfile.unlockedLevels || ['Beginner'];
     systemPrompt += `\nStudent: ${studentProfile.name} | Dept: ${studentProfile.department || 'CSE'} | Level: ${studentLevel}`;
     systemPrompt += getLevelPedagogyInstructions(studentLevel, unlocked);
+    if (Array.isArray(studentProfile.readingInterests) && studentProfile.readingInterests.length > 0) {
+      systemPrompt += `\nReading Interests: ${studentProfile.readingInterests.join(', ')}`;
+    }
+    if (studentProfile.readingAvgScore !== null && studentProfile.readingAvgScore !== undefined) {
+      systemPrompt += `\nScholar's Citadel Reading Stats: Recent Avg Score ${studentProfile.readingAvgScore}%, Avg Speed ${studentProfile.readingAvgWpm || 0} WPM`;
+    }
     if (studentProfile.memoryContext) {
       systemPrompt += studentProfile.memoryContext;
     }
@@ -93,6 +99,12 @@ Do not mention or cite reference sources that are irrelevant to the question, an
     const unlocked = studentProfile.unlockedLevels || ['Beginner'];
     systemPrompt += `\nStudent: ${studentProfile.name} | Dept: ${studentProfile.department || 'CSE'} | Level: ${studentLevel}`;
     systemPrompt += getLevelPedagogyInstructions(studentLevel, unlocked);
+    if (Array.isArray(studentProfile.readingInterests) && studentProfile.readingInterests.length > 0) {
+      systemPrompt += `\nReading Interests: ${studentProfile.readingInterests.join(', ')}`;
+    }
+    if (studentProfile.readingAvgScore !== null && studentProfile.readingAvgScore !== undefined) {
+      systemPrompt += `\nScholar's Citadel Reading Stats: Recent Avg Score ${studentProfile.readingAvgScore}%, Avg Speed ${studentProfile.readingAvgWpm || 0} WPM`;
+    }
     if (studentProfile.memoryContext) {
       systemPrompt += studentProfile.memoryContext;
     }

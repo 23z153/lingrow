@@ -5613,10 +5613,11 @@ function renderLockedModuleView(mount, moduleTitle, minLevel, minXP) {
 }
 
 VIEW_RENDERERS['profile'] = async (mount) => {
-  const [userData, progress, attempts] = await Promise.all([
+  const [userData, progress, attempts, taxonomyRes] = await Promise.all([
     Api.me().catch(() => S.user),
     Api.myProgress().catch(() => ({ level: S.user.level || 'Beginner', xp: S.user.xp || 0, streak: S.user.streak || 0, badges: [] })),
     Api.myTestAttempts().catch(() => []),
+    Api.getInterestTaxonomy().catch(() => ({ categories: [] })),
   ]);
 
   if (userData) {
@@ -5624,6 +5625,8 @@ VIEW_RENDERERS['profile'] = async (mount) => {
   }
   const u = S.user;
   const userClass = (u.batch || '').trim().toUpperCase();
+  const taxMap = new Map((taxonomyRes?.categories || []).map((c) => [c.key, c]));
+  const userInterests = Array.isArray(u.interests) ? u.interests : [];
 
   mount.innerHTML = `
     <div class="col gap-lg" style="max-width:960px;margin:0 auto">
@@ -5702,6 +5705,27 @@ VIEW_RENDERERS['profile'] = async (mount) => {
         </div>
       </div>
 
+      <!-- Realms of Interest Card -->
+      <div class="card col gap-sm">
+        <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px">
+          <div>
+            <div class="section-title" style="margin:0">✨ Realms of Interest</div>
+            <div style="font-size:12.5px;color:var(--cream-dim);margin-top:2px">Personalizes your reading passages in Scholar's Citadel</div>
+          </div>
+          <button type="button" class="btn btn-secondary btn-sm" id="btn-edit-interests">Edit Interests</button>
+        </div>
+        <div class="row gap-xs" style="flex-wrap:wrap;margin-top:4px">
+          ${
+            userInterests.length
+              ? userInterests.map((k) => {
+                  const cat = taxMap.get(k);
+                  return `<span class="pill sprout" style="font-size:12.5px">${cat ? `${esc(cat.icon)} ${esc(cat.label)}` : esc(k)}</span>`;
+                }).join('')
+              : `<span class="muted" style="font-size:13px">No interests chosen yet — click Edit Interests to pick 3–5 realms.</span>`
+          }
+        </div>
+      </div>
+
       <!-- Account Credentials & Academic Details Table -->
       <div class="card col gap-sm">
         <div class="section-title">${ICONS.personBadge} Account Credentials & Details</div>
@@ -5776,4 +5800,13 @@ VIEW_RENDERERS['profile'] = async (mount) => {
       </div>
     </div>
   `;
+
+  const editIntBtn = $('#btn-edit-interests');
+  if (editIntBtn && typeof window.openEditInterestsModal === 'function') {
+    editIntBtn.onclick = () => {
+      window.openEditInterestsModal({
+        onSaved: () => VIEW_RENDERERS['profile'](mount),
+      });
+    };
+  }
 };

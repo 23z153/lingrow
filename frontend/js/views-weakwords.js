@@ -7,6 +7,18 @@
 (function () {
   window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
+  const WEAKWORD_SOURCE_LABELS = {
+    'read-aloud': 'Speaking Volcano',
+    'world-stage': 'World Stage',
+    'simulator': 'Communication Simulator',
+    'reading': "Scholar's Citadel",
+    'manual': 'Manual / Forge',
+  };
+  function formatWeakWordSource(src) {
+    return WEAKWORD_SOURCE_LABELS[src] || src || 'Internet Dictionary';
+  }
+  window.formatWeakWordSource = formatWeakWordSource;
+
   const WWState = {
     dateStr: '',
     sourceType: 'scraped',
@@ -234,7 +246,7 @@
           </div>
           <div class="ww-step-dots">${stepDots}</div>
           <span class="pill" style="font-size:11px;color:var(--cream-dim);border-color:var(--line)">
-            🌐 ${esc(item.source || 'Internet Dictionary')}
+            🌐 ${esc(formatWeakWordSource(item.source))}
           </span>
         </div>
 

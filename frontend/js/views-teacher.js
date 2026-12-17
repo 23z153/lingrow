@@ -2,9 +2,10 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 var VIEW_RENDERERS = window.VIEW_RENDERERS;
 
 VIEW_RENDERERS['t-dashboard'] = async (mount) => {
-  const [students, weakSummary] = await Promise.all([
+  const [students, weakSummary, readingAnalytics] = await Promise.all([
     Api.teacherStudents(),
     Api.weakWordsClassSummary().catch(() => ({ topMissed: [], totalStudents: 0 })),
+    Api.readingAnalytics().catch(() => null),
   ]);
 
   const topMissed = weakSummary?.topMissed || [];
@@ -33,7 +34,7 @@ VIEW_RENDERERS['t-dashboard'] = async (mount) => {
               <div class="col" style="flex:1">
                 <div style="font-weight:700;font-size:15px;color:var(--color-text)">${esc(m.word)}</div>
                 <div style="font-size:12px;color:var(--cream-dim)">
-                  Missed by ${m.studentCount} student${m.studentCount === 1 ? '' : 's'} (${m.totalMisses} total misses)
+                  Missed by ${m.studentCount} student${m.studentCount === 1 ? '' : 's'} (${m.totalMisses} total misses)${m.sourceLabels && m.sourceLabels.length ? ` · ${esc(m.sourceLabels.join(', '))}` : ''}
                 </div>
               </div>
               <span class="pill coral" style="font-size:11px;font-weight:700">${m.totalMisses}x Missed</span>
@@ -49,6 +50,8 @@ VIEW_RENDERERS['t-dashboard'] = async (mount) => {
       `
       }
     </div>
+
+    ${renderTeacherReadingWidget(readingAnalytics)}
 
     <div class="card">
       <div class="row" style="margin-bottom:14px;align-items:center">
@@ -110,6 +113,14 @@ VIEW_RENDERERS['t-dashboard'] = async (mount) => {
   }
 
   renderRows(students);
+
+  $('#teacher-reading-queue-btn')?.addEventListener('click', () => {
+    if (typeof window.openReadingLibraryModal === 'function') {
+      window.openReadingLibraryModal(() => setView('t-dashboard'));
+    } else {
+      toast('Scholar’s Citadel Library manager unavailable.', 'coral');
+    }
+  });
 
   $('#teacher-class-filter').onchange = async (e) => {
     const sec = e.target.value;
@@ -442,4 +453,84 @@ VIEW_RENDERERS['t-gd'] = async (mount) => {
     area.scrollIntoView({ behavior: 'smooth' });
   }
 };
+
+function renderTeacherReadingWidget(analytics) {
+  if (!analytics) {
+    return `
+      <div class="card" style="margin-bottom:20px;border-left:4px solid #0EA5E9">
+        <div class="row" style="align-items:center">
+          <div>
+            <div class="section-title" style="margin:0">Scholar's Citadel · Reading Analytics</div>
+            <div style="font-size:12.5px;color:var(--color-text-muted)">Reading analytics currently unavailable.</div>
+          </div>
+          <div class="spacer"></div>
+          <button type="button" class="btn btn-ghost btn-sm" id="teacher-reading-queue-btn">Review Passages</button>
+        </div>
+      </div>
+    `;
+  }
+
+  const taxMap = Object.fromEntries((analytics.taxonomy || []).map((t) => [t.key, t]));
+  const byInterest = analytics.byInterest || [];
+  const byType = analytics.byQuestionType || [];
+  const declining = analytics.decliningStudents || [];
+
+  return `
+    <div class="card" style="margin-bottom:20px;border-left:4px solid #0EA5E9">
+      <div class="row" style="align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
+        <div>
+          <div class="section-title" style="margin:0">Scholar's Citadel · Class Reading Analytics</div>
+          <div style="font-size:12.5px;color:var(--color-text-muted)">Comprehension accuracy by interest realm, question skill, reading speed &amp; declining alerts.</div>
+        </div>
+        <div class="spacer"></div>
+        <div class="row gap-sm" style="flex-wrap:wrap">
+          <span class="pill sprout">${analytics.totalAttempts || 0} Completed Reads</span>
+          <span class="pill amber">Avg Score: ${analytics.avgScore || 0}%</span>
+          <span class="pill voice">Avg Speed: ${analytics.avgWpm || 0} WPM</span>
+          <button type="button" class="btn btn-primary btn-sm" id="teacher-reading-queue-btn">
+            Review &amp; Edit Passages${analytics.pendingReviewCount ? ` (${analytics.pendingReviewCount})` : ''}
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-2" style="gap:14px;margin-bottom:${declining.length ? '14px' : '0'}">
+        <div class="card card-2" style="background:var(--color-surface-2);padding:12px 14px">
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">Class Scores by Interest Realm</div>
+          ${byInterest.length ? byInterest.map((it) => {
+            const cat = taxMap[it.interestKey] || { label: it.interestKey, icon: '📘' };
+            return `
+              <div class="row" style="padding:5px 0;font-size:12.5px;border-bottom:1px solid var(--color-border)">
+                <span style="flex:1">${esc(cat.icon)} ${esc(cat.label)} (${it.count})</span>
+                <span style="font-weight:700;color:${scoreColor(it.avgScore)}">${it.avgScore}% · ${it.avgWpm} WPM</span>
+              </div>
+            `;
+          }).join('') : '<div style="font-size:12.5px;color:var(--color-text-muted)">No reading attempts recorded yet.</div>'}
+        </div>
+
+        <div class="card card-2" style="background:var(--color-surface-2);padding:12px 14px">
+          <div style="font-size:12.5px;font-weight:700;margin-bottom:8px">Accuracy by Comprehension Skill</div>
+          ${byType.length ? byType.map((q) => `
+            <div class="row" style="padding:5px 0;font-size:12.5px;border-bottom:1px solid var(--color-border)">
+              <span style="flex:1">${esc(q.label)} (${q.correct}/${q.total})</span>
+              <span style="font-weight:700;color:${scoreColor(q.accuracy)}">${q.accuracy}%</span>
+            </div>
+          `).join('') : '<div style="font-size:12.5px;color:var(--color-text-muted)">No skill breakdown data yet.</div>'}
+        </div>
+      </div>
+
+      ${declining.length ? `
+        <div class="card card-2" style="background:var(--color-error-soft);border:1px solid var(--color-error);padding:12px 14px">
+          <div style="font-size:12.5px;font-weight:700;color:var(--color-error-text);margin-bottom:6px">⚠️ Students With Declining Comprehension</div>
+          ${declining.map((d) => `
+            <div class="row" style="font-size:12.5px;padding:4px 0">
+              <strong style="flex:1">${esc(d.name)} (${esc(d.section)})</strong>
+              <span>Prev ${d.prevAvg}% &rarr; Recent <strong>${d.recentAvg}%</strong> (${d.delta >= 0 ? '+' : ''}${d.delta}%)</span>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+    </div>
+  `;
+}
+
 

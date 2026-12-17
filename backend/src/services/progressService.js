@@ -76,6 +76,8 @@ const BADGE_DEFS = {
   speaking_warrior: { name: 'Speaking Warrior', description: 'Demonstrate bravery in Speaking Volcano' },
   seven_day_flame: { name: 'Seven-Day Flame', description: 'Keep your dragon flame burning with a 7-day streak' },
   legendary_dragon_rider: { name: 'Legendary Dragon Rider', description: 'Awaken your dragon to Ancient or Legendary status' },
+  curious_mind: { name: 'Curious Mind', description: "Read passages across 5 different realms of interest in Scholar's Citadel" },
+  deep_reader: { name: 'Deep Reader', description: "Complete 20 reading passages in Scholar's Citadel" },
 };
 
 const DRAGON_EVOLUTIONS = [

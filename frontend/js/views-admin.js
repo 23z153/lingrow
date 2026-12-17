@@ -303,6 +303,8 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
       </div>
     </div>
 
+    <div id="reading-library-admin-mount" style="margin-bottom:20px"></div>
+
     <div class="grid grid-2">
       <div class="card">
         <div class="section-title">${ICONS.mic} Add Read Aloud passage</div>
@@ -461,6 +463,11 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
     mount._adminTopicsPage = 1;
     setView('a-content');
   });
+
+  const readingAdminMount = mount.querySelector('#reading-library-admin-mount');
+  if (readingAdminMount && typeof renderReadingLibraryManager === 'function') {
+    renderReadingLibraryManager(readingAdminMount);
+  }
 
   $('#qb-run-scraper-btn').onclick = async () => {
     const dept = $('#qb-dept-select').value;
@@ -1395,3 +1402,303 @@ function openModal(html, after, modalStyles = {}){
   if (after) after();
 }
 function closeModal(){ const o = document.querySelector('.modal-overlay'); if (o) o.remove(); }
+
+/* =========================================================================
+   Scholar's Citadel: Passage Library, Review Queue & Interest Taxonomy Manager
+   ========================================================================= */
+async function renderReadingLibraryManager(container) {
+  if (!container) return;
+  const state = container._readingState || {
+    filter: 'all', // 'all' | 'review' | 'flagged' | 'approved' | 'retired' | 'ai'
+    tier: '',
+    interest: '',
+    q: '',
+  };
+  container._readingState = state;
+
+  container.innerHTML = `<div class="card"><div style="font-size:13px;color:var(--color-text-muted)">Loading Scholar's Citadel Library…</div></div>`;
+
+  try {
+    const query = { limit: 60 };
+    if (state.filter === 'review') query.needsReview = 'true';
+    else if (state.filter === 'flagged') query.flagged = 'true';
+    else if (state.filter === 'approved') query.status = 'approved';
+    else if (state.filter === 'retired') query.status = 'retired';
+    else if (state.filter === 'ai') query.source = 'ai_generated';
+    if (state.tier) query.tier = state.tier;
+    if (state.interest) query.interest = state.interest;
+    if (state.q) query.q = state.q;
+
+    const [passagesRes, taxRes] = await Promise.all([
+      Api.readingAdminPassages(query),
+      Api.getInterestTaxonomy().catch(() => ({ categories: [] })),
+    ]);
+
+    const passages = passagesRes?.passages || [];
+    const categories = taxRes?.categories || [];
+    const taxMap = Object.fromEntries(categories.map((c) => [c.key, c]));
+
+    container.innerHTML = `
+      <div class="card" style="border-left:4px solid #0EA5E9">
+        <div class="row" style="margin-bottom:14px;align-items:center;flex-wrap:wrap;gap:10px">
+          <div style="flex:1;min-width:240px">
+            <div class="section-title" style="margin-bottom:2px">${ICONS.library} Scholar's Citadel · Reading Passages &amp; Interest Taxonomy</div>
+            <div style="font-size:12.5px;color:var(--color-text-muted)">Create, edit, approve/retire passages, inspect flagged/AI-generated items &amp; extend reading interests.</div>
+          </div>
+          <div class="row gap-sm" style="flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm" id="rc-add-interest-btn">+ Add Interest Realm</button>
+            <button type="button" class="btn btn-primary btn-sm" id="rc-new-passage-btn">+ New Passage</button>
+          </div>
+        </div>
+
+        <div class="row gap-sm" style="margin-bottom:12px;flex-wrap:wrap">
+          <select id="rc-filter-status" style="width:165px;padding:6px 8px;font-size:12.5px">
+            <option value="all" ${state.filter === 'all' ? 'selected' : ''}>All Passages</option>
+            <option value="review" ${state.filter === 'review' ? 'selected' : ''}>Needs Review / Flagged</option>
+            <option value="flagged" ${state.filter === 'flagged' ? 'selected' : ''}>Student Flagged</option>
+            <option value="ai" ${state.filter === 'ai' ? 'selected' : ''}>AI Generated</option>
+            <option value="approved" ${state.filter === 'approved' ? 'selected' : ''}>Approved</option>
+            <option value="retired" ${state.filter === 'retired' ? 'selected' : ''}>Retired</option>
+          </select>
+          <select id="rc-filter-tier" style="width:130px;padding:6px 8px;font-size:12.5px">
+            <option value="">All Tiers</option>
+            ${[1, 2, 3, 4, 5].map((t) => `<option value="${t}" ${String(state.tier) === String(t) ? 'selected' : ''}>Tier ${t}</option>`).join('')}
+          </select>
+          <select id="rc-filter-interest" style="width:190px;padding:6px 8px;font-size:12.5px">
+            <option value="">All Interest Realms (${categories.length})</option>
+            ${categories.map((c) => `<option value="${esc(c.key)}" ${state.interest === c.key ? 'selected' : ''}>${esc(c.icon)} ${esc(c.label)}</option>`).join('')}
+          </select>
+          <input type="search" id="rc-search-q" value="${esc(state.q)}" placeholder="Search passages…" style="flex:1;min-width:160px;padding:6px 10px;font-size:12.5px">
+        </div>
+
+        <div class="table-wrap" style="max-height:400px;overflow-y:auto">
+          <table>
+            <thead>
+              <tr>
+                <th>Passage Title</th>
+                <th>Interest &amp; Tier</th>
+                <th>Source / Stats</th>
+                <th>Status</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${passages.length === 0 ? '<tr><td colspan="5" style="text-align:center;color:var(--color-text-muted)">No matching passages found.</td></tr>' : passages.map((p) => {
+                const firstKey = (p.interestKeys && p.interestKeys[0]) || '';
+                const cat = taxMap[firstKey] || { label: firstKey, icon: '📘' };
+                const flags = p.qualityStats?.flagCount || 0;
+                return `
+                  <tr>
+                    <td>
+                      <div style="font-weight:700;font-size:13.5px">${esc(p.title)}</div>
+                      <div style="font-size:11.5px;color:var(--color-text-muted)">${esc(p.subtopic || '')} · ${p.wordCount}w · ${p.questions?.length || 0} Qs</div>
+                    </td>
+                    <td style="font-size:12px">
+                      <div>${esc(cat.icon)} ${esc(cat.label)}</div>
+                      <span class="pill amber" style="font-size:10.5px">Tier ${p.tier} (${esc(p.cefr)})</span>
+                    </td>
+                    <td style="font-size:12px">
+                      <span class="pill ${p.source === 'ai_generated' ? 'voice' : 'sprout'}" style="font-size:10.5px">${p.source === 'ai_generated' ? 'AI Verified' : 'Curated'}</span>
+                      <div style="margin-top:4px;color:var(--color-text-muted)">Reads: ${p.qualityStats?.timesRead || 0} · Avg: ${p.qualityStats?.averageScore || 0}%${flags ? ` · 🚩 ${flags}` : ''}</div>
+                    </td>
+                    <td>
+                      <span class="pill ${p.status === 'approved' ? 'sprout' : p.status === 'retired' ? 'coral' : 'amber'}" style="font-size:11px">${esc(p.status)}</span>
+                      ${p.needsReview ? '<div style="font-size:10.5px;color:var(--color-warning-text);font-weight:700;margin-top:3px">Needs Review</div>' : ''}
+                    </td>
+                    <td>
+                      <div class="row gap-xs" style="flex-wrap:wrap">
+                        <button type="button" class="btn btn-ghost btn-sm" data-rc-edit="${esc(p._id)}">Edit</button>
+                        ${p.status !== 'approved' || p.needsReview ? `<button type="button" class="btn btn-primary btn-sm" data-rc-approve="${esc(p._id)}">Approve</button>` : ''}
+                        ${p.status !== 'retired' ? `<button type="button" class="btn btn-danger btn-sm" data-rc-retire="${esc(p._id)}">Retire</button>` : ''}
+                      </div>
+                    </td>
+                  </tr>
+                `;
+              }).join('')}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    `;
+
+    container.querySelector('#rc-filter-status')?.addEventListener('change', (e) => {
+      state.filter = e.target.value;
+      renderReadingLibraryManager(container);
+    });
+    container.querySelector('#rc-filter-tier')?.addEventListener('change', (e) => {
+      state.tier = e.target.value;
+      renderReadingLibraryManager(container);
+    });
+    container.querySelector('#rc-filter-interest')?.addEventListener('change', (e) => {
+      state.interest = e.target.value;
+      renderReadingLibraryManager(container);
+    });
+    container.querySelector('#rc-search-q')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        state.q = e.target.value.trim();
+        renderReadingLibraryManager(container);
+      }
+    });
+    container.querySelector('#rc-new-passage-btn')?.addEventListener('click', () => {
+      openReadingPassageModal(null, categories, () => renderReadingLibraryManager(container));
+    });
+    container.querySelector('#rc-add-interest-btn')?.addEventListener('click', () => {
+      openAddInterestRealmModal(() => renderReadingLibraryManager(container));
+    });
+    container.querySelectorAll('[data-rc-edit]').forEach((btn) => {
+      btn.onclick = () => {
+        const p = passages.find((x) => String(x._id) === btn.dataset.rcEdit);
+        if (p) openReadingPassageModal(p, categories, () => renderReadingLibraryManager(container));
+      };
+    });
+    container.querySelectorAll('[data-rc-approve]').forEach((btn) => {
+      btn.onclick = async () => {
+        try {
+          await Api.readingAdminSetStatus(btn.dataset.rcApprove, { status: 'approved', needsReview: false, verified: true });
+          toast('Passage approved!');
+          renderReadingLibraryManager(container);
+        } catch (err) { apiError(err); }
+      };
+    });
+    container.querySelectorAll('[data-rc-retire]').forEach((btn) => {
+      btn.onclick = async () => {
+        try {
+          await Api.readingAdminSetStatus(btn.dataset.rcRetire, { status: 'retired', needsReview: false });
+          toast('Passage retired.');
+          renderReadingLibraryManager(container);
+        } catch (err) { apiError(err); }
+      };
+    });
+  } catch (err) {
+    container.innerHTML = `<div class="card"><p style="color:#EF4444">${esc(err.message)}</p></div>`;
+  }
+}
+
+function openReadingPassageModal(existing, categories, onSave) {
+  const isEdit = Boolean(existing);
+  const defaultQuestions = (existing && Array.isArray(existing.questions) && existing.questions.length >= 4)
+    ? existing.questions
+    : [0, 1, 2, 3].map((i) => ({
+        type: ['main_idea', 'detail', 'inference', 'vocab_in_context'][i],
+        prompt: '',
+        options: ['', '', '', ''],
+        correctIndex: 0,
+        explanation: '',
+      }));
+
+  openModal(`
+    <h3 style="margin-bottom:10px">${isEdit ? 'Edit Reading Passage' : 'Create Curated Reading Passage'}</h3>
+    <div style="max-height:72vh;overflow-y:auto;padding-right:6px" class="col gap-sm">
+      <div><label class="field-label">Title</label><input type="text" id="rp-title" value="${esc(existing?.title || '')}" placeholder="Passage title"></div>
+      <div class="grid grid-2" style="gap:8px">
+        <div>
+          <label class="field-label">Interest Realm</label>
+          <select id="rp-interest">
+            ${(categories || []).map((c) => `<option value="${esc(c.key)}" ${existing?.interestKeys?.[0] === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
+          </select>
+        </div>
+        <div>
+          <label class="field-label">Tier (1–5 / A1–C1)</label>
+          <select id="rp-tier">
+            <option value="1" ${existing?.tier === 1 ? 'selected' : ''}>Tier 1 (A1 · 75–130w)</option>
+            <option value="2" ${!existing || existing?.tier === 2 ? 'selected' : ''}>Tier 2 (A2 · 95–155w)</option>
+            <option value="3" ${existing?.tier === 3 ? 'selected' : ''}>Tier 3 (B1 · 160–290w)</option>
+            <option value="4" ${existing?.tier === 4 ? 'selected' : ''}>Tier 4 (B2 · 160–390w)</option>
+            <option value="5" ${existing?.tier === 5 ? 'selected' : ''}>Tier 5 (C1 · 170–540w)</option>
+          </select>
+        </div>
+      </div>
+      <div><label class="field-label">Subtopic</label><input type="text" id="rp-subtopic" value="${esc(existing?.subtopic || '')}" placeholder="e.g. Cloud Architecture"></div>
+      <div><label class="field-label">Passage Body</label><textarea id="rp-body" rows="6" placeholder="Write original passage prose matching the selected tier band…">${esc(existing?.body || '')}</textarea></div>
+      <div style="font-size:13px;font-weight:700;margin-top:6px">Questions (4 required)</div>
+      ${defaultQuestions.slice(0, 4).map((q, idx) => `
+        <div class="card card-2" style="padding:10px;background:var(--color-surface-2)">
+          <div class="grid grid-2" style="gap:6px;margin-bottom:6px">
+            <select data-rp-qtype="${idx}">
+              ${['main_idea', 'detail', 'inference', 'vocab_in_context', 'tf_ng', 'tone_purpose'].map((t) => `<option value="${t}" ${q.type === t ? 'selected' : ''}>${t}</option>`).join('')}
+            </select>
+            <select data-rp-qans="${idx}">
+              ${[0, 1, 2, 3].map((ai) => `<option value="${ai}" ${q.correctIndex === ai ? 'selected' : ''}>Correct: Option ${['A', 'B', 'C', 'D'][ai]}</option>`).join('')}
+            </select>
+          </div>
+          <input type="text" data-rp-qprompt="${idx}" value="${esc(q.prompt || '')}" placeholder="Question ${idx + 1} prompt" style="margin-bottom:6px">
+          <div class="grid grid-2" style="gap:6px;margin-bottom:6px">
+            ${[0, 1, 2, 3].map((oi) => `<input type="text" data-rp-qopt="${idx}-${oi}" value="${esc(q.options?.[oi] || '')}" placeholder="Option ${['A', 'B', 'C', 'D'][oi]}">`).join('')}
+          </div>
+          <input type="text" data-rp-qexp="${idx}" value="${esc(q.explanation || '')}" placeholder="Explanation">
+        </div>
+      `).join('')}
+      <button type="button" class="btn btn-primary" id="rp-save-btn">${isEdit ? 'Save Passage Changes' : 'Create & Approve Passage'}</button>
+    </div>
+  `, () => {
+    $('#rp-save-btn').onclick = async () => {
+      try {
+        const questions = [0, 1, 2, 3].map((idx) => ({
+          type: document.querySelector(`[data-rp-qtype="${idx}"]`).value,
+          prompt: document.querySelector(`[data-rp-qprompt="${idx}"]`).value,
+          options: [0, 1, 2, 3].map((oi) => document.querySelector(`[data-rp-qopt="${idx}-${oi}"]`).value),
+          correctIndex: Number(document.querySelector(`[data-rp-qans="${idx}"]`).value),
+          explanation: document.querySelector(`[data-rp-qexp="${idx}"]`).value,
+        }));
+        const payload = {
+          title: $('#rp-title').value,
+          subtopic: $('#rp-subtopic').value,
+          interestKeys: [$('#rp-interest').value],
+          tier: Number($('#rp-tier').value),
+          body: $('#rp-body').value,
+          questions,
+          status: 'approved',
+          needsReview: false,
+        };
+        if (isEdit) {
+          await Api.readingAdminUpdatePassage(existing._id, payload);
+          toast('Passage updated!');
+        } else {
+          await Api.readingAdminCreatePassage(payload);
+          toast('Passage created & approved!');
+        }
+        closeModal();
+        if (onSave) onSave();
+      } catch (err) {
+        apiError(err);
+      }
+    };
+  }, { maxWidth: '820px', width: '92vw' });
+}
+
+function openAddInterestRealmModal(onAdded) {
+  openModal(`
+    <h3 style="margin-bottom:10px">Extend Interest Taxonomy</h3>
+    <div class="col gap-sm">
+      <div><label class="field-label">Unique Key (slug)</label><input type="text" id="tax-key" placeholder="e.g. robotics-drones"></div>
+      <div><label class="field-label">Display Label</label><input type="text" id="tax-label" placeholder="e.g. Robotics &amp; Drones"></div>
+      <div><label class="field-label">Emoji Icon</label><input type="text" id="tax-icon" value="🤖" maxlength="8"></div>
+      <div><label class="field-label">Description</label><textarea id="tax-desc" rows="2" placeholder="Autonomous systems, sensors, and mechatronics…"></textarea></div>
+      <div><label class="field-label">Keywords (comma-separated, for free-text matching)</label><input type="text" id="tax-keywords" placeholder="robot, drone, sensor, automation"></div>
+      <button type="button" class="btn btn-primary" id="tax-save-btn">Save Interest Realm</button>
+    </div>
+  `, () => {
+    $('#tax-save-btn').onclick = async () => {
+      try {
+        await Api.addTaxonomyInterest({
+          key: $('#tax-key').value,
+          label: $('#tax-label').value,
+          icon: $('#tax-icon').value,
+          description: $('#tax-desc').value,
+          keywords: $('#tax-keywords').value.split(',').map((s) => s.trim()).filter(Boolean),
+        });
+        toast('New interest realm added!');
+        closeModal();
+        if (onAdded) onAdded();
+      } catch (err) { apiError(err); }
+    };
+  }, { maxWidth: '520px', width: '92vw' });
+}
+
+window.openReadingLibraryModal = function (onDone) {
+  openModal(`<div id="modal-reading-lib-host"></div>`, () => {
+    const host = document.getElementById('modal-reading-lib-host');
+    renderReadingLibraryManager(host);
+  }, { maxWidth: '980px', width: '95vw' });
+};
+
