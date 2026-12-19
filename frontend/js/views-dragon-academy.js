@@ -248,6 +248,16 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
     submitting: false,
   };
 
+  const isStudentRole = S.user?.role === 'student';
+  const moduleLevels = S.levelConfig?.modules || {};
+  const isModuleVisible = (dest) => {
+    if (!isStudentRole || !dest) return true;
+    const reqLevel = moduleLevels[dest] || (dest === 'read-aloud' || dest === 'simulator' || dest === 'idioms' || dest === 'peer' ? 'Intermediate' : dest === 'world-stage' || dest === 'debate' ? 'Advanced' : 'Beginner');
+    return typeof canAccessLevel === 'function' ? canAccessLevel(studentLevel, reqLevel) : true;
+  };
+  const visibleMissions = missions.filter((m) => isModuleVisible(m.destination));
+  const visibleKingdoms = DRAGON_KINGDOMS.filter((k) => isModuleVisible(k.destination));
+
   const recommendations = highestTier === 'Advanced' ? [
     { icon: '🎙️', tag: 'World Stage', title: 'TED Global Amphitheater', desc: 'Deliver an executive oratory with real-time rhetorical feedback.', nav: 'world-stage' },
     { icon: '⚔️', tag: 'Debate Arena', title: 'Collegiate Stance Defense', desc: 'Engage in a live rebuttal battle vs Drake on societal automation.', nav: 'debate' },
@@ -260,7 +270,7 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
     { icon: '⚔️', tag: 'Adventure', title: 'Escape Room Chamber #2', desc: 'Solve conditional portal puzzles to escape the dungeon.', nav: 'adventures' },
   ] : [
     { icon: '🏰', tag: 'Grammar Castle', title: 'Tenses & Subject Agreement', desc: 'Master core sentence syntax and avoid common Indian English errors.', nav: 'grammar' },
-    { icon: '🌋', tag: 'Speaking Volcano', title: 'Read Aloud Articulation', desc: 'Read foundational passages aloud with real-time phoneme feedback.', nav: 'read-aloud' },
+    { icon: '🏛️', tag: "Scholar's Citadel", title: 'Personalized Reading', desc: 'Read passages matched to your interests with instant glossary lookup.', nav: 'reading' },
     { icon: '🎯', tag: 'Weak Words Lab', title: 'Daily 5 Word Challenge', desc: 'Pronounce 5 fresh internet-scraped words with their meanings every day.', nav: 'weakwords' },
     { icon: '🕵️', tag: 'Adventure', title: 'English Detective Case #101', desc: 'Detect verb tense errors to solve the campus laboratory alibi.', nav: 'adventures' },
   ];
@@ -451,7 +461,7 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
     </div>
 
     <div class="dragon-missions-grid">
-      ${missions.map((m) => `
+      ${visibleMissions.map((m) => `
         <div class="dragon-mission-card ${m.completed ? 'completed' : ''}">
           <div>
             <div class="mission-top-row">
@@ -515,13 +525,12 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
         </div>
       </div>
 
-      <div class="tier-level-card ${isIntermUnlocked ? '' : 'tier-locked'}" style="--tier-accent:#06B6D4; --tier-glow:rgba(6,182,212,0.35);padding:18px">
+      ${isIntermUnlocked ? `
+      <div class="tier-level-card" style="--tier-accent:#06B6D4; --tier-glow:rgba(6,182,212,0.35);padding:18px">
         <div>
           <div class="tier-badge-row" style="margin-bottom:8px">
             <span class="tier-subtitle" style="font-size:11px;color:#06B6D4">LEVEL 2 · FLAME KEEPER</span>
-            ${isIntermUnlocked
-              ? `<span class="tier-pill-unlocked" style="font-size:10.5px;color:#06B6D4;border-color:#06B6D4"><span>✓</span> UNLOCKED</span>`
-              : `<span class="tier-pill-locked" style="font-size:10.5px"><span>🔒</span> LOCKED</span>`}
+            <span class="tier-pill-unlocked" style="font-size:10.5px;color:#06B6D4;border-color:#06B6D4"><span>✓</span> UNLOCKED</span>
           </div>
           <div class="tier-title-row" style="margin-bottom:4px">
             <span style="font-size:22px">⚡</span>
@@ -541,25 +550,19 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
               <div class="tier-progress-bar-inner" style="width:${challengeLevels?.Intermediate?.percent || 0}%;background:#06B6D4"></div>
             </div>
           </div>
-          ${isIntermUnlocked ? `
-            <button class="btn btn-primary btn-sm w-full" data-nav="adventures" style="background:#06B6D4;border-color:#06B6D4;font-weight:700;font-size:12px">
-              Play Challenges &rarr;
-            </button>
-          ` : `
-            <button class="btn btn-ghost btn-sm w-full" onclick="showLevelLockedModal({ requiredLevel: 'Intermediate', currentLevel: '${studentLevel}', moduleName: 'Flame Keeper Challenges' })" style="font-size:11px;color:#EF4444;font-weight:600;text-align:center;padding:4px 0;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3)">
-              🔒 Requires Flame Keeper (Intermediate) rank
-            </button>
-          `}
+          <button class="btn btn-primary btn-sm w-full" data-nav="adventures" style="background:#06B6D4;border-color:#06B6D4;font-weight:700;font-size:12px">
+            Play Challenges &rarr;
+          </button>
         </div>
       </div>
+      ` : ''}
 
-      <div class="tier-level-card ${isAdvUnlocked ? '' : 'tier-locked'}" style="--tier-accent:#8B5CF6; --tier-glow:rgba(139,92,246,0.35);padding:18px">
+      ${isAdvUnlocked ? `
+      <div class="tier-level-card" style="--tier-accent:#8B5CF6; --tier-glow:rgba(139,92,246,0.35);padding:18px">
         <div>
           <div class="tier-badge-row" style="margin-bottom:8px">
             <span class="tier-subtitle" style="font-size:11px;color:#8B5CF6">LEVEL 3 · SKY GUARDIAN</span>
-            ${isAdvUnlocked
-              ? `<span class="tier-pill-unlocked" style="font-size:10.5px;color:#8B5CF6;border-color:#8B5CF6"><span>✓</span> UNLOCKED</span>`
-              : `<span class="tier-pill-locked" style="font-size:10.5px"><span>🔒</span> LOCKED</span>`}
+            <span class="tier-pill-unlocked" style="font-size:10.5px;color:#8B5CF6;border-color:#8B5CF6"><span>✓</span> UNLOCKED</span>
           </div>
           <div class="tier-title-row" style="margin-bottom:4px">
             <span style="font-size:22px">🔥</span>
@@ -579,17 +582,12 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
               <div class="tier-progress-bar-inner" style="width:${challengeLevels?.Advanced?.percent || 0}%;background:#8B5CF6"></div>
             </div>
           </div>
-          ${isAdvUnlocked ? `
-            <button class="btn btn-primary btn-sm w-full" data-nav="adventures" style="background:#8B5CF6;border-color:#8B5CF6;font-weight:700;font-size:12px">
-              Play Challenges &rarr;
-            </button>
-          ` : `
-            <button class="btn btn-ghost btn-sm w-full" onclick="showLevelLockedModal({ requiredLevel: 'Advanced', currentLevel: '${studentLevel}', moduleName: 'Sky Guardian Challenges' })" style="font-size:11px;color:#EF4444;font-weight:600;text-align:center;padding:4px 0;background:rgba(239,68,68,0.1);border:1px solid rgba(239,68,68,0.3)">
-              🔒 Requires Sky Guardian (Advanced) rank
-            </button>
-          `}
+          <button class="btn btn-primary btn-sm w-full" data-nav="adventures" style="background:#8B5CF6;border-color:#8B5CF6;font-weight:700;font-size:12px">
+            Play Challenges &rarr;
+          </button>
         </div>
       </div>
+      ` : ''}
     </div>
 
     <!-- DAILY LEVEL-ADAPTED LEARNING RECOMMENDATIONS -->
@@ -626,7 +624,7 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
     </div>
 
     <div class="dragon-kingdoms-grid">
-      ${DRAGON_KINGDOMS.map((k) => `
+      ${visibleKingdoms.map((k) => `
         <div class="kingdom-portal-card" data-nav="${k.destination}" style="--kingdom-color:${k.color}; --kingdom-soft:${k.soft}; --kingdom-glow:${k.glow}">
           <div>
             <div class="kingdom-header">
@@ -1399,17 +1397,14 @@ VIEW_RENDERERS['kingdoms'] = async (mount) => {
     </div>
 
     <div class="dragon-kingdoms-grid" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr))">
-      ${DRAGON_KINGDOMS.map((k) => {
-        const reqLevel = modules[k.destination] || (k.destination === 'read-aloud' || k.destination === 'simulator' ? 'Intermediate' : 'Beginner');
-        const isLocked = S.user?.role === 'student' && typeof canAccessLevel === 'function' && !canAccessLevel(userLevel, reqLevel);
+      ${DRAGON_KINGDOMS.filter((k) => {
+        const reqLevel = modules[k.destination] || (k.destination === 'read-aloud' || k.destination === 'simulator' || k.destination === 'idioms' || k.destination === 'peer' ? 'Intermediate' : k.destination === 'world-stage' || k.destination === 'debate' ? 'Advanced' : 'Beginner');
+        return S.user?.role !== 'student' || typeof canAccessLevel !== 'function' || canAccessLevel(userLevel, reqLevel);
+      }).map((k) => {
+        const reqLevel = modules[k.destination] || (k.destination === 'read-aloud' || k.destination === 'simulator' || k.destination === 'idioms' || k.destination === 'peer' ? 'Intermediate' : k.destination === 'world-stage' || k.destination === 'debate' ? 'Advanced' : 'Beginner');
 
         return `
-        <div class="kingdom-portal-card ${isLocked ? 'is-locked' : ''}" data-nav="${k.destination}" data-locked="${isLocked ? 'true' : 'false'}" data-minlevel="${reqLevel}" data-name="${esc(k.name)}" style="--kingdom-color:${k.color}; --kingdom-soft:${k.soft}; --kingdom-glow:${k.glow}; padding:26px; position:relative; ${isLocked ? 'opacity:0.8; filter:grayscale(0.35);' : ''}">
-          ${isLocked ? `
-            <div style="position:absolute;top:18px;right:18px;display:flex;align-items:center;gap:5px;background:rgba(239,68,68,0.18);border:1px solid rgba(239,68,68,0.4);color:#EF4444;border-radius:20px;padding:3px 9px;font-size:10px;font-weight:800;letter-spacing:0.04em">
-              <span>🔒</span> <span>Requires ${reqLevel}</span>
-            </div>
-          ` : ''}
+        <div class="kingdom-portal-card" data-nav="${k.destination}" data-locked="false" data-minlevel="${reqLevel}" data-name="${esc(k.name)}" style="--kingdom-color:${k.color}; --kingdom-soft:${k.soft}; --kingdom-glow:${k.glow}; padding:26px; position:relative;">
           <div>
             <div class="kingdom-header" style="margin-bottom:16px">
               <div class="kingdom-icon-crest" style="width:54px;height:54px;font-size:30px">${k.icon}</div>
@@ -1424,8 +1419,8 @@ VIEW_RENDERERS['kingdoms'] = async (mount) => {
               ${k.activities.map((act) => `<span class="kingdom-activity-pill" style="padding:4px 10px;font-size:12px">${act}</span>`).join('')}
             </div>
           </div>
-          <button class="kingdom-btn" style="padding:12px 18px;font-size:14px; ${isLocked ? 'background:var(--color-surface-2);color:var(--cream-dim);border:1px solid var(--line);' : ''}">
-            ${isLocked ? `Locked Chamber 🔒` : `${k.actionText} <span>&rarr;</span>`}
+          <button class="kingdom-btn" style="padding:12px 18px;font-size:14px;">
+            ${k.actionText} <span>&rarr;</span>
           </button>
         </div>
       `;}).join('')}
@@ -1902,9 +1897,25 @@ VIEW_RENDERERS['adventures'] = async (mount) => {
     },
   ];
 
-  // Calculate per-level metrics
-  levelsConfig.forEach((cfg) => {
-    const list = CHALLENGE_CATALOG.filter((c) => c.level === cfg.level);
+  const isStudentRole = S.user?.role === 'student';
+  const advUserLevel = (S.user && typeof getStudentLevel === 'function') ? getStudentLevel(S.user) : 'Beginner';
+  const advModuleLevels = S.levelConfig?.modules || {};
+  const isAdvDestAllowed = (dest) => {
+    if (!isStudentRole || !dest) return true;
+    const reqLevel = advModuleLevels[dest] || (dest === 'read-aloud' || dest === 'simulator' || dest === 'idioms' || dest === 'peer' ? 'Intermediate' : dest === 'world-stage' || dest === 'debate' ? 'Advanced' : 'Beginner');
+    return typeof canAccessLevel === 'function' ? canAccessLevel(advUserLevel, reqLevel) : unlockedLevels.includes(reqLevel);
+  };
+  const visibleCatalog = CHALLENGE_CATALOG.filter((c) => unlockedLevels.includes(c.level) && isAdvDestAllowed(c.destination));
+  if (activeTierFilter !== 'all' && !unlockedLevels.includes(activeTierFilter)) {
+    activeTierFilter = 'all';
+  }
+
+  // Only show unlocked tier cards
+  const visibleLevelsConfig = levelsConfig.filter((lvl) => lvl.unlocked);
+
+  // Calculate per-level metrics from visible challenges
+  visibleLevelsConfig.forEach((cfg) => {
+    const list = visibleCatalog.filter((c) => c.level === cfg.level);
     const done = list.filter((c) => completedIds.has(c.id)).length;
     cfg.total = list.length;
     cfg.completed = done;
@@ -1924,9 +1935,9 @@ VIEW_RENDERERS['adventures'] = async (mount) => {
       </p>
     </div>
 
-    <!-- 3 VISUALLY DISTINCT LEVEL SECTIONS (HERO TIERS) -->
+    <!-- VISUALLY DISTINCT UNLOCKED LEVEL SECTIONS -->
     <div class="dragon-levels-grid">
-      ${levelsConfig.map((lvl) => `
+      ${visibleLevelsConfig.map((lvl) => `
         <div class="tier-level-card ${lvl.unlocked ? '' : 'tier-locked'}" style="--tier-accent:${lvl.accent}; --tier-glow:${lvl.glow}">
           <div>
             <div class="tier-badge-row">
@@ -1979,20 +1990,16 @@ VIEW_RENDERERS['adventures'] = async (mount) => {
     <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:14px">
       <h2 style="font-size:20px;font-weight:800;margin:0">Available Challenges</h2>
       <div class="challenge-filter-tabs" id="challenge-filter-root">
-        <button class="challenge-filter-btn ${activeTierFilter === 'all' ? 'active' : ''}" data-filter="all">All (${CHALLENGE_CATALOG.length})</button>
-        <button class="challenge-filter-btn ${activeTierFilter === 'Beginner' ? 'active' : ''}" data-filter="Beginner">Beginner (${CHALLENGE_CATALOG.filter(c => c.level === 'Beginner').length})</button>
-        <button class="challenge-filter-btn ${activeTierFilter === 'Intermediate' ? 'active' : ''}" data-filter="Intermediate">
-          ${unlockedLevels.includes('Intermediate') ? '' : '🔒 '}Intermediate (${CHALLENGE_CATALOG.filter(c => c.level === 'Intermediate').length})
-        </button>
-        <button class="challenge-filter-btn ${activeTierFilter === 'Advanced' ? 'active' : ''}" data-filter="Advanced">
-          ${unlockedLevels.includes('Advanced') ? '' : '🔒 '}Advanced (${CHALLENGE_CATALOG.filter(c => c.level === 'Advanced').length})
-        </button>
+        <button class="challenge-filter-btn ${activeTierFilter === 'all' ? 'active' : ''}" data-filter="all">All (${visibleCatalog.length})</button>
+        ${visibleLevelsConfig.map((lvl) => `
+          <button class="challenge-filter-btn ${activeTierFilter === lvl.level ? 'active' : ''}" data-filter="${lvl.level}">${lvl.level} (${visibleCatalog.filter(c => c.level === lvl.level).length})</button>
+        `).join('')}
       </div>
     </div>
 
     <!-- CHALLENGES GRID -->
     <div class="dragon-kingdoms-grid" style="grid-template-columns:repeat(auto-fit, minmax(310px, 1fr))" id="challenge-cards-grid">
-      ${CHALLENGE_CATALOG
+      ${visibleCatalog
         .filter((c) => activeTierFilter === 'all' || c.level === activeTierFilter)
         .map((c) => {
           const isTierUnlocked = unlockedLevels.includes(c.level);

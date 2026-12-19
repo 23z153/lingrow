@@ -68,6 +68,7 @@ router.get('/dragon', requireAuth, async (req, res) => {
     if (totalWords >= 20) await maybeAwardBadge(user, 'vocabulary_master');
     if (totalSpeaking >= 5) await maybeAwardBadge(user, 'speaking_warrior');
 
+    const isBeginnerOnly = user.role === 'student' && (user.level || 'Beginner') === 'Beginner';
     const missions = [
       {
         id: 'vocab',
@@ -93,14 +94,18 @@ router.get('/dragon', requireAuth, async (req, res) => {
       },
       {
         id: 'speaking',
-        title: 'Voice of the Flame in Speaking Volcano',
-        description: 'Practice speaking aloud in Read Aloud, World Stage, or Weak Words',
+        title: isBeginnerOnly ? 'Voice of the Flame in Weak Words Lab' : 'Voice of the Flame in Speaking Volcano',
+        description: isBeginnerOnly
+          ? 'Practice pronouncing daily words in Weak Words Lab'
+          : (user.level === 'Intermediate'
+            ? 'Practice speaking aloud in Read Aloud or Weak Words'
+            : 'Practice speaking aloud in Read Aloud, World Stage, or Weak Words'),
         category: 'Speaking',
         target: 1,
         current: Math.min(1, totalSpeaking),
         completed: totalSpeaking >= 1,
         rewardXp: 25,
-        destination: 'read-aloud',
+        destination: isBeginnerOnly ? 'weakwords' : 'read-aloud',
       },
       {
         id: 'listening',

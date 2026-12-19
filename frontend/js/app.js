@@ -157,6 +157,7 @@ function renderLogin(){
       <div class="demo-note" style="font-size:12px;line-height:1.6">
         <b style="color:var(--cream)">Quick Demo Logins</b> (password: <code>password123</code>):<br/>
         <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">
+          <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="student.c@lingrow.demo" data-role="student" style="font-size:11px;padding:3px 8px">student.c (Beginner)</button>
           <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="student2@lingrow.demo" data-role="student" style="font-size:11px;padding:3px 8px">student2 (Intermediate)</button>
           <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="student@lingrow.demo" data-role="student" style="font-size:11px;padding:3px 8px">student (Advanced)</button>
           <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="teacher@lingrow.demo" data-role="teacher" style="font-size:11px;padding:3px 8px">teacher</button>
@@ -438,7 +439,7 @@ const NAV = {
       {id:'idioms', label:'Idioms & Phrasal Grove', icon:'feather', minLevel:'Intermediate', badge:'NEW'},
       {id:'grammar', label:'Grammar Castle', icon:'edit', minLevel:'Beginner'},
       {id:'vocabulary', label:'Vocabulary Forest', icon:'book', minLevel:'Beginner'},
-      {id:'read-aloud', label:'Speaking Volcano (Read Aloud)', icon:'mic', minLevel:'Beginner'},
+      {id:'read-aloud', label:'Speaking Volcano (Read Aloud)', icon:'mic', minLevel:'Intermediate'},
       {id:'listening', label:'Listening Ocean', icon:'headphones', minLevel:'Beginner'},
       {id:'reading', label:"Scholar's Citadel", icon:'library', minLevel:'Beginner'},
       {id:'situational', label:'Conversation Village', icon:'message', minLevel:'Beginner'},
@@ -540,19 +541,21 @@ function renderShell(){
     'debate': 'arena',
   };
 
-  // Build realm navigation with biome indicators and locked rune states
-  const roleNav = NAV[role].map(g => {
-    if (role !== 'student') return g;
-    return {
-      ...g,
-      items: g.items.map(it => {
-        const minLevel = (S.levelConfig?.modules && S.levelConfig.modules[it.id]) || it.minLevel || 'Beginner';
-        const isLocked = !canAccessLevel(userLevel, minLevel);
-        const biome = BIOME_MAP[it.id] || '';
-        return { ...it, minLevel, isLocked, biome };
-      })
-    };
-  });
+  // Build realm navigation with biome indicators — hide modules above the student's tier
+  const roleNav = NAV[role]
+    .map(g => {
+      if (role !== 'student') return g;
+      const visibleItems = g.items
+        .map(it => {
+          const minLevel = (S.levelConfig?.modules && S.levelConfig.modules[it.id]) || it.minLevel || 'Beginner';
+          const isLocked = !canAccessLevel(userLevel, minLevel);
+          const biome = BIOME_MAP[it.id] || '';
+          return { ...it, minLevel, isLocked, biome };
+        })
+        .filter(it => !it.isLocked);
+      return { ...g, items: visibleItems };
+    })
+    .filter(g => role !== 'student' || g.items.length > 0);
 
   sidebar.innerHTML = `
     <div class="sidebar-header row" style="justify-content:space-between;align-items:center;width:100%;margin-bottom:8px">
