@@ -1,5 +1,6 @@
 const router = require('express').Router();
 const crypto = require('crypto');
+const mongoose = require('mongoose');
 const { requireAuth } = require('../middleware/auth');
 const { requireMinXP } = require('../middleware/levelGate');
 const PeerSession = require('../models/PeerSession');
@@ -43,9 +44,15 @@ router.post('/queue/leave', requireAuth, (req, res) => {
   res.json({ left: true });
 });
 
+function isParticipant(session, userId) {
+  return (session.participants || []).some((p) => String(p._id || p) === String(userId));
+}
+
 router.post('/sessions/:id/end', requireAuth, async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Session not found' });
   const session = await PeerSession.findById(req.params.id);
   if (!session) return res.status(404).json({ error: 'Session not found' });
+  if (!isParticipant(session, req.user._id)) return res.status(403).json({ error: 'Not a participant in this session' });
   session.status = 'ended';
   session.endedAt = new Date();
   session.durationSeconds = session.startedAt ? Math.round((session.endedAt - session.startedAt) / 1000) : 0;
@@ -54,9 +61,11 @@ router.post('/sessions/:id/end', requireAuth, async (req, res) => {
 });
 
 router.post('/sessions/:id/rate', requireAuth, async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'Session not found' });
   const { score, comment } = req.body;
   const session = await PeerSession.findById(req.params.id);
   if (!session) return res.status(404).json({ error: 'Session not found' });
+  if (!isParticipant(session, req.user._id)) return res.status(403).json({ error: 'Not a participant in this session' });
   session.ratings.push({ from: req.user._id, score, comment });
   await session.save();
   res.json({ session });

@@ -1,4 +1,5 @@
 const router = require('express').Router();
+const mongoose = require('mongoose');
 const { requireAuth, requireRole } = require('../middleware/auth');
 const User = require('../models/User');
 const Passage = require('../models/Passage');
@@ -320,7 +321,7 @@ router.put('/grammar-topics/:id', async (req, res) => {
     const topic = await GrammarTopic.findByIdAndUpdate(
       req.params.id,
       { title, category, level, description, ruleSummary, videoUrl },
-      { new: true, runValidators: true }
+      { returnDocument: 'after', runValidators: true }
     );
     if (!topic) return res.status(404).json({ error: 'Topic not found' });
     invalidateTopicCache();
@@ -584,13 +585,15 @@ router.patch('/users/:id', async (req, res) => {
 });
 
 router.patch('/users/:id/status', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'User not found' });
   const { status } = req.body;
-  const user = await User.findByIdAndUpdate(req.params.id, { status }, { new: true }).select('-passwordHash');
+  const user = await User.findByIdAndUpdate(req.params.id, { status }, { returnDocument: 'after' }).select('-passwordHash');
   if (!user) return res.status(404).json({ error: 'User not found' });
   res.json(user.toSafeJSON());
 });
 
 router.delete('/users/:id', async (req, res) => {
+  if (!mongoose.Types.ObjectId.isValid(req.params.id)) return res.status(404).json({ error: 'User not found' });
   await User.findByIdAndDelete(req.params.id);
   res.json({ deleted: true });
 });

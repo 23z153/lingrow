@@ -198,8 +198,14 @@ async function answerQuestion({
     }
 
     const fastModel = process.env.FAST_MODEL || process.env.PRIMARY_MODEL || DEFAULT_FAST_MODEL;
-    const draftModel = process.env.DRAFT_MODEL || process.env.PRIMARY_MODEL || DEFAULT_DRAFT_MODEL;
-    const verifierModel = process.env.VERIFIER_MODEL || DEFAULT_VERIFIER_MODEL;
+    let draftModel = process.env.DRAFT_MODEL || process.env.PRIMARY_MODEL || DEFAULT_DRAFT_MODEL;
+    let verifierModel = process.env.VERIFIER_MODEL || DEFAULT_VERIFIER_MODEL;
+    // Availability guard (Phase 12 DEF-4): if the configured draft/verifier
+    // model is not installed, fall back to the installed fast model instead
+    // of failing the whole lane into the generic neural fallback.
+    const installedNames = new Set(models.map((m) => String(m.name).toLowerCase()));
+    if (installedNames.size && !installedNames.has(String(draftModel).toLowerCase())) draftModel = fastModel;
+    if (installedNames.size && !installedNames.has(String(verifierModel).toLowerCase())) verifierModel = fastModel;
 
     // Helper: format recent conversation history
     const recentHistory = conversationHistory.slice(-4).map((h) => ({
@@ -278,9 +284,13 @@ async function answerQuestion({
     // LANE 2: Grammar Analysis Pipeline (Section 4)
     // =========================================================================
     if (intent.isGrammarAnalysis) {
-      const gecReport = await detectGrammarErrors(question);
+      // Correction requests usually quote the student's sentence; run the
+      // deterministic detector on the quoted text, not the instruction.
+      const quotedSentence = (question.match(/["“]([^"”]{3,})["”]/) || [])[1]?.trim() || null;
+      const gecReport = await detectGrammarErrors(quotedSentence || question);
+      const meaningfulErrors = (gecReport.errors || []).filter((e) => e.category !== 'Capitalization');
 
-      if (!gecReport.hasErrors || gecReport.errors.length === 0) {
+      if (meaningfulErrors.length === 0 && !quotedSentence) {
         const reply = `Your sentence "${question}" is grammatically correct and natural! Keep up the great communication.`;
         if (typeof onToken === 'function') {
           onToken(reply);
@@ -320,8 +330,15 @@ async function answerQuestion({
         };
       }
 
+      // The deterministic detector cannot judge quoted sentences beyond its
+      // rules (e.g. subject-verb agreement): fall through to Lane 3
+      // (draft + verifier, with conversation history) instead of falsely
+      // declaring the sentence correct.
+      if (meaningfulErrors.length === 0) {
+        // fall through to Lane 3 below
+      } else {
       // Small model explains pre-identified errors (does not re-detect, skips verify loop)
-      const explainerPrompt = buildGrammarExplainerPrompt(question, gecReport.errors, gecReport.correctedText);
+      const explainerPrompt = buildGrammarExplainerPrompt(quotedSentence || question, gecReport.errors, gecReport.correctedText);
       const res = typeof onToken === 'function'
         ? await streamChatCompletion({
             model: fastModel,
@@ -371,6 +388,7 @@ async function answerQuestion({
         latencyMs,
         liveWebDataUsed: false,
       };
+      } // end meaningful-errors explainer branch
     }
 
     // =========================================================================

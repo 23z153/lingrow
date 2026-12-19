@@ -508,17 +508,17 @@
 
             <div>
               <label class="field-label">Exam Title *</label>
-              <input class="input" type="text" id="exb-title" value="${esc(state.title)}" placeholder="e.g., Midterm Grammar &amp; Syntax Exam" maxlength="200" />
+              <input class="input" type="text" id="exb-title" value="${esc(state.title)}" placeholder="e.g., Midterm Grammar &amp; Syntax Exam" maxlength="200"  aria-label="Title" />
             </div>
 
             <div>
               <label class="field-label">Instructions for Students</label>
-              <textarea class="input" id="exb-instructions" rows="4" placeholder="Explain exam rules, marking scheme, or allowed materials…">${esc(state.instructions)}</textarea>
+              <textarea class="input" id="exb-instructions" rows="4" placeholder="Explain exam rules, marking scheme, or allowed materials…" aria-label="Instructions">${esc(state.instructions)}</textarea>
             </div>
 
             <div>
               <label class="field-label">Target Audience</label>
-              <select class="input" id="exb-target-type">
+              <select class="input" id="exb-target-type" aria-label="Target type">
                 <option value="all" ${state.targetType === 'all' ? 'selected' : ''}>All Students</option>
                 <option value="classes" ${state.targetType === 'classes' ? 'selected' : ''}>Specific Classes</option>
                 <option value="students" ${state.targetType === 'students' ? 'selected' : ''}>Selected Students</option>
@@ -544,7 +544,7 @@
 
             <div id="exb-students-panel" style="display:${state.targetType === 'students' || state.targetType === 'mixed' ? 'block' : 'none'}">
               <div class="field-label">Selected Students (${state.studentIds.size})</div>
-              <input class="input" type="search" id="exb-student-search" value="${esc(studentSearch)}" placeholder="Search student name, email or class…" style="margin-bottom:8px" />
+              <input class="input" type="search" id="exb-student-search" value="${esc(studentSearch)}" placeholder="Search student name, email or class…" style="margin-bottom:8px"  aria-label="Student search" />
               <div class="exam-student-picker">
                 ${
                   filteredStudents.length
@@ -584,19 +584,19 @@
             <div class="grid grid-2 gap-md">
               <div>
                 <label class="field-label">Duration (minutes) *</label>
-                <input class="input" type="number" id="exb-duration" min="1" max="300" value="${state.durationMinutes}" />
+                <input class="input" type="number" id="exb-duration" min="1" max="300" value="${state.durationMinutes}"  aria-label="Duration" />
               </div>
               <div>
                 <label class="field-label">Pass Mark (% optional)</label>
-                <input class="input" type="number" id="exb-passmark" min="0" max="100" placeholder="e.g., 50" value="${esc(state.passMark)}" />
+                <input class="input" type="number" id="exb-passmark" min="0" max="100" placeholder="e.g., 50" value="${esc(state.passMark)}"  aria-label="Passmark" />
               </div>
               <div>
                 <label class="field-label">Default Marks per Question</label>
-                <input class="input" type="number" id="exb-default-marks" min="0.25" step="0.25" value="${state.defaultMarksPerQuestion}" />
+                <input class="input" type="number" id="exb-default-marks" min="0.25" step="0.25" value="${state.defaultMarksPerQuestion}"  aria-label="Default marks" />
               </div>
               <div>
                 <label class="field-label">Question Display Mode</label>
-                <select class="input" id="exb-one-at-a-time">
+                <select class="input" id="exb-one-at-a-time" aria-label="One at a time">
                   <option value="true" ${state.showOneAtATime ? 'selected' : ''}>One question at a time</option>
                   <option value="false" ${!state.showOneAtATime ? 'selected' : ''}>Full question list</option>
                 </select>
@@ -612,7 +612,7 @@
                 </label>
                 <div id="exb-neg-wrap" style="display:${state.negEnabled ? 'block' : 'none'}">
                   <label class="field-label">Penalty subtracted per wrong answer</label>
-                  <input class="input" type="number" id="exb-neg-penalty" min="0" step="0.25" value="${state.negPenalty}" />
+                  <input class="input" type="number" id="exb-neg-penalty" min="0" step="0.25" value="${state.negPenalty}"  aria-label="Neg penalty" />
                 </div>
                 <label class="exam-toggle-row">
                   <input type="checkbox" id="exb-shuffle-q" ${state.shuffleQuestions ? 'checked' : ''} />
@@ -636,19 +636,19 @@
                 <div class="eyebrow">ACCESS &amp; RESULT RELEASE</div>
                 <div>
                   <label class="field-label">Late-Join Policy</label>
-                  <select class="input" id="exb-late-mode">
+                  <select class="input" id="exb-late-mode" aria-label="Late mode">
                     <option value="full_capped" ${state.lateJoinMode === 'full_capped' ? 'selected' : ''}>Full duration capped at exam end</option>
                     <option value="strict_window" ${state.lateJoinMode === 'strict_window' ? 'selected' : ''}>Strict window (block late join after X min)</option>
                   </select>
                 </div>
                 <div id="exb-late-window-wrap" style="display:${state.lateJoinMode === 'strict_window' ? 'block' : 'none'}">
                   <label class="field-label">Allowed Late-Join Window (minutes)</label>
-                  <input class="input" type="number" id="exb-late-window" min="1" value="${state.lateJoinWindow}" />
+                  <input class="input" type="number" id="exb-late-window" min="1" value="${state.lateJoinWindow}"  aria-label="Late window" />
                 </div>
 
                 <div>
                   <label class="field-label">Results Release Policy</label>
-                  <select class="input" id="exb-results-mode">
+                  <select class="input" id="exb-results-mode" aria-label="Results mode">
                     <option value="immediate" ${state.resultsMode === 'immediate' ? 'selected' : ''}>Immediate (right after student submits)</option>
                     <option value="after_close" ${state.resultsMode === 'after_close' ? 'selected' : ''}>After exam closes (all students together)</option>
                     <option value="scheduled" ${state.resultsMode === 'scheduled' ? 'selected' : ''}>Scheduled date &amp; time</option>
@@ -657,7 +657,7 @@
                 </div>
                 <div id="exb-results-date-wrap" style="display:${state.resultsMode === 'scheduled' ? 'block' : 'none'}">
                   <label class="field-label">Results Release Date/Time</label>
-                  <input class="input" type="datetime-local" id="exb-results-release-at" value="${esc(state.resultsReleaseAt)}" />
+                  <input class="input" type="datetime-local" id="exb-results-release-at" value="${esc(state.resultsReleaseAt)}"  aria-label="Results release at" />
                 </div>
               </div>
             </div>
@@ -687,11 +687,11 @@
           <div class="col gap-md">
             <div class="card col gap-sm">
               <div class="eyebrow">STEP 3 OF 4 &middot; GRAMMAR BANK SLOTS (243 TOPICS)</div>
-              <input class="input" type="search" id="exb-topic-search" value="${esc(topicSearch)}" placeholder="Search topic by number or name (e.g., 12, Tense, Conditional)…" />
+              <input class="input" type="search" id="exb-topic-search" value="${esc(topicSearch)}" placeholder="Search topic by number or name (e.g., 12, Tense, Conditional)…"  aria-label="Topic search" />
               <div class="exam-bank-row">
                 <div style="flex:1;min-width:240px">
                   <label class="field-label">Grammar Topic</label>
-                  <select class="input" id="exb-topic-select">
+                  <select class="input" id="exb-topic-select" aria-label="Topic select">
                     ${filteredTopics
                       .map(
                         (t) =>
@@ -702,11 +702,11 @@
                 </div>
                 <div style="width:110px">
                   <label class="field-label">Count (N)</label>
-                  <input class="input" type="number" id="exb-bank-count" min="1" max="50" value="3" />
+                  <input class="input" type="number" id="exb-bank-count" min="1" max="50" value="3"  aria-label="Bank count" />
                 </div>
                 <div style="width:110px">
                   <label class="field-label">Marks Each</label>
-                  <input class="input" type="number" id="exb-bank-marks" min="0" step="0.25" value="${state.defaultMarksPerQuestion}" />
+                  <input class="input" type="number" id="exb-bank-marks" min="0" step="0.25" value="${state.defaultMarksPerQuestion}"  aria-label="Bank marks" />
                 </div>
                 <button type="button" class="btn btn-primary" id="exb-add-bank-btn" style="height:44px">${ICONS.plus} Draw &amp; Add</button>
               </div>
@@ -745,7 +745,7 @@
                             </div>
                             <div class="row gap-xs" style="align-items:center">
                               <label style="font-size:12px" class="muted">Marks</label>
-                              <input type="number" class="input exb-slot-marks" data-slot-idx="${idx}" min="0" step="0.25" value="${q.marks ?? 1}" style="width:76px;min-height:34px;padding:4px 8px;font-size:13px" />
+                              <input type="number" class="input exb-slot-marks" data-slot-idx="${idx}" min="0" step="0.25" value="${q.marks ?? 1}" style="width:76px;min-height:34px;padding:4px 8px;font-size:13px"  aria-label="Marks" />
                               ${
                                 q.sourceType === 'bank'
                                   ? `<button type="button" class="btn btn-ghost btn-sm" data-reroll="${idx}" title="Draw another question from this topic">${ICONS.refresh} Re-roll</button>`
@@ -827,7 +827,7 @@
               <div class="row gap-sm" style="align-items:flex-end;flex-wrap:wrap">
                 <div style="flex:1;min-width:240px">
                   <label class="field-label">Schedule Auto-Start Date &amp; Time</label>
-                  <input class="input" type="datetime-local" id="exb-scheduled-start" value="${esc(state.scheduledStartAt)}" />
+                  <input class="input" type="datetime-local" id="exb-scheduled-start" value="${esc(state.scheduledStartAt)}"  aria-label="Scheduled start" />
                 </div>
                 <button type="button" class="btn btn-secondary" id="exb-schedule-btn" style="height:44px">Schedule Exam</button>
               </div>
@@ -1008,32 +1008,32 @@
             <form id="exb-custom-modal-form" class="col gap-sm">
               <div>
                 <label class="field-label">Question Text *</label>
-                <textarea class="input" id="exb-cq-text" rows="3" placeholder="Enter MCQ prompt…">${esc(existing?.text || '')}</textarea>
+                <textarea class="input" id="exb-cq-text" rows="3" placeholder="Enter MCQ prompt…" aria-label="Cq text">${esc(existing?.text || '')}</textarea>
               </div>
 
               <div class="grid grid-2 gap-sm">
                 <div>
                   <label class="field-label">Option A *</label>
-                  <input class="input" type="text" id="exb-cq-opt0" value="${esc(existing?.options?.[0] || '')}" placeholder="Option A" />
+                  <input class="input" type="text" id="exb-cq-opt0" value="${esc(existing?.options?.[0] || '')}" placeholder="Option A"  aria-label="Cq opt0" />
                 </div>
                 <div>
                   <label class="field-label">Option B *</label>
-                  <input class="input" type="text" id="exb-cq-opt1" value="${esc(existing?.options?.[1] || '')}" placeholder="Option B" />
+                  <input class="input" type="text" id="exb-cq-opt1" value="${esc(existing?.options?.[1] || '')}" placeholder="Option B"  aria-label="Cq opt1" />
                 </div>
                 <div>
                   <label class="field-label">Option C *</label>
-                  <input class="input" type="text" id="exb-cq-opt2" value="${esc(existing?.options?.[2] || '')}" placeholder="Option C" />
+                  <input class="input" type="text" id="exb-cq-opt2" value="${esc(existing?.options?.[2] || '')}" placeholder="Option C"  aria-label="Cq opt2" />
                 </div>
                 <div>
                   <label class="field-label">Option D *</label>
-                  <input class="input" type="text" id="exb-cq-opt3" value="${esc(existing?.options?.[3] || '')}" placeholder="Option D" />
+                  <input class="input" type="text" id="exb-cq-opt3" value="${esc(existing?.options?.[3] || '')}" placeholder="Option D"  aria-label="Cq opt3" />
                 </div>
               </div>
 
               <div class="grid grid-2 gap-sm">
                 <div>
                   <label class="field-label">Correct Answer (Required) *</label>
-                  <select class="input" id="exb-cq-correct">
+                  <select class="input" id="exb-cq-correct" aria-label="Cq correct">
                     <option value="">-- Select Correct Option --</option>
                     <option value="0" ${existing?.correctIndex === 0 ? 'selected' : ''}>Option A</option>
                     <option value="1" ${existing?.correctIndex === 1 ? 'selected' : ''}>Option B</option>
@@ -1043,13 +1043,13 @@
                 </div>
                 <div>
                   <label class="field-label">Marks</label>
-                  <input class="input" type="number" id="exb-cq-marks" min="0" step="0.25" value="${existing ? existing.marks : state.defaultMarksPerQuestion}" />
+                  <input class="input" type="number" id="exb-cq-marks" min="0" step="0.25" value="${existing ? existing.marks : state.defaultMarksPerQuestion}"  aria-label="Cq marks" />
                 </div>
               </div>
 
               <div>
                 <label class="field-label">Explanation (Optional — shown after results release)</label>
-                <input class="input" type="text" id="exb-cq-exp" value="${esc(existing?.explanation || '')}" placeholder="Why is this option correct?" />
+                <input class="input" type="text" id="exb-cq-exp" value="${esc(existing?.explanation || '')}" placeholder="Why is this option correct?"  aria-label="Cq exp" />
               </div>
 
               <div class="row gap-sm" style="justify-content:flex-end;margin-top:8px">

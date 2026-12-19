@@ -126,7 +126,7 @@ function renderIdiomsGrove(mount, allExpressions, stats, groupedVerbs) {
 
             <!-- Search Bar -->
             <div style="flex: 1; min-width: 200px; max-width: 320px;">
-              <input type="text" id="idiom-search-input" class="input input-sm" placeholder="Search expression, meaning..." value="${escapeHtml(currentFilter.search)}" style="width: 100%; border-radius: 20px;">
+              <input type="text" id="idiom-search-input" class="input input-sm" placeholder="Search expression, meaning..." value="${escapeHtml(currentFilter.search)}" style="width: 100%; border-radius: 20px;" aria-label="Search expression, meaning">
             </div>
           </div>
 
@@ -683,7 +683,7 @@ function renderIdiomsGrove(mount, allExpressions, stats, groupedVerbs) {
             <div style="font-size: 14px; color: var(--gold); font-weight: 600; padding: 8px 12px; background: rgba(0,0,0,0.25); border-radius: 6px;">
               "${escapeHtml(rewrite.plainSentence || '')}"
             </div>
-            <textarea id="input-rewrite" class="input" rows="2" placeholder="Type your rewritten sentence here..." style="font-size: 13px;">${escapeHtml(rewriteAnswer)}</textarea>
+            <textarea id="input-rewrite" class="input" rows="2" placeholder="Type your rewritten sentence here..." style="font-size: 13px;" aria-label="Rewritten sentence">${escapeHtml(rewriteAnswer)}</textarea>
             ${rewrite.hint ? `<div style="font-size: 11px; color: var(--cream-faint);">💡 Hint: ${escapeHtml(rewrite.hint)}</div>` : ''}
           </div>
 

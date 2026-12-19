@@ -1075,7 +1075,7 @@ First, give a 1-sentence crisp definition. Second, state a concrete technical or
       await WeakWord.findOneAndUpdate(
         { userId: w.userId, word: w.word },
         { $set: w },
-        { upsert: true, new: true }
+        { upsert: true, returnDocument: 'after' }
       );
     }
     console.log('[seed] 8 Weak Words seeded for student@lingrow.demo (5 due for Daily 5 drill)!');

@@ -395,7 +395,7 @@
             <div>
               <label class="field-label">Speech Topic</label>
               <div style="display:flex;flex-direction:column;gap:6px">
-                <input type="text" id="ws-topic-input" class="field-input" value="${esc(defaultTopic)}" placeholder="Enter your custom speech topic..." />
+                <input type="text" id="ws-topic-input" class="field-input" value="${esc(defaultTopic)}" placeholder="Enter your custom speech topic..." / aria-label="Speech topic">
                 <div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px">
                   ${topics.map((t) => `
                     <button type="button" class="pill ws-topic-chip" data-topic="${esc(t.title)}" style="cursor:pointer">
@@ -410,7 +410,7 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <div>
                 <label class="field-label">Speaking Mode</label>
-                <select id="ws-mode-select" class="field-select">
+                <select id="ws-mode-select" class="field-select" aria-label="Speech mode">
                   <option value="practice" selected>Practice (Supportive)</option>
                   <option value="performance">Live Performance (Realistic)</option>
                   <option value="debate">Debate (Challenging)</option>
@@ -419,7 +419,7 @@
               </div>
               <div>
                 <label class="field-label">Difficulty</label>
-                <select id="ws-difficulty-select" class="field-select">
+                <select id="ws-difficulty-select" class="field-select" aria-label="Difficulty">
                   <option value="Beginner">Beginner</option>
                   <option value="Intermediate" selected>Intermediate</option>
                   <option value="Advanced">Advanced</option>
@@ -431,7 +431,7 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <div>
                 <label class="field-label">Audience Size</label>
-                <select id="ws-audience-select" class="field-select">
+                <select id="ws-audience-select" class="field-select" aria-label="Audience">
                   <option value="10">Intimate (10 people)</option>
                   <option value="30" selected>Standard (30 people)</option>
                   <option value="50">Large (50 people)</option>
@@ -440,7 +440,7 @@
               </div>
               <div>
                 <label class="field-label">Duration</label>
-                <select id="ws-duration-select" class="field-select">
+                <select id="ws-duration-select" class="field-select" aria-label="Speech duration">
                   <option value="1">1 Minute (Elevator Pitch)</option>
                   <option value="3" selected>3 Minutes (Standard Talk)</option>
                   <option value="5">5 Minutes (Keynote Segment)</option>
@@ -453,14 +453,14 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <div>
                 <label class="field-label">Input Mode</label>
-                <select id="ws-input-select" class="field-select">
+                <select id="ws-input-select" class="field-select" aria-label="Input method">
                   <option value="voice" selected>Real Voice (Microphone)</option>
                   <option value="text">Text Fallback</option>
                 </select>
               </div>
               <div>
                 <label class="field-label">Feedback Timing</label>
-                <select id="ws-feedback-select" class="field-select">
+                <select id="ws-feedback-select" class="field-select" aria-label="Feedback level">
                   <option value="after" selected>After Speech (Report)</option>
                   <option value="during">During Speech (Live nudges)</option>
                 </select>
@@ -642,7 +642,7 @@
 
               <!-- Text Fallback Input -->
               <form id="ws-text-form" style="${session.inputMode === 'text' ? 'display:flex' : 'display:none'};flex:1;gap:8px;max-width:500px">
-                <input type="text" id="ws-text-input" class="field-input" placeholder="Type what you say on stage... (Press Enter to deliver)" style="flex:1" />
+                <input type="text" id="ws-text-input" class="field-input" placeholder="Type what you say on stage... (Press Enter to deliver)" style="flex:1" / aria-label="Type what you say on stage">
                 <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send-fill"></i> Speak</button>
               </form>
             </div>
@@ -922,7 +922,7 @@
         </div>
         <div style="font-size:14px;color:#E2E8F0;font-style:italic">"${esc(q.questionText)}"</div>
         <form id="ws-answer-form" style="display:flex;gap:8px;margin-top:6px">
-          <input type="text" id="ws-answer-input" class="field-input" placeholder="Address this question to the audience..." style="flex:1" required />
+          <input type="text" id="ws-answer-input" class="field-input" placeholder="Address this question to the audience..." style="flex:1" required / aria-label="Answer the audience question">
           <button type="submit" class="btn btn-primary btn-sm"><i class="bi bi-send"></i> Answer</button>
         </form>
       </div>

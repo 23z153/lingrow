@@ -6,16 +6,8 @@
  * ---------------------------------------------------------------------------
  */
 
-let transformers = null;
-try {
-  transformers = require('@xenova/transformers');
-  if (transformers && transformers.env) {
-    transformers.env.allowLocalModels = true;
-    transformers.env.useBrowserCache = false;
-  }
-} catch (e) {
-  // @xenova/transformers optional
-}
+// Local inference is routed to Ollama/LMStudio HTTP endpoints below.
+// Optional in-process @huggingface/transformers can be loaded dynamically if installed.
 
 const LOCAL_ENDPOINTS = [
   { url: process.env.LOCAL_LLM_URL || 'http://127.0.0.1:11434/api/chat', type: 'ollama-chat' },

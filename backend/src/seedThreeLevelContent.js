@@ -140,7 +140,7 @@ async function seedThreeLevelContent() {
     await GrammarTopic.findOneAndUpdate(
       { topicId: g.topicId },
       { $set: g },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -211,7 +211,7 @@ async function seedThreeLevelContent() {
     await SituationalPhrase.findOneAndUpdate(
       { title: s.title },
       { $set: s },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -243,7 +243,7 @@ async function seedThreeLevelContent() {
     await StoryPrompt.findOneAndUpdate(
       { title: st.title },
       { $set: st },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -281,7 +281,7 @@ async function seedThreeLevelContent() {
     await Lesson.findOneAndUpdate(
       { title: les.title },
       { $set: les },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 
@@ -361,7 +361,7 @@ async function seedThreeLevelContent() {
     await Test.findOneAndUpdate(
       { title: t.title },
       { $set: t },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
   }
 

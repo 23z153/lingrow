@@ -309,6 +309,35 @@ describe('Gate 2: Onboarding, Placement Engine, Level Gating & Admin/Teacher Ove
       expect(activeCount).toBe(1);
     });
 
+    test('five parallel /start calls after expiry create exactly one attempt and never false-429', async () => {
+      const initialRes = await request(app)
+        .post('/api/onboarding/placement/start')
+        .set('Authorization', `Bearer ${student1Token}`);
+      expect(initialRes.status).toBe(201);
+
+      await PlacementAttempt.findByIdAndUpdate(initialRes.body.attemptId, {
+        expiresAt: new Date(Date.now() - 5000),
+      });
+
+      const results = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          request(app).post('/api/onboarding/placement/start').set('Authorization', `Bearer ${student1Token}`)
+        )
+      );
+
+      for (const r of results) {
+        expect([200, 201]).toContain(r.status);
+        expect(r.body.attemptId).toBe(results[0].body.attemptId);
+      }
+
+      const activeCount = await PlacementAttempt.countDocuments({
+        userId: student1._id,
+        submittedAt: null,
+        expiresAt: { $gt: new Date() },
+      });
+      expect(activeCount).toBe(1);
+    });
+
     test('placement bank option lengths: all options within +/-25% mean, strictly shortest/longest <= 3, always-shortest/longest <= 5/12', () => {
       const { PLACEMENT_QUESTIONS } = require('../src/config/placementBank');
       let strictlyShortest = 0;
@@ -684,10 +713,10 @@ describe('Gate 2: Onboarding, Placement Engine, Level Gating & Admin/Teacher Ove
       });
 
       test('select-level failure order 2: if attempt consumption fails after user update, user is already onboarded and failed attempt is logged with id', async () => {
-        const consoleSpy = jest.spyOn(console, 'error').mockImplementation(() => {});
+        const consoleSpy = vi.spyOn(console, 'error').mockImplementation(() => {});
         // Mock PlacementAttempt.findOneAndUpdate to fail only when consuming (consumedAt: null)
         const origFindOneAndUpdate = PlacementAttempt.findOneAndUpdate;
-        jest.spyOn(PlacementAttempt, 'findOneAndUpdate').mockImplementation(function (filter, update, options) {
+        vi.spyOn(PlacementAttempt, 'findOneAndUpdate').mockImplementation(function (filter, update, options) {
           if (filter && filter.consumedAt === null) {
             return Promise.reject(new Error('Simulated DB failure during attempt consumption'));
           }

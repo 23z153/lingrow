@@ -15,20 +15,18 @@ const storyPromptSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
-storyPromptSchema.pre('save', function (next) {
+storyPromptSchema.pre('save', function () {
   if (this.department) {
     this.active = false;
   }
-  next();
 });
 
-storyPromptSchema.pre('insertMany', function (next, docs) {
+storyPromptSchema.pre('insertMany', function (docs) {
   if (Array.isArray(docs)) {
     docs.forEach((d) => {
       if (d.department) d.active = false;
     });
   }
-  next();
 });
 
 module.exports = mongoose.model('StoryPrompt', storyPromptSchema);

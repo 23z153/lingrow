@@ -67,16 +67,40 @@ const CASUAL_PATTERNS = [
 const GRAMMAR_TRIGGERS = [
   'check my grammar',
   'correct this',
+  'correct my sentence',
+  'correct the sentence',
+  'correct my grammar',
+  'correct my english',
+  'please correct',
+  'can you correct',
+  'rewrite this',
+  'rewrite my sentence',
+  'make this sentence',
+  'improve this sentence',
   'is this correct',
+  'is this sentence correct',
   'is this grammatically correct',
   'fix my sentence',
   'fix this sentence',
+  'help me fix',
   'grammar error',
   'grammar check',
+  'grammar help',
   'proofread',
   'spelling check',
   'find mistakes',
-  'correct my english',
+  'sentence correction',
+  'more politely',
+  'polite version',
+];
+
+// Requests that look short/casual but are actually learning tasks must not be
+// swallowed by the casual catch-all below (Phase 12 DEF-4).
+const LEARNING_REQUEST_SIGNALS = [
+  'vocabulary', 'grammar', 'sentence', 'pronunciation', 'speak', 'speaking',
+  'polite', 'professional', 'work email', 'interview', 'idiom', 'phrasal',
+  'translate', 'meaning of', 'how do i say', 'how to say', 'how do you say',
+  'give me words', 'learn', 'teach me', 'practice english', 'essay', 'letter',
 ];
 
 const COMPLEX_FACTUAL_TRIGGERS = [
@@ -135,8 +159,9 @@ function classifyIntent(question) {
   // 5. Check for complex technical / factual reasoning
   const isComplexFactual = needsWeb || COMPLEX_FACTUAL_TRIGGERS.some((pt) => new RegExp(pt, 'i').test(qLower));
 
-  // 6. Final casual decision
-  const isCasual = isCasualGreeting || (!needsWeb && !needsRag && !isGrammarAnalysis && !isComplexFactual && (
+  // 6. Final casual decision (learning requests are never "casual" by length alone)
+  const hasLearningSignal = LEARNING_REQUEST_SIGNALS.some((s) => qLower.includes(s));
+  const isCasual = isCasualGreeting || (!needsWeb && !needsRag && !isGrammarAnalysis && !isComplexFactual && !hasLearningSignal && (
     qTrimmed.length < 35 ||
     (!qLower.includes('explain') && !qLower.includes('why') && !qLower.includes('how does') && !qLower.includes('what is the difference'))
   ));

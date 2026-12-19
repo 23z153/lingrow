@@ -56,7 +56,8 @@ async function connectDB() {
     console.log(`[db] connected -> ${sanitizedUri}`);
     return;
   } catch (err) {
-    console.warn(`[db] Connection to ${uri} failed: ${err.message}`);
+    const sanitizedUri = uri.replace(/\/\/([^:]+):([^@]+)@/, '//$1:****@');
+    console.warn(`[db] Connection to ${sanitizedUri} failed: ${err.message}`);
 
     // Attempt 2: If SRV resolution failed on mongodb+srv://, use direct replica set URI
     const directUri = convertSrvToDirectUri(uri);
@@ -72,7 +73,14 @@ async function connectDB() {
       }
     }
 
-    // Attempt 3: Local MongoDB instance if available
+    // In production, a failed configured URI must fail fast: silently falling
+    // back to a local or in-memory database would diverge data invisibly.
+    if (process.env.NODE_ENV === 'production') {
+      console.error('[db] Fatal: Could not connect to any MongoDB database.');
+      process.exit(1);
+    }
+
+    // Attempt 3: Local MongoDB instance if available (non-production only)
     try {
       console.log('[db] Attempting local MongoDB connection (mongodb://127.0.0.1:27017/lingrow_ai)...');
       await mongoose.connect('mongodb://127.0.0.1:27017/lingrow_ai', { serverSelectionTimeoutMS: 3000 });
@@ -80,7 +88,7 @@ async function connectDB() {
       return;
     } catch (_) {}
 
-    // Attempt 4: In-memory fallback
+    // Attempt 4: In-memory fallback (non-production only)
     console.log('[db] Attempting in-memory MongoDB fallback...');
     try {
       const { MongoMemoryServer } = require('mongodb-memory-server');

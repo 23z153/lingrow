@@ -25,7 +25,7 @@ VIEW_RENDERERS['a-users'] = async (mount) => {
       <button class="btn btn-primary btn-sm" id="new-user-btn">${ICONS.userplus} Create User &amp; Assign Class</button>
       <button class="btn btn-ghost btn-sm" id="bulk-user-btn">${ICONS.upload} Bulk CSV Import</button>
       <div class="spacer"></div>
-      <input type="search" id="user-search" placeholder="Search users by name or email…" style="width:240px">
+      <input type="search" id="user-search" placeholder="Search users by name or email…" style="width:240px" aria-label="Search users by name or email">
     </div>
     <div class="card">
       <div class="table-wrap">
@@ -68,19 +68,19 @@ VIEW_RENDERERS['a-users'] = async (mount) => {
         openModal(`
           <h3 style="margin-bottom:16px">Edit User Account</h3>
           <div class="col gap-md">
-            <div><label class="field-label">Name</label><input type="text" id="me-name" value="${esc(u.name)}"></div>
-            <div><label class="field-label">Email</label><input type="email" id="me-email" value="${esc(u.email)}"></div>
+            <div><label class="field-label">Name</label><input type="text" id="me-name" value="${esc(u.name)}" aria-label="Me Name"></div>
+            <div><label class="field-label">Email</label><input type="email" id="me-email" value="${esc(u.email)}" aria-label="Me Email"></div>
             <div><label class="field-label">Role</label>
-              <select id="me-role">
+              <select id="me-role" aria-label="Me Role">
                 <option value="student" ${u.role==='student'?'selected':''}>Student</option>
                 <option value="teacher" ${u.role==='teacher'?'selected':''}>Teacher</option>
                 <option value="admin" ${u.role==='admin'?'selected':''}>Admin</option>
               </select>
             </div>
-            <div><label class="field-label">Department</label><input type="text" id="me-dept" value="${esc(u.department||'')}"></div>
+            <div><label class="field-label">Department</label><input type="text" id="me-dept" value="${esc(u.department||'')}" aria-label="Me Dept"></div>
             <div id="me-sec-wrap" style="display:${u.role==='student'?'block':'none'}">
               <label class="field-label">Student Class / Section</label>
-              <select id="me-sec">
+              <select id="me-sec" aria-label="Me Sec">
                 <option value="A" ${u.section==='A'?'selected':''}>Class A</option>
                 <option value="B" ${u.section==='B'?'selected':''}>Class B</option>
                 <option value="C" ${u.section==='C'?'selected':''}>Class C</option>
@@ -138,21 +138,21 @@ VIEW_RENDERERS['a-users'] = async (mount) => {
   $('#new-user-btn').onclick = ()=> openModal(`
     <h3 style="margin-bottom:16px">Provision New User Account</h3>
     <div class="col gap-md">
-      <div><label class="field-label">Full Name</label><input type="text" id="m-name" placeholder="e.g. Rahul Sharma" required></div>
-      <div><label class="field-label">Email Address</label><input type="email" id="m-email" placeholder="student@college.edu" required></div>
-      <div><label class="field-label">Password</label><input type="password" id="m-password" placeholder="Minimum 8 characters" required></div>
+      <div><label class="field-label">Full Name</label><input type="text" id="m-name" placeholder="e.g. Rahul Sharma" required aria-label="e.g. Rahul Sharma"></div>
+      <div><label class="field-label">Email Address</label><input type="email" id="m-email" placeholder="student@college.edu" required aria-label="student@college.edu"></div>
+      <div><label class="field-label">Password</label><input type="password" id="m-password" placeholder="Minimum 8 characters" required aria-label="Minimum 8 characters"></div>
       <div><label class="field-label">Role</label>
-        <select id="m-role">
+        <select id="m-role" aria-label="M Role">
           <option value="student">Student</option>
           <option value="teacher">Teacher</option>
           <option value="admin">Admin</option>
         </select>
       </div>
-      <div><label class="field-label">Department</label><input type="text" id="m-dept" placeholder="e.g. CSE"></div>
+      <div><label class="field-label">Department</label><input type="text" id="m-dept" placeholder="e.g. CSE" aria-label="e.g. CSE"></div>
       
       <div id="m-sec-wrap">
         <label class="field-label">Student Assigned Class / Section</label>
-        <select id="m-sec" style="width:100%">
+        <select id="m-sec" style="width:100%" aria-label="M Sec">
           <option value="" disabled selected>-- Select Student Class --</option>
           <option value="CSE-A">CSE-A (Computer Science)</option>
           <option value="CSE-B">CSE-B (Computer Science)</option>
@@ -200,7 +200,7 @@ VIEW_RENDERERS['a-users'] = async (mount) => {
   $('#bulk-user-btn').onclick = ()=> openModal(`
     <h3 style="margin-bottom:10px">Bulk Import User Accounts</h3>
     <p style="font-size:12.5px;color:var(--color-text-muted);margin-bottom:12px">Paste CSV rows: <span class="mono">name,email,password,role,department,class</span> (class applies to students only).</p>
-    <textarea id="m-csv" rows="8" placeholder="Rahul Sharma,rahul@college.edu,pass1234,student,CSE,A\nDr. Priya,priya@college.edu,pass1234,teacher,English,,A;B"></textarea>
+    <textarea id="m-csv" rows="8" placeholder="Rahul Sharma,rahul@college.edu,pass1234,student,CSE,A\nDr. Priya,priya@college.edu,pass1234,teacher,English,,A;B" aria-label="Rahul Sharma,rahul@college.edu,pass1234,student,CSE,A\nDr. Priya,priya@college.edu,pass1234,teacher,English,,A;B"></textarea>
     <button class="btn btn-primary btn-action" id="m-bulk-submit" style="margin-top:14px">Import &amp; Grant Access</button>
     <div id="bulk-result" style="margin-top:12px;font-size:13px"></div>`, ()=>{
       $('#m-bulk-submit').onclick = async ()=>{
@@ -281,7 +281,7 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
         </div>
         <div class="spacer"></div>
         <div class="row gap-sm">
-          <select id="qb-dept-select" style="width:120px">
+          <select id="qb-dept-select" style="width:120px" aria-label="Qb Dept Select">
             <option value="">All Depts</option>
             <option value="CSE">CSE</option>
             <option value="ECE">ECE</option>
@@ -309,33 +309,33 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
       <div class="card">
         <div class="section-title">${ICONS.mic} Add Read Aloud passage</div>
         <div class="col gap-md">
-          <input type="text" id="c-title" placeholder="Title">
-          <select id="c-level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
-          <textarea id="c-text" rows="4" placeholder="Passage text…"></textarea>
+          <input type="text" id="c-title" placeholder="Title" aria-label="Title">
+          <select id="c-level" aria-label="C Level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
+          <textarea id="c-text" rows="4" placeholder="Passage text…" aria-label="Passage text"></textarea>
           <button class="btn btn-primary btn-sm" id="c-add-passage">Add passage</button>
         </div>
       </div>
       <div class="card">
         <div class="section-title">${ICONS.book} Add vocabulary word</div>
         <div class="col gap-md">
-          <input type="text" id="v-word" placeholder="Word">
-          <input type="text" id="v-meaning" placeholder="Meaning">
-          <input type="text" id="v-example" placeholder="Example sentence">
-          <select id="v-level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
+          <input type="text" id="v-word" placeholder="Word" aria-label="Word">
+          <input type="text" id="v-meaning" placeholder="Meaning" aria-label="Meaning">
+          <input type="text" id="v-example" placeholder="Example sentence" aria-label="Example sentence">
+          <select id="v-level" aria-label="V Level"><option>Beginner</option><option>Intermediate</option><option>Advanced</option></select>
           <button class="btn btn-primary btn-sm" id="c-add-vocab">Add word</button>
         </div>
       </div>
       <div class="card">
         <div class="section-title">${ICONS.podium} Add debate topic</div>
         <div class="col gap-md">
-          <input type="text" id="d-topic" placeholder="Debate topic">
+          <input type="text" id="d-topic" placeholder="Debate topic" aria-label="Debate topic">
           <button class="btn btn-primary btn-sm" id="c-add-debate">Add topic</button>
         </div>
       </div>
       <div class="card">
         <div class="section-title">${ICONS.feather} Add story prompt</div>
         <div class="col gap-md">
-          <textarea id="s-prompt" rows="3" placeholder="Story opening…"></textarea>
+          <textarea id="s-prompt" rows="3" placeholder="Story opening…" aria-label="Story opening"></textarea>
           <button class="btn btn-primary btn-sm" id="c-add-story">Add prompt</button>
         </div>
       </div>
@@ -589,7 +589,7 @@ function openTopicEditModal(topic, onSave) {
               <div style="font-size:12px;color:var(--color-text-muted);line-height:1.45">
                 Select a <strong>.json</strong> file (or CSV/TXT). All questions in the file will be parsed so you can preview and edit every question before saving.
               </div>
-              <input type="file" id="mt-upload-file" accept=".json,application/json,.csv,text/csv,.tsv,.txt,.md">
+              <input type="file" id="mt-upload-file" accept=".json,application/json,.csv,text/csv,.tsv,.txt,.md" aria-label="Mt Upload File">
               <div id="mt-upload-status" style="font-size:12.5px;font-weight:600;color:var(--color-text-muted)"></div>
               <div id="mt-upload-cta" style="display:none;margin-top:4px">
                 <button type="button" class="btn btn-primary btn-xs" id="mt-upload-preview-btn">Preview &amp; Edit Questions &rarr;</button>
@@ -600,19 +600,19 @@ function openTopicEditModal(topic, onSave) {
           <div id="mt-single-topic-fields" class="col gap-md">
             <div>
               <label class="field-label">Topic Title</label>
-              <input type="text" id="mt-title" value="${esc(topic?.title || '')}" placeholder="e.g. Mastering Tenses: Present, Past & Future">
+              <input type="text" id="mt-title" value="${esc(topic?.title || '')}" placeholder="e.g. Mastering Tenses: Present, Past & Future" aria-label="e.g. Mastering Tenses: Present, Past & Future">
             </div>
             <div class="row gap-md">
               <div style="flex:1">
                 <label class="field-label">Category</label>
-                <select id="mt-category">
+                <select id="mt-category" aria-label="Mt Category">
                   ${categories.map(c => `<option value="${c}" ${topic?.category === c ? 'selected' : ''}>${c}</option>`).join('')}
                   ${topic?.category && !categories.includes(topic.category) ? `<option value="${esc(topic.category)}" selected>${esc(topic.category)}</option>` : ''}
                 </select>
               </div>
               <div style="flex:1">
                 <label class="field-label">Level</label>
-                <select id="mt-level">
+                <select id="mt-level" aria-label="Mt Level">
                   <option value="Beginner" ${topic?.level === 'Beginner' ? 'selected' : ''}>Beginner</option>
                   <option value="Intermediate" ${topic?.level === 'Intermediate' ? 'selected' : ''}>Intermediate</option>
                   <option value="Advanced" ${topic?.level === 'Advanced' ? 'selected' : ''}>Advanced</option>
@@ -621,15 +621,15 @@ function openTopicEditModal(topic, onSave) {
             </div>
             <div>
               <label class="field-label">Video URL (YouTube embed or watch link)</label>
-              <input type="text" id="mt-video" value="${esc(topic?.videoUrl || '')}" placeholder="https://www.youtube.com/embed/84jVz0D-KkY">
+              <input type="text" id="mt-video" value="${esc(topic?.videoUrl || '')}" placeholder="https://www.youtube.com/embed/84jVz0D-KkY" aria-label="https://www.youtube.com/embed/84jVz0D-KkY">
             </div>
             <div>
               <label class="field-label">Topic Description</label>
-              <textarea id="mt-description" rows="2" placeholder="Overview of topic, learning objectives, and scope…">${esc(topic?.description || '')}</textarea>
+              <textarea id="mt-description" rows="2" placeholder="Overview of topic, learning objectives, and scope…" aria-label="Overview of topic, learning objectives, and scope">${esc(topic?.description || '')}</textarea>
             </div>
             <div>
               <label class="field-label">Rule Summary &amp; Grammar Tips</label>
-              <textarea id="mt-rules" rows="2" placeholder="Key rules, examples, and bullet points…">${esc(topic?.ruleSummary || '')}</textarea>
+              <textarea id="mt-rules" rows="2" placeholder="Key rules, examples, and bullet points…" aria-label="Key rules, examples, and bullet points">${esc(topic?.ruleSummary || '')}</textarea>
             </div>
           </div>
         </div>
@@ -639,7 +639,7 @@ function openTopicEditModal(topic, onSave) {
           <div class="row" style="align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-bottom:8px;border-bottom:1px solid var(--color-border)">
             <div id="mt-preview-summary" style="font-size:13px;font-weight:700;color:var(--color-text)"></div>
             <div class="row gap-xs" style="align-items:center">
-              <select id="mt-preview-topic-select" style="display:none;max-width:220px;font-size:12.5px"></select>
+              <select id="mt-preview-topic-select" style="display:none;max-width:220px;font-size:12.5px" aria-label="Mt Preview Topic Select"></select>
               <button type="button" class="btn btn-secondary btn-xs" id="mt-preview-add-q-btn">+ Add Question</button>
             </div>
           </div>
@@ -729,21 +729,21 @@ function openTopicEditModal(topic, onSave) {
             <span class="pill voice" style="font-size:10.5px">Question ${idx + 1} of ${activeList.length}</span>
             <button type="button" class="btn btn-danger btn-xs" data-pq-del="${idx}">Remove</button>
           </div>
-          <input type="text" class="pq-question" data-pq-idx="${idx}" value="${esc(q.question || '')}" placeholder="Question text" style="font-weight:600;font-size:13.5px">
+          <input type="text" class="pq-question" data-pq-idx="${idx}" value="${esc(q.question || '')}" placeholder="Question text" style="font-weight:600;font-size:13.5px" aria-label="Question text">
           <div class="grid grid-2" style="gap:6px">
             ${[0, 1, 2, 3].map(oIdx => `
               <div class="row gap-xs" style="align-items:center">
                 <span style="font-size:12px;font-weight:700;width:18px;color:var(--color-text-muted)">${['A', 'B', 'C', 'D'][oIdx]}</span>
-                <input type="text" class="pq-opt" data-pq-idx="${idx}" data-opt-idx="${oIdx}" value="${esc((q.options && q.options[oIdx]) || '')}" placeholder="Option ${['A', 'B', 'C', 'D'][oIdx]}" style="flex:1;font-size:13px">
+                <input type="text" class="pq-opt" data-pq-idx="${idx}" data-opt-idx="${oIdx}" value="${esc((q.options && q.options[oIdx]) || '')}" placeholder="Option ${['A', 'B', 'C', 'D'][oIdx]}" style="flex:1;font-size:13px" aria-label="Option ${['A', 'B', 'C', 'D'][oIdx]}">
               </div>
             `).join('')}
           </div>
           <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
             <label style="font-size:12px;font-weight:600;color:var(--color-text-muted)">Correct:</label>
-            <select class="pq-correct" data-pq-idx="${idx}" style="width:120px;font-size:12.5px">
+            <select class="pq-correct" data-pq-idx="${idx}" style="width:120px;font-size:12.5px" aria-label="Input field">
               ${[0, 1, 2, 3].map(oIdx => `<option value="${oIdx}" ${Number(q.correctAnswer) === oIdx ? 'selected' : ''}>Option ${['A', 'B', 'C', 'D'][oIdx]}</option>`).join('')}
             </select>
-            <input type="text" class="pq-exp" data-pq-idx="${idx}" value="${esc(q.explanation || '')}" placeholder="Explanation (optional)" style="flex:1;min-width:180px;font-size:12.5px">
+            <input type="text" class="pq-exp" data-pq-idx="${idx}" value="${esc(q.explanation || '')}" placeholder="Explanation (optional)" style="flex:1;min-width:180px;font-size:12.5px" aria-label="Explanation (optional)">
           </div>
         </div>
       `).join('');
@@ -990,7 +990,7 @@ function openQuestionBankModal(topic, onChange) {
       <div class="card col gap-sm" style="padding:16px;margin-bottom:16px;background:var(--color-gem-soft);border:1px solid var(--color-gem)">
         <div style="font-size:14px;font-weight:700;color:var(--color-gem-text)">Append Questions to "${esc(topic.title)}"</div>
         <div style="font-size:12.5px;color:var(--color-text-muted);line-height:1.5">Questions uploaded here are added to this existing topic. To create a separate new topic from a JSON file, use <strong>+ Add New Topic</strong> on the Content Library page.</div>
-        <input type="file" id="mq-import-file" accept=".csv,application/json,.json,text/csv">
+        <input type="file" id="mq-import-file" accept=".csv,application/json,.json,text/csv" aria-label="Mq Import File">
         <div class="row gap-sm" style="align-items:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-action btn-sm" id="mq-import-btn">Import Questions</button>
           <span id="mq-import-status" style="font-size:12px;color:var(--color-text-muted)"></span>
@@ -1002,18 +1002,18 @@ function openQuestionBankModal(topic, onChange) {
         <div style="font-size:14px;font-weight:700;color:var(--color-primary)">+ Add New MCQ Question</div>
         <div>
           <label class="field-label">Question Text</label>
-          <input type="text" id="mq-question" placeholder="e.g. She ___ to class every morning.">
+          <input type="text" id="mq-question" placeholder="e.g. She ___ to class every morning." aria-label="e.g. She ___ to class every morning.">
         </div>
         <div class="grid grid-2" style="gap:8px">
-          <div><label class="field-label">Option A</label><input type="text" id="mq-opt-0" placeholder="Option A text"></div>
-          <div><label class="field-label">Option B</label><input type="text" id="mq-opt-1" placeholder="Option B text"></div>
-          <div><label class="field-label">Option C</label><input type="text" id="mq-opt-2" placeholder="Option C text"></div>
-          <div><label class="field-label">Option D</label><input type="text" id="mq-opt-3" placeholder="Option D text"></div>
+          <div><label class="field-label">Option A</label><input type="text" id="mq-opt-0" placeholder="Option A text" aria-label="Option A text"></div>
+          <div><label class="field-label">Option B</label><input type="text" id="mq-opt-1" placeholder="Option B text" aria-label="Option B text"></div>
+          <div><label class="field-label">Option C</label><input type="text" id="mq-opt-2" placeholder="Option C text" aria-label="Option C text"></div>
+          <div><label class="field-label">Option D</label><input type="text" id="mq-opt-3" placeholder="Option D text" aria-label="Option D text"></div>
         </div>
         <div class="row gap-md">
           <div style="flex:1">
             <label class="field-label">Correct Option</label>
-            <select id="mq-correct">
+            <select id="mq-correct" aria-label="Mq Correct">
               <option value="0">Option A</option>
               <option value="1">Option B</option>
               <option value="2">Option C</option>
@@ -1023,7 +1023,7 @@ function openQuestionBankModal(topic, onChange) {
         </div>
         <div>
           <label class="field-label">Explanation</label>
-          <input type="text" id="mq-explanation" placeholder="Explanation for correct choice…">
+          <input type="text" id="mq-explanation" placeholder="Explanation for correct choice…" aria-label="Explanation for correct choice">
         </div>
         <button class="btn btn-primary btn-action btn-sm" id="mq-add-btn" style="margin-top:6px">+ Add Question to Bank</button>
       </div>
@@ -1386,6 +1386,12 @@ VIEW_RENDERERS['a-health'] = async (mount) => {
   `;
 
   $('#refresh-admin-logs-btn').onclick = () => setView('a-health');
+
+  const discoverAdminMount = document.createElement('div');
+  mount.appendChild(discoverAdminMount);
+  if (window.LinGrowDiscover && window.LinGrowDiscover.admin) {
+    window.LinGrowDiscover.admin.renderAdminDiscoverPanel(discoverAdminMount);
+  }
 };
 
 /* modal helper shared across admin views */
@@ -1452,7 +1458,7 @@ async function renderReadingLibraryManager(container) {
         </div>
 
         <div class="row gap-sm" style="margin-bottom:12px;flex-wrap:wrap">
-          <select id="rc-filter-status" style="width:165px;padding:6px 8px;font-size:12.5px">
+          <select id="rc-filter-status" style="width:165px;padding:6px 8px;font-size:12.5px" aria-label="Filter status">
             <option value="all" ${state.filter === 'all' ? 'selected' : ''}>All Passages</option>
             <option value="review" ${state.filter === 'review' ? 'selected' : ''}>Needs Review / Flagged</option>
             <option value="flagged" ${state.filter === 'flagged' ? 'selected' : ''}>Student Flagged</option>
@@ -1460,15 +1466,15 @@ async function renderReadingLibraryManager(container) {
             <option value="approved" ${state.filter === 'approved' ? 'selected' : ''}>Approved</option>
             <option value="retired" ${state.filter === 'retired' ? 'selected' : ''}>Retired</option>
           </select>
-          <select id="rc-filter-tier" style="width:130px;padding:6px 8px;font-size:12.5px">
+          <select id="rc-filter-tier" style="width:130px;padding:6px 8px;font-size:12.5px" aria-label="Filter tier">
             <option value="">All Tiers</option>
             ${[1, 2, 3, 4, 5].map((t) => `<option value="${t}" ${String(state.tier) === String(t) ? 'selected' : ''}>Tier ${t}</option>`).join('')}
           </select>
-          <select id="rc-filter-interest" style="width:190px;padding:6px 8px;font-size:12.5px">
+          <select id="rc-filter-interest" style="width:190px;padding:6px 8px;font-size:12.5px" aria-label="Filter interest">
             <option value="">All Interest Realms (${categories.length})</option>
             ${categories.map((c) => `<option value="${esc(c.key)}" ${state.interest === c.key ? 'selected' : ''}>${esc(c.icon)} ${esc(c.label)}</option>`).join('')}
           </select>
-          <input type="search" id="rc-search-q" value="${esc(state.q)}" placeholder="Search passages…" style="flex:1;min-width:160px;padding:6px 10px;font-size:12.5px">
+          <input type="search" id="rc-search-q" value="${esc(state.q)}" placeholder="Search passages…" style="flex:1;min-width:160px;padding:6px 10px;font-size:12.5px" aria-label="Search q">
         </div>
 
         <div class="table-wrap" style="max-height:400px;overflow-y:auto">
@@ -1589,17 +1595,17 @@ function openReadingPassageModal(existing, categories, onSave) {
   openModal(`
     <h3 style="margin-bottom:10px">${isEdit ? 'Edit Reading Passage' : 'Create Curated Reading Passage'}</h3>
     <div style="max-height:72vh;overflow-y:auto;padding-right:6px" class="col gap-sm">
-      <div><label class="field-label">Title</label><input type="text" id="rp-title" value="${esc(existing?.title || '')}" placeholder="Passage title"></div>
+      <div><label class="field-label">Title</label><input type="text" id="rp-title" value="${esc(existing?.title || '')}" placeholder="Passage title" aria-label="Title"></div>
       <div class="grid grid-2" style="gap:8px">
         <div>
           <label class="field-label">Interest Realm</label>
-          <select id="rp-interest">
+          <select id="rp-interest" aria-label="Interest">
             ${(categories || []).map((c) => `<option value="${esc(c.key)}" ${existing?.interestKeys?.[0] === c.key ? 'selected' : ''}>${esc(c.label)}</option>`).join('')}
           </select>
         </div>
         <div>
           <label class="field-label">Tier (1–5 / A1–C1)</label>
-          <select id="rp-tier">
+          <select id="rp-tier" aria-label="Tier">
             <option value="1" ${existing?.tier === 1 ? 'selected' : ''}>Tier 1 (A1 · 75–130w)</option>
             <option value="2" ${!existing || existing?.tier === 2 ? 'selected' : ''}>Tier 2 (A2 · 95–155w)</option>
             <option value="3" ${existing?.tier === 3 ? 'selected' : ''}>Tier 3 (B1 · 160–290w)</option>
@@ -1608,24 +1614,24 @@ function openReadingPassageModal(existing, categories, onSave) {
           </select>
         </div>
       </div>
-      <div><label class="field-label">Subtopic</label><input type="text" id="rp-subtopic" value="${esc(existing?.subtopic || '')}" placeholder="e.g. Cloud Architecture"></div>
-      <div><label class="field-label">Passage Body</label><textarea id="rp-body" rows="6" placeholder="Write original passage prose matching the selected tier band…">${esc(existing?.body || '')}</textarea></div>
+      <div><label class="field-label">Subtopic</label><input type="text" id="rp-subtopic" value="${esc(existing?.subtopic || '')}" placeholder="e.g. Cloud Architecture" aria-label="Subtopic"></div>
+      <div><label class="field-label">Passage Body</label><textarea id="rp-body" rows="6" placeholder="Write original passage prose matching the selected tier band…" aria-label="Body">${esc(existing?.body || '')}</textarea></div>
       <div style="font-size:13px;font-weight:700;margin-top:6px">Questions (4 required)</div>
       ${defaultQuestions.slice(0, 4).map((q, idx) => `
         <div class="card card-2" style="padding:10px;background:var(--color-surface-2)">
           <div class="grid grid-2" style="gap:6px;margin-bottom:6px">
-            <select data-rp-qtype="${idx}">
+            <select data-rp-qtype="${idx}" aria-label="Question type">
               ${['main_idea', 'detail', 'inference', 'vocab_in_context', 'tf_ng', 'tone_purpose'].map((t) => `<option value="${t}" ${q.type === t ? 'selected' : ''}>${t}</option>`).join('')}
             </select>
-            <select data-rp-qans="${idx}">
+            <select data-rp-qans="${idx}" aria-label="Correct answer">
               ${[0, 1, 2, 3].map((ai) => `<option value="${ai}" ${q.correctIndex === ai ? 'selected' : ''}>Correct: Option ${['A', 'B', 'C', 'D'][ai]}</option>`).join('')}
             </select>
           </div>
-          <input type="text" data-rp-qprompt="${idx}" value="${esc(q.prompt || '')}" placeholder="Question ${idx + 1} prompt" style="margin-bottom:6px">
+          <input type="text" data-rp-qprompt="${idx}" value="${esc(q.prompt || '')}" placeholder="Question ${idx + 1} prompt" style="margin-bottom:6px" aria-label="Question prompt">
           <div class="grid grid-2" style="gap:6px;margin-bottom:6px">
-            ${[0, 1, 2, 3].map((oi) => `<input type="text" data-rp-qopt="${idx}-${oi}" value="${esc(q.options?.[oi] || '')}" placeholder="Option ${['A', 'B', 'C', 'D'][oi]}">`).join('')}
+            ${[0, 1, 2, 3].map((oi) => `<input type="text" data-rp-qopt="${idx}-${oi}" value="${esc(q.options?.[oi] || '')}" placeholder="Option ${['A', 'B', 'C', 'D'][oi]}" aria-label="Option text">`).join('')}
           </div>
-          <input type="text" data-rp-qexp="${idx}" value="${esc(q.explanation || '')}" placeholder="Explanation">
+          <input type="text" data-rp-qexp="${idx}" value="${esc(q.explanation || '')}" placeholder="Explanation" aria-label="Explanation">
         </div>
       `).join('')}
       <button type="button" class="btn btn-primary" id="rp-save-btn">${isEdit ? 'Save Passage Changes' : 'Create & Approve Passage'}</button>
@@ -1670,11 +1676,11 @@ function openAddInterestRealmModal(onAdded) {
   openModal(`
     <h3 style="margin-bottom:10px">Extend Interest Taxonomy</h3>
     <div class="col gap-sm">
-      <div><label class="field-label">Unique Key (slug)</label><input type="text" id="tax-key" placeholder="e.g. robotics-drones"></div>
-      <div><label class="field-label">Display Label</label><input type="text" id="tax-label" placeholder="e.g. Robotics &amp; Drones"></div>
-      <div><label class="field-label">Emoji Icon</label><input type="text" id="tax-icon" value="🤖" maxlength="8"></div>
-      <div><label class="field-label">Description</label><textarea id="tax-desc" rows="2" placeholder="Autonomous systems, sensors, and mechatronics…"></textarea></div>
-      <div><label class="field-label">Keywords (comma-separated, for free-text matching)</label><input type="text" id="tax-keywords" placeholder="robot, drone, sensor, automation"></div>
+      <div><label class="field-label">Unique Key (slug)</label><input type="text" id="tax-key" placeholder="e.g. robotics-drones" aria-label="Key"></div>
+      <div><label class="field-label">Display Label</label><input type="text" id="tax-label" placeholder="e.g. Robotics &amp; Drones" aria-label="Label"></div>
+      <div><label class="field-label">Emoji Icon</label><input type="text" id="tax-icon" value="🤖" maxlength="8" aria-label="Icon"></div>
+      <div><label class="field-label">Description</label><textarea id="tax-desc" rows="2" placeholder="Autonomous systems, sensors, and mechatronics…" aria-label="Desc"></textarea></div>
+      <div><label class="field-label">Keywords (comma-separated, for free-text matching)</label><input type="text" id="tax-keywords" placeholder="robot, drone, sensor, automation" aria-label="Keywords"></div>
       <button type="button" class="btn btn-primary" id="tax-save-btn">Save Interest Realm</button>
     </div>
   `, () => {

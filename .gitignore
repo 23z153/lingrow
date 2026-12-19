@@ -90,3 +90,6 @@ mongo_data/
 ollama_data/
 data/documents/*
 !data/documents/.gitkeep
+
+# MCP configs contain API keys
+mcp_config.json

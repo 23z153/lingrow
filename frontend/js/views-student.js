@@ -1219,7 +1219,7 @@ VIEW_RENDERERS['peer'] = async (mount) => {
             <div class="section-title" style="margin-bottom:10px">${ICONS.target} Find Practice Partner</div>
             <div class="col gap-xs" style="margin-bottom:16px">
               <label class="field-label" style="font-size:13px;font-weight:600;color:var(--color-text)">Topic for Discussion</label>
-              <select id="peer-topic-select" class="input-field" style="background:var(--color-surface-2);color:var(--color-text);padding:10px 12px;border-radius:8px;border:1px solid var(--color-border);font-size:14px">
+              <select id="peer-topic-select" class="input-field" style="background:var(--color-surface-2);color:var(--color-text);padding:10px 12px;border-radius:8px;border:1px solid var(--color-border);font-size:14px" aria-label="Peer practice topic">
                 <option value="Everyday Life &amp; Personal Hobbies">Everyday Life &amp; Personal Hobbies</option>
                 <option value="Campus Life &amp; Student Activities">Campus Life &amp; Student Activities</option>
                 <option value="Placement Interview Practice">Placement Interview Mock Q&amp;A</option>
@@ -2788,7 +2788,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
               <div class="spacer"></div>
               <span id="typed-word-counter" class="pill coral" style="font-size:12px">0 / 40 min words</span>
             </div>
-            <textarea id="debate-typed-text" rows="5" placeholder="Draft your collegiate debate argument here... (minimum 40 words required for scoring)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:var(--panel-2);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical"></textarea>
+            <textarea id="debate-typed-text" rows="5" placeholder="Draft your collegiate debate argument here... (minimum 40 words required for scoring)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:var(--panel-2);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical" aria-label="Debate argument draft"></textarea>
             <div class="row gap-sm" style="margin-top:10px;align-items:center">
               <button class="btn btn-primary btn-sm" id="btn-submit-typed" disabled>
                 🚀 Submit Argument for Scoring
@@ -2813,7 +2813,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
             <div style="font-size:13px;color:var(--cream-dim);margin-bottom:10px">
               Review and correct any misrecognitions before submitting for collegiate AI scoring.
             </div>
-            <textarea id="debate-review-textarea" rows="4" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical"></textarea>
+            <textarea id="debate-review-textarea" rows="4" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical" aria-label="Debate argument review"></textarea>
             <div id="review-error-box" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(239,68,68,0.12);border:1px solid var(--coral);border-radius:6px;font-size:13px;color:var(--coral)"></div>
             <div class="row gap-sm" style="margin-top:14px;align-items:center;flex-wrap:wrap">
               <button class="btn btn-primary btn-sm" id="btn-submit-review">
@@ -3469,7 +3469,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
                   <!-- Typed Mode (Hidden by default) -->
                   <div id="reb-typed-section" style="display:none;margin-top:10px">
-                    <textarea id="reb-typed-input" rows="4" placeholder="Type your collegiate rebuttal directly refuting the AI's points..." style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.6"></textarea>
+                    <textarea id="reb-typed-input" rows="4" placeholder="Type your collegiate rebuttal directly refuting the AI's points..." style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.6" aria-label="Rebuttal draft"></textarea>
                     <div class="row" style="margin-top:8px">
                       <div class="spacer"></div>
                       <button class="btn btn-primary btn-sm" id="btn-reb-review-typed">Review &amp; Submit</button>
@@ -3484,7 +3484,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
                     <div class="spacer"></div>
                     <span id="reb-word-count-badge" class="pill sprout" style="font-size:12px">0 words</span>
                   </div>
-                  <textarea id="reb-review-textarea" rows="3" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.6"></textarea>
+                  <textarea id="reb-review-textarea" rows="3" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.6" aria-label="Rebuttal review"></textarea>
                   <div id="reb-error-box" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(239,68,68,0.12);border:1px solid var(--coral);border-radius:6px;font-size:13px;color:var(--coral)"></div>
                   <div class="row gap-sm" style="margin-top:12px">
                     <button class="btn btn-primary btn-sm" id="btn-reb-submit-final">
@@ -3883,10 +3883,10 @@ VIEW_RENDERERS['tutor'] = async (mount) => {
           <span style="font-size:11.5px;color:var(--cream-dim)">Ask questions against your uploaded study notes</span>
         </div>
         <div class="row gap-sm" style="margin-bottom:8px;flex-wrap:wrap">
-          <input type="text" id="rag-doc-title" placeholder="Document Title (e.g. Operating Systems Unit 1)" style="flex:1;min-width:160px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:13.5px">
+          <input type="text" id="rag-doc-title" placeholder="Document Title (e.g. Operating Systems Unit 1)" style="flex:1;min-width:160px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:13.5px" aria-label="Document title">
           <button class="btn btn-primary btn-sm" id="btn-save-rag-doc" style="white-space:nowrap">Save &amp; Index</button>
         </div>
-        <textarea id="rag-doc-text" placeholder="Paste notes, lecture transcript, or textbook summary text here..." rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:13.5px;resize:vertical"></textarea>
+        <textarea id="rag-doc-text" placeholder="Paste notes, lecture transcript, or textbook summary text here..." rows="3" style="width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:13.5px;resize:vertical" aria-label="Document text"></textarea>
         <div id="rag-docs-list" style="margin-top:8px;display:flex;gap:6px;flex-wrap:wrap"></div>
       </div>
 
@@ -3901,8 +3901,8 @@ VIEW_RENDERERS['tutor'] = async (mount) => {
           Your AI Tutor automatically remembers your target goals, learning focus, and preferences across sessions.
         </div>
         <div class="row gap-sm" style="margin-bottom:8px;flex-wrap:wrap">
-          <input type="text" id="memory-input-fact" placeholder="Add custom context (e.g. Preparing for TCS technical interview, focus on concise answers)" style="flex:1;min-width:200px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:13px">
-          <select id="memory-input-category" style="padding:7px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:12.5px">
+          <input type="text" id="memory-input-fact" placeholder="Add custom context (e.g. Preparing for TCS technical interview, focus on concise answers)" style="flex:1;min-width:200px;padding:7px 10px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:13px" aria-label="Memory fact">
+          <select id="memory-input-category" style="padding:7px 8px;border-radius:6px;border:1px solid var(--line);background:var(--panel-2);color:var(--cream-bright);font-size:12.5px" aria-label="Memory category">
             <option value="goal">Goal</option>
             <option value="preference">Preference</option>
             <option value="topic">Topic</option>
@@ -3941,7 +3941,7 @@ VIEW_RENDERERS['tutor'] = async (mount) => {
         <!-- Clean Input Pill -->
         <div class="chat-input-row">
           <button class="icon-btn" id="chat-mic" title="Click to speak" aria-label="Voice input">${ICONS.mic}</button>
-          <input type="text" id="chat-input" placeholder="Ask anything or practice speaking…">
+          <input type="text" id="chat-input" placeholder="Ask anything or practice speaking…" aria-label="Ask the Dragon Mentor">
           <button class="btn btn-primary btn-sm" id="chat-send" aria-label="Send message" style="border-radius:99px;padding:8px 16px">${ICONS.send}</button>
         </div>
       </div>
@@ -4441,6 +4441,10 @@ VIEW_RENDERERS['tutor'] = async (mount) => {
 VIEW_RENDERERS['lessons'] = async (mount) => {
   const lessons = await Api.lessons();
   mount.innerHTML = `<div class="col gap-md" id="lesson-list"></div>`;
+  if (!lessons || !lessons.length) {
+    mount.innerHTML = `<div class="card empty-state" style="padding:32px;text-align:center"><h3>No Lessons Available Yet</h3><p style="font-size:13px;color:var(--color-text-muted);margin-top:8px">Curriculum lessons will appear here once they are published for your level.</p></div>`;
+    return;
+  }
   const list = $('#lesson-list');
   lessons.forEach(l=>{
     const card = el(`
@@ -4727,7 +4731,7 @@ function renderGrammarView(mount, topics, progress) {
       <div class="card col gap-sm" id="grammar-toolbar-card" style="padding:14px 18px;background:var(--color-surface);border:1px solid var(--line);border-radius:14px">
         <div class="row gap-sm" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
           <div style="flex:1;min-width:240px;position:relative">
-            <input type="text" id="grammar-search-input" class="input input-sm" placeholder="🔍 Search by topic, rule, or category..." style="width:100%;border-radius:20px;padding:8px 14px;font-size:13px">
+            <input type="text" id="grammar-search-input" class="input input-sm" placeholder="🔍 Search by topic, rule, or category..." style="width:100%;border-radius:20px;padding:8px 14px;font-size:13px" aria-label="Search grammar topics">
           </div>
           <div class="row gap-xs" style="align-items:center" id="grammar-status-btn-group">
             <button class="btn btn-xs btn-secondary grammar-status-btn" data-status="all">All Status</button>

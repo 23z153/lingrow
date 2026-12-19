@@ -13,6 +13,33 @@ const {
   READ_ALOUD_SENTENCE,
 } = require('../config/placementBank');
 
+function buildResumedAttemptPayload(attempt) {
+  const questions = PLACEMENT_QUESTIONS.map((q) => {
+    const perm = attempt.permutations && attempt.permutations[q.id];
+    const options = Array.isArray(perm) ? perm.map((idx) => q.options[idx]) : [...q.options];
+    return {
+      id: q.id,
+      section: q.section,
+      category: q.section,
+      prompt: q.prompt,
+      question: q.prompt,
+      options,
+    };
+  });
+
+  return {
+    attemptId: attempt._id,
+    resumed: true,
+    issuedAt: attempt.issuedAt,
+    expiresAt: attempt.expiresAt,
+    questions,
+    readAloudSentence: {
+      id: READ_ALOUD_SENTENCE.id,
+      sentence: READ_ALOUD_SENTENCE.sentence,
+    },
+  };
+}
+
 /**
  * POST /api/onboarding/placement/start
  * Starts or resumes a placement test attempt for a student.
@@ -69,31 +96,7 @@ router.post('/placement/start', requireAuth, async (req, res) => {
     }).sort({ createdAt: -1 });
 
     if (activeAttempt) {
-      // Reconstruct shuffled questions using the attempt's saved permutations
-      const questions = PLACEMENT_QUESTIONS.map((q) => {
-        const perm = activeAttempt.permutations && activeAttempt.permutations[q.id];
-        const options = Array.isArray(perm) ? perm.map((idx) => q.options[idx]) : [...q.options];
-        return {
-          id: q.id,
-          section: q.section,
-          category: q.section,
-          prompt: q.prompt,
-          question: q.prompt,
-          options,
-        };
-      });
-
-      return res.json({
-        attemptId: activeAttempt._id,
-        resumed: true,
-        issuedAt: activeAttempt.issuedAt,
-        expiresAt: activeAttempt.expiresAt,
-        questions,
-        readAloudSentence: {
-          id: READ_ALOUD_SENTENCE.id,
-          sentence: READ_ALOUD_SENTENCE.sentence,
-        },
-      });
+      return res.json(buildResumedAttemptPayload(activeAttempt));
     }
 
     // 4. Rate-limit: at most 2 new attempts per 24 hours counting expired unsubmitted ones
@@ -103,6 +106,15 @@ router.post('/placement/start', requireAuth, async (req, res) => {
       createdAt: { $gte: twentyFourHoursAgo },
     });
     if (attemptsLast24h >= 2) {
+      // Re-check for a concurrently created active attempt before rejecting with 429
+      const concurrentActive = await PlacementAttempt.findOne({
+        userId: req.user._id,
+        submittedAt: null,
+        expiresAt: { $gt: new Date(now) },
+      }).sort({ createdAt: -1 });
+      if (concurrentActive) {
+        return res.status(200).json(buildResumedAttemptPayload(concurrentActive));
+      }
       return res.status(429).json({
         error: 'Placement trial attempt limit reached (maximum 2 attempts per 24 hours, including expired attempts).',
         code: 'PLACEMENT_ATTEMPTS_RATE_LIMIT_EXCEEDED',
@@ -135,29 +147,7 @@ router.post('/placement/start', requireAuth, async (req, res) => {
           expiresAt: { $gt: new Date(now) },
         });
         if (existing) {
-          const questions = PLACEMENT_QUESTIONS.map((q) => {
-            const perm = existing.permutations && existing.permutations[q.id];
-            const options = Array.isArray(perm) ? perm.map((idx) => q.options[idx]) : [...q.options];
-            return {
-              id: q.id,
-              section: q.section,
-              category: q.section,
-              prompt: q.prompt,
-              question: q.prompt,
-              options,
-            };
-          });
-          return res.status(200).json({
-            attemptId: existing._id,
-            resumed: true,
-            issuedAt: existing.issuedAt,
-            expiresAt: existing.expiresAt,
-            questions,
-            readAloudSentence: {
-              id: READ_ALOUD_SENTENCE.id,
-              sentence: READ_ALOUD_SENTENCE.sentence,
-            },
-          });
+          return res.status(200).json(buildResumedAttemptPayload(existing));
         }
       }
       throw createErr;
@@ -242,7 +232,7 @@ router.post('/placement/submit', requireAuth, async (req, res) => {
           recommendedLevel: result.recommendedLevel,
         },
       },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (!updatedAttempt) {
@@ -342,7 +332,7 @@ router.post('/select-level', requireAuth, async (req, res) => {
             },
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!updatedUser) {
@@ -432,7 +422,7 @@ router.post('/select-level', requireAuth, async (req, res) => {
             },
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
 
       if (!updatedUser) {

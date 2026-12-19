@@ -30,7 +30,7 @@ async function awardXP(user, amount, options = {}) {
   const updated = await User.findByIdAndUpdate(
     user._id,
     { $inc: { xp: cleanAmount } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!updated) return { xp: user.xp, level: user.level, leveledUp: false };
   user.xp = updated.xp;

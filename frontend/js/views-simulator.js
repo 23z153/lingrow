@@ -449,14 +449,14 @@
             <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
               <div>
                 <label class="field-label">Interaction Mode</label>
-                <select id="sim-mode-select" class="field-select">
+                <select id="sim-mode-select" class="field-select" aria-label="Simulation mode">
                   <option value="voice" selected>Voice (Mic + Audio)</option>
                   <option value="text">Text Only</option>
                 </select>
               </div>
               <div>
                 <label class="field-label">Duration</label>
-                <select id="sim-duration-select" class="field-select">
+                <select id="sim-duration-select" class="field-select" aria-label="Simulation duration">
                   <option value="5">5 Minutes</option>
                   <option value="10" selected>10 Minutes</option>
                   <option value="15">15 Minutes</option>
@@ -467,7 +467,7 @@
             <!-- Learning Objective -->
             <div>
               <label class="field-label">Personal Goal / Focus (Optional)</label>
-              <input type="text" id="sim-objective-input" class="field-input" placeholder="e.g. Master answering without hesitation..." value="${esc(sc.learningObjectives?.[0] || '')}" />
+              <input type="text" id="sim-objective-input" class="field-input" placeholder="e.g. Master answering without hesitation..." value="${esc(sc.learningObjectives?.[0] || '')}" / aria-label="Simulation objective">
             </div>
           </div>
           <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px">
@@ -666,7 +666,7 @@
 
           <!-- Text Input Section -->
           <form id="sim-text-form" class="sim-text-form" style="${session.mode === 'text' ? 'display:flex' : 'display:none'}">
-            <textarea id="sim-text-input" class="field-input" rows="2" placeholder="Type your response in English here... (Press Enter to send)" style="resize:none"></textarea>
+            <textarea id="sim-text-input" class="field-input" rows="2" placeholder="Type your response in English here... (Press Enter to send)" style="resize:none" aria-label="Type your simulation response"></textarea>
             <button type="submit" class="btn btn-primary" id="btn-send-text">
               <i class="bi bi-send-fill"></i>
             </button>

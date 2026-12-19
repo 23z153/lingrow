@@ -660,7 +660,7 @@ async function getDailyWeakWordSet(dateStr = getFormattedDateStr()) {
     const doc = await DailyWeakWordSet.findOneAndUpdate(
       { dateStr },
       { $setOnInsert: { dateStr, words, sourceType } },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     return doc;
   } catch (err) {
@@ -933,14 +933,14 @@ async function completeDailyWeakWord({ user, word, dateStr = null }) {
         assessmentQuestions: generateWeakWordsAssessment(setWords),
       },
     },
-    { upsert: true, new: true }
+    { upsert: true, returnDocument: 'after' }
   );
 
   // Atomically add word only once per day so XP cannot be farmed by repeats
   const updatedProgress = await WeakWordDailyProgress.findOneAndUpdate(
     { userId: user._id, dateStr: targetDateStr, completedWords: { $ne: cleanWord } },
     { $addToSet: { completedWords: cleanWord }, $inc: { xpEarnedToday: 10 } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   let newlyCompleted = false;
@@ -961,7 +961,7 @@ async function completeDailyWeakWord({ user, word, dateStr = null }) {
       progressDoc = await WeakWordDailyProgress.findByIdAndUpdate(
         updatedProgress._id,
         { $inc: { xpEarnedToday: bonusAwarded } },
-        { new: true }
+        { returnDocument: 'after' }
       );
     }
 

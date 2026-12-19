@@ -283,7 +283,7 @@ lingrow-ai/
 ├── backend/
 │   ├── server.js                      # Application entrypoint
 │   ├── Dockerfile                     # Production container spec
-│   ├── package.json                   # Dependencies, scripts & Jest config
+│   ├── package.json                   # Dependencies, scripts & test config
 │   ├── .env.example                   # Environment configuration template
 │   ├── two_model_ai/                  # Local dual-model AI service (Qwen + DeepSeek)
 │   │   ├── README.md                  # Two-model GPU architecture guide
@@ -330,6 +330,7 @@ lingrow-ai/
 │   │       ├── worldStage.js, simulation.js, tutor.js, debate.js, story.js...
 │   │       └── test.js, exam.js, reading.js, profile.js, admin.js, progress.js, teacher.js...
 │   └── tests/                         # Automated Jest & Supertest test suites
+│   └── tests/                         # 31 automated Vitest & Supertest test suites
 │       ├── setup.js                   # In-memory Mongo test environment
 │       ├── auth.test.js, idioms.test.js, gdRoom.test.js, debatePractice.test.js...
 │       ├── interestOnboarding.test.js, readingCitadel.test.js, personalDashboardDailyChallenge.test.js...
@@ -466,11 +467,21 @@ docker compose run --rm seed
 # Visit http://localhost:5000 in your browser
 ```
 
+> **Staging (validated Phase 9):** run production mode against an isolated
+> `lingrow_staging` database — see `backend/.env.staging.example` and
+> `docs/deployment/PHASE_9_STAGING_OPERATIONAL_REPORT.md`. Health vs readiness:
+> `GET /api/health` (liveness) and `GET /api/readiness` (503 when MongoDB is down).
+>
+> **Discover automatic discovery (Phase 10):** admins can register trusted
+> YouTube channels for keyless RSS polling (no API key needed) — see
+> `docs/discover/PHASE_10_DISCOVERY_SOURCE_GUIDE.md`. The student feed enforces
+> an exact 60% interests / 40% English allocation over verified Shorts only.
+
 ---
 
 ## 🧪 Running Automated Tests
 
-LinGrow AI includes a 21-suite test suite powered by **Jest**, **Supertest**, and **mongodb-memory-server** (an isolated in-memory MongoDB that requires zero local database setup):
+LinGrow AI includes a 31-suite test suite powered by **Vitest**, **Supertest**, and **mongodb-memory-server** (an isolated in-memory MongoDB that requires zero local database setup):
 
 ```bash
 cd backend
@@ -511,6 +522,20 @@ npm test
 | `SMTP_USER` | Optional | — | SMTP username / API key. |
 | `SMTP_PASS` | Optional | — | SMTP password / Secret. |
 | `CORS_ORIGIN` | Optional | `http://localhost:5173,...` | Allowed CORS origins when hosting frontend independently. |
+| `YOUTUBE_API_KEY` | Optional | — | Official YouTube Data API v3 key for Discover Realm candidate ingestion. |
+| `DISCOVER_SCHEDULER_ENABLED` | Optional | `1` | Set to `0` to disable background Discover ingestion/availability timers. |
+| `DISCOVER_DISCOVERY_INTERVAL_MS` | Optional | `14400000` | Discovery cycle interval in ms (default 4 hours). |
+| `DISCOVER_AVAILABILITY_INTERVAL_MS` | Optional | `43200000` | Availability/license expiration refresh interval in ms (default 12 hours). |
+
+---
+
+## 🎬 Discover Realm (Interest-Based Short-Form Video Learning)
+
+Discover Realm lets students watch authorized short-form videos matched to their personal interests (Technology, Programming, Science, Business, and Other Interests) alongside **English Booster** exercises (vocabulary, sentence patterns, listening, pronunciation/speaking via `speech.js`, and quizzes with idempotent XP).
+
+- **API Prefix:** `/api/v1/discover` ([discover.js](backend/src/routes/discover.js))
+- **Frontend Modules:** `frontend/js/discover/*.js` and `frontend/css/discover.css`
+- **Documentation:** See [`docs/discover/`](docs/discover/PRD.md) for PRD, SRS, Architecture, Schema, API Spec, Content Source Policy, Validation, Recommendation Engine, Security, Privacy, Testing, Deployment, and Runbook.
 
 ---
 

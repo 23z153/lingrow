@@ -62,7 +62,7 @@ VIEW_RENDERERS['t-dashboard'] = async (mount) => {
         <div class="spacer"></div>
         <div class="row gap-sm" style="align-items:center">
           <label class="field-label" style="margin:0">Filter by Class:</label>
-          <select id="teacher-class-filter" style="width:180px;padding:6px 10px;font-size:13px;font-weight:600">
+          <select id="teacher-class-filter" style="width:180px;padding:6px 10px;font-size:13px;font-weight:600" aria-label="Filter students by class">
             <option value="">All Classes</option>
             <option value="CSE-A">CSE-A</option>
             <option value="CSE-B">CSE-B</option>
@@ -77,7 +77,7 @@ VIEW_RENDERERS['t-dashboard'] = async (mount) => {
             <option value="A">Class A</option>
             <option value="B">Class B</option>
           </select>
-          <input type="search" id="student-search" placeholder="Search students…" style="width:200px">
+          <input type="search" id="student-search" placeholder="Search students…" style="width:200px" aria-label="Search students">
         </div>
       </div>
       <div class="table-wrap">
@@ -134,6 +134,12 @@ VIEW_RENDERERS['t-dashboard'] = async (mount) => {
     const q = e.target.value.toLowerCase();
     renderRows(students.filter(s=> s.name.toLowerCase().includes(q) || s.email.toLowerCase().includes(q)));
   };
+
+  const discoverMount = document.createElement('div');
+  mount.appendChild(discoverMount);
+  if (window.LinGrowDiscover && window.LinGrowDiscover.admin) {
+    window.LinGrowDiscover.admin.renderTeacherDiscoverPanel(discoverMount);
+  }
 };
 
 async function openStudentDetail(id){
@@ -157,7 +163,7 @@ async function openStudentDetail(id){
                 <div style="flex:1;font-size:13px">${esc(a.passage?.title||'Passage')}</div>
                 <div class="pill" style="color:${scoreColor(a.accuracy)};border-color:transparent">${a.accuracy}%</div>
               </div>
-              <textarea placeholder="Add feedback for this attempt…" data-comment-type="readaloud" data-comment-id="${a._id}" style="margin:6px 0 12px">${esc(a.teacherComment||'')}</textarea>
+              <textarea placeholder="Add feedback for this attempt…" data-comment-type="readaloud" data-comment-id="${a._id}" style="margin:6px 0 12px" aria-label="Feedback for this read-aloud attempt">${esc(a.teacherComment||'')}</textarea>
             `).join('') : `<div class="empty-state">No attempts yet</div>`}
           </div>
           <div>
@@ -167,7 +173,7 @@ async function openStudentDetail(id){
                 <div style="flex:1;font-size:13px">${esc(a.topic?.topic||'Topic')}</div>
                 <div class="pill" style="color:${scoreColor(a.scores.overall)};border-color:transparent">${a.scores.overall}</div>
               </div>
-              <textarea placeholder="Add feedback for this debate…" data-comment-type="debate" data-comment-id="${a._id}" style="margin:6px 0 12px">${esc(a.teacherComment||'')}</textarea>
+              <textarea placeholder="Add feedback for this debate…" data-comment-type="debate" data-comment-id="${a._id}" style="margin:6px 0 12px" aria-label="Feedback for this debate attempt">${esc(a.teacherComment||'')}</textarea>
             `).join('') : `<div class="empty-state">No attempts yet</div>`}
           </div>
         </div>
@@ -208,7 +214,7 @@ VIEW_RENDERERS['t-gd'] = async (mount) => {
           <form id="create-gd-form" class="grid grid-2" style="gap:14px">
             <div>
               <label class="field-label">Discussion Topic</label>
-              <input type="text" id="gd-topic-input" placeholder="e.g., Impact of AI on Modern Engineering Careers" required list="gd-topic-suggestions">
+              <input type="text" id="gd-topic-input" placeholder="e.g., Impact of AI on Modern Engineering Careers" required list="gd-topic-suggestions" aria-label="Group discussion topic">
               <datalist id="gd-topic-suggestions">
                 <option value="Impact of AI on Modern Careers">
                 <option value="Is Remote Work Better Than Office Work?">
@@ -219,7 +225,7 @@ VIEW_RENDERERS['t-gd'] = async (mount) => {
             </div>
             <div>
               <label class="field-label">Number of Students Allowed</label>
-              <select id="gd-max-students">
+              <select id="gd-max-students" aria-label="Maximum students">
                 <option value="2">2 Students (Pair Discussion)</option>
                 <option value="3">3 Students</option>
                 <option value="4" selected>4 Students (Standard GD Group)</option>
@@ -230,7 +236,7 @@ VIEW_RENDERERS['t-gd'] = async (mount) => {
             </div>
             <div>
               <label class="field-label">Target Duration (Minutes)</label>
-              <select id="gd-duration">
+              <select id="gd-duration" aria-label="Discussion duration">
                 <option value="3">3 Minutes (Quick Drill)</option>
                 <option value="5" selected>5 Minutes (Standard GD)</option>
                 <option value="10">10 Minutes (Extended GD)</option>

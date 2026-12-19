@@ -80,7 +80,10 @@ router.post('/daily-word/answer', requireAuth, async (req, res) => {
 
 // POST /api/notifications/:id/read - Mark notification read
 router.post('/:id/read', requireAuth, async (req, res) => {
-  const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { read: true }, { new: true });
+  if (!require('mongoose').Types.ObjectId.isValid(req.params.id)) {
+    return res.status(404).json({ error: 'Notification not found' });
+  }
+  const n = await Notification.findOneAndUpdate({ _id: req.params.id, user: req.user._id }, { read: true }, { returnDocument: 'after' });
   res.json(n);
 });
 

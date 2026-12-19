@@ -196,7 +196,7 @@ router.patch('/class', requireAuth, async (req, res) => {
     else if (batch.includes('MECH')) department = 'Mechanical';
     else if (batch.includes('CIVIL')) department = 'Civil';
     
-    const user = await User.findByIdAndUpdate(req.user._id, { batch, department }, { new: true });
+    const user = await User.findByIdAndUpdate(req.user._id, { batch, department }, { returnDocument: 'after' });
     res.json({ ok: true, user: user.toSafeJSON() });
   } catch (err) {
     res.status(500).json({ error: err.message });

@@ -588,7 +588,7 @@ async function runSeed() {
           active: true,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     passagesUpserted++;
   }
@@ -615,7 +615,7 @@ async function runSeed() {
           active: true,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     debatesUpserted++;
   }
@@ -639,7 +639,7 @@ async function runSeed() {
           active: true,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     clipsUpserted++;
   }
@@ -661,7 +661,7 @@ async function runSeed() {
           active: true,
         },
       },
-      { upsert: true, new: true }
+      { upsert: true, returnDocument: 'after' }
     );
     vocabUpserted++;
   }

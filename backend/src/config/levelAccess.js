@@ -132,6 +132,7 @@ const MODULE_MIN_LEVEL = {
   'weakwords': LEVELS.BEGINNER,
   'reading': LEVELS.BEGINNER,
   'tutor': LEVELS.BEGINNER,
+  'discover': LEVELS.BEGINNER,
 
   // Intermediate Modules
   'read-aloud': LEVELS.INTERMEDIATE,

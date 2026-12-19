@@ -35,13 +35,14 @@ const Api = {
     else localStorage.removeItem('lingrow_token');
   },
 
-  async _rawRequest(method, path, body) {
+  async _rawRequest(method, path, body, options) {
     if (!this.token && typeof localStorage !== 'undefined') {
       this.token = localStorage.getItem('lingrow_token') || null;
     }
     const res = await fetch(`${API_BASE}/api${path}`, {
       method,
       credentials: 'include', // send/receive the httpOnly refresh cookie
+      signal: options && options.signal ? options.signal : undefined,
       headers: {
         'Content-Type': 'application/json',
         ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
@@ -73,8 +74,8 @@ const Api = {
     return this._refreshPromise;
   },
 
-  async request(method, path, body) {
-    let { res, data } = await this._rawRequest(method, path, body);
+  async request(method, path, body, options) {
+    let { res, data } = await this._rawRequest(method, path, body, options);
 
     // Access token expired mid-session: try one silent refresh+retry
     // before surfacing an error. Skip this for the auth endpoints
@@ -82,7 +83,7 @@ const Api = {
     if (res.status === 401 && !path.startsWith('/auth/')) {
       const refreshed = await this._refreshAccessToken();
       if (refreshed) {
-        ({ res, data } = await this._rawRequest(method, path, body));
+        ({ res, data } = await this._rawRequest(method, path, body, options));
       } else if (typeof window !== 'undefined' && typeof window.onAuthSessionExpired === 'function') {
         window.onAuthSessionExpired();
       }

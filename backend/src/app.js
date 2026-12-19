@@ -26,6 +26,10 @@ function createApp() {
         if (!allowed.length || allowed.includes('*') || allowed.includes(origin)) {
           return callback(null, true);
         }
+        // In production with an explicit allow-list, disallowed origins get no CORS grant.
+        if (process.env.NODE_ENV === 'production') {
+          return callback(null, false);
+        }
         return callback(null, true);
       },
       credentials: true, // required so the refresh-token cookie is sent/accepted cross-origin
@@ -70,13 +74,29 @@ function createApp() {
     });
   });
 
-  app.get('/api/models', async (req, res) => {
+  // Readiness: reflects actual MongoDB connectivity (unlike liveness-only /api/health).
+  app.get('/api/readiness', (req, res) => {
+    const mongoose = require('mongoose');
+    const state = mongoose.connection.readyState;
+    const ready = state === 1;
+    res.status(ready ? 200 : 503).json({
+      ready,
+      database: ready ? mongoose.connection.name : 'unavailable',
+      state,
+      timestamp: new Date().toISOString(),
+    });
+  });
+
+  const { requireAuth } = require('./middleware/auth');
+
+  app.get('/api/models', requireAuth, async (req, res) => {
     const config = await getModelConfig();
     res.json(config);
   });
 
-  // Section 20 Standalone Chat & Search Endpoints
-  app.post('/api/chat', async (req, res) => {
+  // Section 20 Standalone Chat & Search Endpoints (authenticated: these invoke
+  // local LLM inference / external search and must never be anonymous)
+  app.post('/api/chat', requireAuth, async (req, res) => {
     try {
       const { question, message } = req.body;
       const prompt = question || message;
@@ -93,7 +113,7 @@ function createApp() {
     }
   });
 
-  app.post('/api/search', async (req, res) => {
+  app.post('/api/search', requireAuth, async (req, res) => {
     try {
       const { query, q } = req.body;
       const searchQ = query || q;
@@ -105,7 +125,6 @@ function createApp() {
     }
   });
 
-  const { requireAuth } = require('./middleware/auth');
   const { requireOnboarded, requireModuleAccess } = require('./middleware/levelGate');
 
   // Pre-onboarding and authentication routes
@@ -145,6 +164,9 @@ function createApp() {
   app.use('/api/notifications', requireAuth, requireOnboarded, require('./routes/notifications'));
   app.use('/api/progress', requireAuth, requireOnboarded, require('./routes/progress'));
 
+  // Discover & Interest-Based Short-Form Video Learning Realm (handles auth/RBAC internally)
+  app.use('/api/v1/discover', require('./routes/discover'));
+
   // Teacher & Administrator Routes (Exempt from student learner gates)
   app.use('/api/teacher', require('./routes/teacher'));
   app.use('/api/admin', require('./routes/admin'));
@@ -154,6 +176,11 @@ function createApp() {
   app.use(express.static(frontendDist));
   app.get('*', (req, res, next) => {
     if (req.path.startsWith('/api/')) return next();
+    // Missing local media assets must not fall back to SPA HTML; a 200 HTML
+    // response causes <video> to fail with "Unable to play media".
+    if (/^\/(videos|media)\//i.test(req.path)) {
+      return res.status(404).json({ error: 'Media not found' });
+    }
     res.sendFile(path.join(frontendDist, 'index.html'));
   });
 

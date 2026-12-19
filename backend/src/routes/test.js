@@ -420,7 +420,7 @@ router.patch('/:id', requireAuth, requireRole('teacher', 'admin'), async (req, r
     if (targetClasses) update.targetClasses = targetClasses;
     if (batches) update.batches = batches;
 
-    const test = await Test.findByIdAndUpdate(req.params.id, update, { new: true });
+    const test = await Test.findByIdAndUpdate(req.params.id, update, { returnDocument: 'after' });
     if (!test) return res.status(404).json({ error: 'Test not found' });
     res.json(test);
   } catch (err) {

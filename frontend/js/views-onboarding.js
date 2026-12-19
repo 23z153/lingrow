@@ -274,7 +274,7 @@ VIEW_RENDERERS['onboarding'] = async (mount) => {
             </button>
           </div>
           ${isManualTyping ? `
-            <textarea id="speech-transcript-input" rows="2" style="width:100%;font-size:14px;padding:10px 12px;border-radius:8px;background:var(--color-surface-2);color:var(--color-text);border:1px solid var(--line);resize:vertical;font-family:inherit;box-sizing:border-box" placeholder="Type or paste the incantation here...">${esc(speechTranscript)}</textarea>
+            <textarea id="speech-transcript-input" rows="2" style="width:100%;font-size:14px;padding:10px 12px;border-radius:8px;background:var(--color-surface-2);color:var(--color-text);border:1px solid var(--line);resize:vertical;font-family:inherit;box-sizing:border-box" placeholder="Type or paste the incantation here..." aria-label="Speech transcript">${esc(speechTranscript)}</textarea>
             <div style="font-size:11.5px;color:var(--cream-faint);margin-top:4px">Tip: You can edit or paste the incantation directly. It will be evaluated when you submit.</div>
           ` : `
             <div id="speech-transcript-text" style="font-size:13.5px;line-height:1.5;color:${speechTranscript ? 'var(--color-text)' : 'var(--cream-faint)'};font-style:${speechTranscript ? 'normal' : 'italic'}">

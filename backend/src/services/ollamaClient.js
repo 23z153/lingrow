@@ -142,6 +142,7 @@ async function chatCompletion({
   numPredict = DEFAULT_NUM_PREDICT,
   numCtx = DEFAULT_NUM_CTX,
   timeoutMs = 60000,
+  format,
 }) {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
@@ -155,6 +156,7 @@ async function chatCompletion({
         model,
         messages,
         stream: false,
+        ...(format ? { format } : {}),
         options: {
           temperature,
           num_predict: numPredict,

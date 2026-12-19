@@ -145,8 +145,8 @@ function renderLogin(){
       </div>
       <div id="login-error">${verifyNoticeHTML}</div>
       <form id="auth-form" class="col gap-md">
-        <div><label class="field-label">Email Address</label><input type="email" id="f-email" placeholder="you@college.edu" required></div>
-        <div><label class="field-label">Password</label><input type="password" id="f-password" placeholder="••••••••" required></div>
+        <div><label class="field-label">Email Address</label><input type="email" id="f-email" placeholder="you@college.edu" required aria-label="you@college.edu"></div>
+        <div><label class="field-label">Password</label><input type="password" id="f-password" placeholder="••••••••" required aria-label=""></div>
         <button class="btn btn-primary" type="submit" style="width:100%;margin-top:6px" id="auth-submit">
           Sign in ${ICONS.arrowRight}
         </button>
@@ -216,6 +216,10 @@ async function tryResumeSession(){
 }
 
 async function logout(){
+  // Invalidate any queued/in-flight render so stale async painters cannot
+  // resurrect app content over the login screen.
+  S._viewSeq = (S._viewSeq || 0) + 1;
+  S._viewRenderPromise = Promise.resolve();
   await Api.logout(); // invalidates the refresh token server-side, then clears the local access token
   S.user = null;
   S.cache = {};
@@ -432,6 +436,7 @@ const NAV = {
       {id:'kingdoms', label:'The 7 Kingdoms', icon:'library', badge:'MAP'},
       {id:'adventures', label:'Adventure Quests', icon:'trophy', badge:'3-TIER'},
       {id:'world-stage', label:'World Stage', icon:'mic', minLevel:'Advanced', badge:'ORATORY'},
+      {id:'discover', label:'Discover Realm', icon:'compass', minLevel:'Beginner', badge:'NEW'},
       {id:'tutor', label:'Ignis: Dragon Mentor', icon:'message', badge:'AI'},
     ]},
     { group:'Kingdom Realms', items:[
@@ -480,6 +485,7 @@ const VIEW_TITLES = {
   'weakwords':['Weak Words Lab','Practice 5 fresh internet-scraped words daily — pronounce each word with its meaning'],
   'idioms':['The Whispering Grove: Idioms & Phrasal Verbs','Master high-impact figurative expressions and phrasal verbs for Level 4-5 fluency'],
   'world-stage':['Grand Dragon Amphitheater','Simulated public speaking in iconic auditoriums before intelligent AI audiences'],
+  'discover':['Discover Realm','Short-form interest videos & English Booster practice'],
   'simulator':['AI Real-World Communication Simulator','Interactive voice & text simulations across interviews, workplace, travel & negotiation'],
   'read-aloud':['Speaking Volcano (Read Aloud)','Pronunciation & vocal power training'],
   'vocabulary':['Vocabulary Forest','Build and master your working lexicon'],
@@ -735,6 +741,12 @@ function markActiveNav(){
 
 async function setView(view){
   if (typeof window.cleanupExamHallTimers === 'function') window.cleanupExamHallTimers();
+  // Generation token: only the latest navigation may paint. Incremented on
+  // every setView (and on logout) so stale async renderers are dropped.
+  const viewToken = (S._viewSeq = (S._viewSeq || 0) + 1);
+  if (S.view === 'discover' && view !== 'discover' && window.LinGrowDiscover && typeof window.LinGrowDiscover.cleanup === 'function') {
+    window.LinGrowDiscover.cleanup();
+  }
   const defaultHome = S.user?.role === 'student' ? 'dashboard' : S.user?.role === 'teacher' ? 't-dashboard' : 'a-users';
 
   // Fallback if view is undefined or renderer missing
@@ -779,11 +791,25 @@ async function setView(view){
   updateGlobalChatbotVisibility(view);
   const mount = $('#view-inner');
 
+  // Serialize renders: wait for the previous view's renderer to finish, then
+  // drop this navigation if a newer one superseded it while queued. This
+  // prevents completion-order painting (stale renderer overwriting the
+  // active view) without changing any renderer's behavior.
+  const prevRender = S._viewRenderPromise || Promise.resolve();
+  let releaseRender;
+  const myRender = new Promise((r) => { releaseRender = r; });
+  S._viewRenderPromise = prevRender.then(() => myRender);
+  await prevRender;
+  if (viewToken !== S._viewSeq) { releaseRender(); return; }
+
   // Smooth, instant transition:
   // If the mount already has content, do not aggressively wipe the screen with "Loading...".
   // Allow fast/cached renderers to paint in <120ms with ZERO loading flicker!
   const hasExistingContent = mount && mount.children.length > 0;
   let loaderTimeout = null;
+  // Snapshot current mount content: if the async renderer paints before the
+  // loader fires, the wipe must not destroy its (still-loading) shell.
+  const initialMountHTML = mount ? mount.innerHTML : '';
 
   if (!hasExistingContent) {
     mount.className = 'view-inner view-enter-wipe';
@@ -792,7 +818,7 @@ async function setView(view){
     mount.style.opacity = '0.8';
     mount.style.transition = 'opacity 0.12s ease';
     loaderTimeout = setTimeout(() => {
-      if (S.view === view) {
+      if (S.view === view && viewToken === S._viewSeq && mount && mount.innerHTML === initialMountHTML) {
         mount.className = 'view-inner view-enter-wipe';
         mount.innerHTML = `<div class="empty-state">${wave(6)}<div style="margin-top:14px">Loading…</div></div>`;
         mount.style.opacity = '1';
@@ -817,8 +843,10 @@ async function setView(view){
     }
     await VIEW_RENDERERS[view](mount);
     if (loaderTimeout) clearTimeout(loaderTimeout);
-    mount.style.opacity = '1';
-    mount.className = 'view-inner view-enter-wipe';
+    if (viewToken === S._viewSeq) {
+      mount.style.opacity = '1';
+      mount.className = 'view-inner view-enter-wipe';
+    }
   } catch (err) {
     if (loaderTimeout) clearTimeout(loaderTimeout);
     mount.style.opacity = '1';
@@ -836,6 +864,8 @@ async function setView(view){
           ${isAuthErr ? `<button class="btn btn-ghost btn-sm" onclick="logout()">Sign in as Admin</button>` : ''}
         </div>
       </div>`;
+  } finally {
+    releaseRender();
   }
 }
 

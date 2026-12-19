@@ -384,7 +384,7 @@ describe('Weak Words Lab API Routes', () => {
     const origFetch = global.fetch;
 
     process.env.ALLOW_LIVE_SCRAPE_IN_TEST = '1';
-    global.fetch = jest.fn(async (url) => {
+    global.fetch = vi.fn(async (url) => {
       if (url.includes('merriam-webster.com')) {
         return {
           ok: true,

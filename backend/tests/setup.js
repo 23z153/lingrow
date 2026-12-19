@@ -4,6 +4,19 @@ process.env.JWT_SECRET = process.env.JWT_SECRET || 'test-secret-do-not-use-in-pr
 require('dotenv').config();
 process.env.NODE_ENV = 'test';
 process.env.ALLOW_TEST_REGISTRATION = '1';
+// Jest-compat shim: upstream suites (exam/reading/speaking) use jest.fn /
+// jest.setTimeout; this repo runs Vitest (globals + 30s timeouts configured).
+// Lazy: resolve vi at call time (setup runs before the vi global is wired).
+if (!global.jest) {
+  global.jest = {
+    fn: (...args) => {
+      const v = globalThis.vi;
+      if (v && typeof v.fn === 'function') return v.fn(...args);
+      return (...a) => undefined;
+    },
+    setTimeout: () => {},
+  };
+}
 const dns = require('dns');
 const mongoose = require('mongoose');
 const { MongoMemoryServer } = require('mongodb-memory-server');
@@ -88,18 +101,24 @@ beforeAll(async () => {
     return;
   } catch (e) {}
 
-  try {
-    mongod = await MongoMemoryServer.create({
-      instance: {
-        launchTimeout: 3000,
-      },
-    });
-    await mongoose.connect(mongod.getUri(), { serverSelectionTimeoutMS: 3000 });
-    connected = true;
-  } catch (err) {
-    // Running standalone unit tests without DB instance
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      mongod = await MongoMemoryServer.create({
+        instance: {
+          ip: '127.0.0.1',
+          launchTimeout: 12000,
+        },
+      });
+      await mongoose.connect(mongod.getUri(), { serverSelectionTimeoutMS: 5000 });
+      connected = true;
+      break;
+    } catch (err) {
+      if (attempt === 1) {
+        console.warn('[test:setup] MongoMemoryServer failed to start:', err.message);
+      }
+    }
   }
-}, 15000);
+}, 30000);
 
 afterEach(async () => {
   if (!connected || mongoose.connection.readyState !== 1) return;
