@@ -171,3 +171,9 @@
   box-shadow: 0 4px 0 color-mix(in srgb, var(--color-error) 65%, #000);
 }
 .mic-btn.is-blocked { background: var(--color-surface-2); color: var(--color-text-muted); box-shadow: 0 4px 0 var(--color-border); }
+
+/* Grammar instant feedback */
+.grammar-check-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+.grammar-check-feedback { flex: 1; min-width: 200px; }
+.grammar-check-feedback .ui-feedback { align-items: flex-start; flex-direction: column; gap: 2px; }
+.quiz-option-card.is-locked { opacity: .75; cursor: default; }
