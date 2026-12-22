@@ -19,11 +19,36 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Build | Curriculum Scrolls | `lessons` | Not started | Partial (empty/error) | Not started | Done (0) | **Not started** |
 | Listen/read | Echo Caverns (Listening) | `listening` | Not started | Partial (error/result) | Not started | Partial (1) | **Not started** |
 | Listen/read | Scholar's Citadel (Reading) | `reading` | Partial (68ch measure, body font, A−/A+ and audio speed) | Done (load/empty/error/result) | Partial | Partial (9) | **Partial** |
-| Listen/read | Discover Realm | `discover` | Not started | Done (load/empty/error) | Not started (6 legacy icons) | Done (0 in feed) | **Not started** |
+| Listen/read | Discover Realm | `discover` | Not started | Done (load/empty/error) | Not started (6 legacy icons) | Partial (feed 0; booster 5; admin 2) | **Not started** |
 | Listen/read | Stories | `story` | Not started | Partial (error/result) | Not started | Not started (7) | **Not started** |
 
 Summary: **2 done · 3 partial · 8 not started** of 13 modules.
 Together and Prove were not started, per instruction.
+
+## Corrections (2026-12-23)
+
+- **Discover · no emojis** changed from "Done (0)" to **Partial**: the 0 count covered only
+  `discover-feed.js`; `discover-booster.js` has 5 and `discover-admin.js` has 2.
+- **Read aloud · states** confirmed **Done**: loading comes from the page skeleton
+  (`setView`), the empty state covers "no passages", the mic component exposes
+  denied/unsupported/recording/processing/retry, and the result panel covers success and
+  scoring errors. The section scan under-reports because the practice functions live
+  outside the `VIEW_RENDERERS` block.
+- Emoji counts for `views-student.js` modules are renderer-section counts; helper
+  functions defined elsewhere in the file can add a few more. Counts for whole-file
+  modules (weak words, idioms, reading, discover, simulator, world stage) are exact.
+
+## Contrast re-measurement on changed screens (WCAG, rendered elements)
+
+| Screen / element | Light | Dark |
+|---|---|---|
+| Read aloud: page title, subtitle, passage, card titles, mic label, footers | 6.31–17.15 | (shell tokens unchanged) |
+| Grammar: buttons, pills | 4.57–18.43 | |
+| Reading: prose (68ch), pills, tabs, chips | 8.02–15.44 | 8.60–13.61 |
+| Map/hubs: nav, cards, headings, muted text (measured in Phase 3) | 6.31–17.15 | 7.47–16.27 |
+
+All measured text now meets 4.5:1. The reading controls previously failed
+(1.57 and 2.77) and were fixed in `reading.css` by using the product tokens.
 
 ## Notes on the criteria
 

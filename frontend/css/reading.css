@@ -66,9 +66,9 @@
 }
 
 .reading-tab-btn.active {
-  background: #0EA5E9;
-  color: #fff;
-  border-color: #0EA5E9;
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  border-color: var(--color-primary);
 }
 
 .reading-action-btns {
@@ -101,9 +101,9 @@
 }
 
 .reading-chip.active {
-  background: rgba(14, 165, 233, 0.16);
-  border-color: #0EA5E9;
-  color: #38BDF8;
+  background: var(--color-primary-soft);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
 
 .reading-feed-grid {
@@ -149,18 +149,18 @@
 }
 
 .reading-pill.interest {
-  background: rgba(14, 165, 233, 0.14);
-  color: #38BDF8;
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
 }
 
 .reading-pill.explore {
-  background: rgba(168, 85, 247, 0.14);
-  color: #C084FC;
+  background: var(--color-success-soft);
+  color: var(--color-success);
 }
 
 .reading-pill.tier {
-  background: rgba(245, 158, 11, 0.14);
-  color: #FBBF24;
+  background: var(--color-surface-2);
+  color: var(--color-text);
 }
 
 /* Reader Workspace */
