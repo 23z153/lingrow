@@ -29,6 +29,11 @@
     evaluation: null,
     // Live session runtime
     isRecording: false,
+    micState: 'idle', // idle | denied | unsupported | recording | processing | result | retry
+    sending: false,
+    pendingTurn: null,
+    turnAbort: null,
+    lastTranscript: '',
     recordStartTime: 0,
     recordedDurationSeconds: 0,
     timerInterval: null,
@@ -58,7 +63,7 @@
       root.innerHTML = `
         <div class="error-box" style="margin:24px 0">
           Failed to load simulator: ${esc(err.message || 'Unknown error')}.
-          <button class="btn btn-primary btn-sm" style="margin-top:12px" onclick="VIEW_RENDERERS['simulator']($('#view-inner'))">Retry</button>
+          <button class="ui-btn ui-btn--sm" style="margin-top:12px" onclick="VIEW_RENDERERS['simulator']($('#view-inner'))">Retry</button>
         </div>
       `;
     }
@@ -116,13 +121,22 @@
 
     root.innerHTML = `
       <div class="col gap-lg">
+        <div class="practice-head">
+          <div class="practice-head__titles">
+            <h1 class="practice-head__title">Communication simulator</h1>
+            <div class="practice-head__fantasy">AI Real-World Communication</div>
+            <p class="practice-head__sub">Practise interviews, workplace meetings, travel, emergencies and negotiations with adaptive AI characters.</p>
+          </div>
+          <span class="practice-head__icon" aria-hidden="true">${lucide('briefcase', 24)}</span>
+        </div>
+
         <!-- Hero Introduction Banner -->
         <div class="sim-hero card">
           <div class="sim-hero-content">
-            <div class="sim-hero-badge"><i class="bi bi-stars"></i> Interactive AI Practice</div>
-            <h2 class="sim-hero-title">AI Real-World Communication Simulator</h2>
+            <div class="sim-hero-mascot" aria-hidden="true">${typeof Ignis !== 'undefined' ? Ignis.render('idle', 96) : ''}</div>
+            <h2 class="sim-hero-title">Your AI conversation partner</h2>
             <p class="sim-hero-desc">
-              Immerse yourself in high-stakes job interviews, agile workplace standups, international border control, and dynamic salary negotiations. Practice with adaptive AI characters that speak, listen, and offer instant linguistic corrections.
+              Speak or type your answers. The AI character responds, learning mode corrects you after each turn, and the final report scores grammar, vocabulary, clarity and delivery.
             </p>
             <div class="sim-hero-metrics">
               <div class="sim-metric-item">
@@ -136,7 +150,7 @@
               </div>
               <div class="sim-metric-sep"></div>
               <div class="sim-metric-item">
-                <span class="sim-metric-val" style="color:var(--amber)">${s.streak || 0} <i class="bi bi-fire"></i></span>
+                <span class="sim-metric-val" style="color:var(--color-reward)">${s.streak || 0} ${lucide('flame', 16)}</span>
                 <span class="sim-metric-lbl">Day Streak</span>
               </div>
             </div>
@@ -146,25 +160,25 @@
         <!-- Five Simulation Environments Grid -->
         <div>
           <div class="section-title" style="margin-bottom:12px">
-            <i class="bi bi-grid-fill"></i> Choose Simulation Environment
+            ${lucide('compass', 16)} Choose Simulation Environment
           </div>
           <div class="sim-env-grid">
             ${SimState.environments.map((env) => `
-              <div class="sim-env-card card" data-env="${esc(env.id)}" style="background:${envThemeColors[env.id] || 'var(--color-surface)'}">
+              <div class="sim-env-card card" data-env="${esc(env.id)}">
                 <div class="sim-env-header">
-                  <div class="sim-env-icon-box">
-                    <i class="bi ${envThemeIcons[env.id] || 'bi-chat-dots'}"></i>
+                  <div class="sim-env-icon-box" aria-hidden="true">
+                    ${lucide({ interview: 'user-round', office: 'briefcase', travel: 'compass', emergency: 'shield', negotiation: 'chart-no-axes-column' }[env.id] || 'message-circle', 22)}
                   </div>
                   <span class="pill ${env.id === 'emergency' ? 'coral' : 'sprout'}">${esc(env.badge || 'Available')}</span>
                 </div>
                 <h3 class="sim-env-title">${esc(env.title)}</h3>
                 <div class="sim-env-subtitle">${esc(env.subtitle)}</div>
                 <p class="sim-env-desc">${esc(env.description)}</p>
-                ${env.disclaimer ? `<div class="sim-env-disclaimer"><i class="bi bi-info-circle"></i> ${esc(env.disclaimer)}</div>` : ''}
+                ${env.disclaimer ? `<div class="sim-env-disclaimer">${lucide('circle', 14)} ${esc(env.disclaimer)}</div>` : ''}
                 <div class="sim-env-footer">
                   <span class="sim-env-count"><b>${env.scenarioCount || 3}</b> Scenarios</span>
-                  <button class="btn btn-primary btn-sm btn-open-env" data-env="${esc(env.id)}">
-                    Explore <i class="bi bi-arrow-right"></i>
+                  <button class="ui-btn ui-btn--sm btn-open-env" data-env="${esc(env.id)}">
+                    Explore ${lucide('arrow-right', 16)}
                   </button>
                 </div>
               </div>
@@ -175,7 +189,7 @@
         <!-- Recent Simulation History -->
         <div class="card col gap-sm">
           <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
-            <span><i class="bi bi-clock-history"></i> Recent Simulations & Replays</span>
+            <span>${lucide('clock', 16)} Recent Simulations & Replays</span>
             <span style="font-size:12px;color:var(--cream-faint);font-weight:400">${hist.length} total sessions recorded</span>
           </div>
           ${hist.length > 0 ? `
@@ -215,8 +229,8 @@
                       </td>
                       <td style="font-size:12px;color:var(--cream-faint)">${timeAgo(session.createdAt)}</td>
                       <td style="text-align:right">
-                        <button class="btn btn-ghost btn-sm btn-replay-session" data-session-id="${session._id}">
-                          <i class="bi bi-journal-text"></i> Review & Replay
+                        <button class="ui-btn ui-btn--secondary ui-btn--sm btn-replay-session" data-session-id="${session._id}">
+                          ${lucide('book-text', 16)} Review & Replay
                         </button>
                       </td>
                     </tr>
@@ -226,7 +240,7 @@
             </div>
           ` : `
             <div class="empty-state" style="padding:32px 16px;text-align:center">
-              <i class="bi bi-chat-quote" style="font-size:32px;color:var(--cream-faint);margin-bottom:8px;display:inline-block"></i>
+              ${lucide('message-circle', 16)}
               <div style="font-weight:600">No simulations completed yet</div>
               <div style="font-size:13px;color:var(--cream-dim);margin-top:4px">
                 Choose an environment above to start practicing real-world conversations!
@@ -293,8 +307,8 @@
         <!-- Breadcrumb & Header -->
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
           <div>
-            <button class="btn btn-ghost btn-sm" id="btn-back-hub" style="margin-bottom:6px">
-              <i class="bi bi-chevron-left"></i> All Environments
+            <button class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-back-hub" style="margin-bottom:6px">
+              ${lucide('chevron-right', 16)} All Environments
             </button>
             <h2 style="font-size:22px;font-weight:700;margin:0">${esc(env.title)}</h2>
             <div style="font-size:13px;color:var(--cream-dim)">${esc(env.description || '')}</div>
@@ -303,7 +317,7 @@
 
         ${env.disclaimer ? `
           <div class="warning-box" style="margin:0">
-            <i class="bi bi-exclamation-triangle-fill" style="margin-right:6px"></i>
+            ${lucide('shield', 16)}
             <b>${esc(env.disclaimer)}</b>
           </div>
         ` : ''}
@@ -330,11 +344,11 @@
         <div class="sim-sc-header">
           <div style="display:flex;align-items:center;gap:8px">
             <span class="pill ${levelColor(sc.level)}" style="font-size:11px">${esc(sc.level || 'All Levels')}</span>
-            <span class="pill" style="font-size:11px"><i class="bi bi-clock"></i> ${sc.defaultDurationMinutes || 10} min</span>
+            <span class="pill" style="font-size:11px">${lucide('clock', 16)} ${sc.defaultDurationMinutes || 10} min</span>
           </div>
           ${sc.userStats?.completedCount > 0 ? `
             <span class="pill sprout" style="font-size:11px">
-              <i class="bi bi-check-circle-fill"></i> Best: ${sc.userStats.bestScore}%
+              ${lucide('check', 16)} Best: ${sc.userStats.bestScore}%
             </span>
           ` : ''}
         </div>
@@ -363,8 +377,8 @@
         ` : ''}
 
         <div style="margin-top:auto;padding-top:12px">
-          <button class="btn btn-primary btn-sm btn-configure-scenario" style="width:100%" data-scenario-id="${esc(sc.scenarioId)}">
-            Configure & Start <i class="bi bi-play-circle-fill"></i>
+          <button class="ui-btn ui-btn--sm btn-configure-scenario" style="width:100%" data-scenario-id="${esc(sc.scenarioId)}">
+            Configure & Start ${lucide('play', 16)}
           </button>
         </div>
       </div>
@@ -396,7 +410,7 @@
               <div style="font-size:11px;font-weight:700;color:var(--sprout);text-transform:uppercase">Configure Simulation</div>
               <h3 style="font-size:18px;margin:2px 0 0">${esc(sc.title)}</h3>
             </div>
-            <button class="icon-btn" id="modal-close-btn"><i class="bi bi-x-lg"></i></button>
+            <button class="icon-btn" id="modal-close-btn">${lucide('x', 16)}</button>
           </div>
           <div class="modal-body col gap-md">
             <!-- AI Character Selection -->
@@ -434,10 +448,10 @@
               <label class="field-label">Feedback Experience</label>
               <div class="segmented-control" id="sim-feedback-seg">
                 <button type="button" class="seg-btn active" data-val="learning">
-                  <i class="bi bi-lightbulb"></i> Learning Mode (In-turn corrections)
+                  ${lucide('sparkles', 16)} Learning Mode (In-turn corrections)
                 </button>
                 <button type="button" class="seg-btn" data-val="challenge">
-                  <i class="bi bi-stopwatch"></i> Challenge Mode (Real pressure)
+                  ${lucide('clock', 16)} Challenge Mode (Real pressure)
                 </button>
               </div>
               <div style="font-size:12px;color:var(--cream-faint);margin-top:4px" id="feedback-mode-hint">
@@ -446,7 +460,7 @@
             </div>
 
             <!-- Communication Mode & Duration -->
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
+            <div class="sim-two-col sim-two-col--tight">
               <div>
                 <label class="field-label">Interaction Mode</label>
                 <select id="sim-mode-select" class="field-select" aria-label="Simulation mode">
@@ -471,9 +485,9 @@
             </div>
           </div>
           <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px">
-            <button class="btn btn-ghost" id="modal-cancel-btn">Cancel</button>
-            <button class="btn btn-primary" id="btn-start-simulation">
-              Begin Simulation <i class="bi bi-play-fill"></i>
+            <button class="ui-btn ui-btn--secondary" id="modal-cancel-btn">Cancel</button>
+            <button class="ui-btn" id="btn-start-simulation">
+              Begin Simulation ${lucide('play', 16)}
             </button>
           </div>
         </div>
@@ -571,7 +585,7 @@
   // --------------------------------------------------------------------------
   // SCREEN 3: LIVE INTERACTIVE SIMULATION
   // --------------------------------------------------------------------------
-  function renderLiveSession(root) {
+function renderLiveSession(root) {
     const session = SimState.activeSession;
     const scenario = SimState.selectedScenario;
     if (!session || !scenario) {
@@ -580,109 +594,82 @@
       return;
     }
 
-    const char = session.character || { name: 'AI Specialist', role: 'Interviewer', avatar: 'user' };
+    const char = session.character || { name: 'AI Specialist', role: 'Interviewer' };
 
     root.innerHTML = `
-      <div class="sim-live-wrap col gap-md">
-        <!-- Live Header Bar -->
-        <div class="card sim-live-header">
-          <div style="display:flex;align-items:center;gap:12px">
-            <button class="btn btn-ghost btn-sm" id="btn-abort-session" title="Leave Simulation">
-              <i class="bi bi-chevron-left"></i> Exit
-            </button>
-            <div style="display:flex;align-items:center;gap:10px">
-              ${avatarHTML(char.name, 40)}
-              <div>
-                <div style="font-weight:700;font-size:15px;color:var(--color-text)">
-                  ${esc(char.name)} <span class="pill" style="font-size:10px">${esc(char.role)}</span>
-                </div>
-                <div style="font-size:12px;color:var(--cream-dim)">${esc(scenario.title)}</div>
-              </div>
+      <div class="sim-live-wrap">
+        <div class="sim-live-top">
+          <button type="button" class="practice-back" id="btn-abort-session">
+            <span class="icon-flip">${lucide('chevron-right', 16)}</span><span>Exit</span>
+          </button>
+          <div class="sim-live-who">
+            ${avatarHTML(char.name, 36)}
+            <div>
+              <div class="sim-live-name">${esc(char.name)} <span class="pill">${esc(char.role)}</span></div>
+              <div class="sim-live-scenario">${esc(scenario.title)}</div>
             </div>
           </div>
-          <div style="display:flex;align-items:center;gap:10px">
-            <span class="pill ${session.feedbackMode === 'learning' ? 'cyan' : 'purple'}" style="font-size:11px">
-              ${session.feedbackMode === 'learning' ? 'Learning Mode' : 'Challenge Mode'}
-            </span>
-            <div class="sim-timer-box" id="sim-countdown">
-              <i class="bi bi-clock"></i> <span id="timer-display">10:00</span>
-            </div>
-            <button class="btn btn-primary btn-sm" id="btn-finish-simulation">
-              <i class="bi bi-flag-fill"></i> Finish & Report
-            </button>
+          <div class="sim-live-meta">
+            <span class="pill ${session.feedbackMode === 'learning' ? 'cyan' : 'purple'}">${session.feedbackMode === 'learning' ? 'Learning' : 'Challenge'}</span>
+            <span class="sim-timer" id="sim-countdown">${lucide('clock', 14)} <span id="timer-display">10:00</span></span>
+            <button type="button" class="ui-btn ui-btn--sm" id="btn-finish-simulation">${lucide('check', 16)} Finish</button>
           </div>
         </div>
 
-        ${scenario.environment === 'emergency' ? `
-          <div class="warning-box" style="margin:0;font-size:12px">
-            <i class="bi bi-exclamation-triangle-fill"></i> <b>EDUCATIONAL DRILL:</b> Does not connect to real emergency services.
-          </div>
-        ` : ''}
+        ${scenario.environment === 'emergency' ? `<div class="sim-emergency-note">${lucide('shield', 16)} <span><b>Educational drill:</b> this does not connect to real emergency services.</span></div>` : ''}
 
-        <!-- Messages Chat Stream -->
-        <div class="sim-chat-container card" id="sim-chat-stream">
-          <!-- Rendered messages -->
+        <div class="sim-turn card">
+          <div class="sim-turn__head">
+            <span class="sim-turn__label">Current turn</span>
+            <span class="sim-turn__hint" id="sim-turn-count"></span>
+          </div>
+          <div class="sim-chat-stream" id="sim-chat-stream" aria-live="polite"></div>
+          <details class="sim-history" id="sim-history" hidden>
+            <summary id="sim-history-summary">Earlier turns</summary>
+            <div id="sim-history-body" class="sim-history__body"></div>
+          </details>
         </div>
 
-        <!-- Hint Overlay Drawer (Hidden by default) -->
-        <div id="sim-hint-drawer" class="sim-hint-drawer" style="display:none">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <div style="font-weight:700;font-size:13px;color:var(--amber)">
-              <i class="bi bi-lightbulb-fill"></i> Suggested Sentence Starters
-            </div>
-            <button class="icon-btn" id="btn-close-hint"><i class="bi bi-x"></i></button>
+        <div id="sim-hint-drawer" class="sim-hint-drawer" hidden>
+          <div class="sim-hint-drawer__head">
+            <span class="sim-hint-drawer__title">${lucide('sparkles', 16)} Suggested openers</span>
+            <button type="button" class="strip-icon-btn" id="btn-close-hint" aria-label="Close hint">${lucide('x', 16)}</button>
           </div>
-          <div id="sim-hint-content" style="margin-top:6px;font-size:13px"></div>
+          <div id="sim-hint-content"></div>
         </div>
 
-        <!-- Interactive Student Input Dock -->
-        <div class="card sim-input-dock">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
-            <div style="display:flex;align-items:center;gap:6px">
-              <button class="btn btn-ghost btn-sm" id="btn-request-hint" title="Get a hint">
-                <i class="bi bi-lightbulb"></i> Hint
-              </button>
-              <button class="btn btn-ghost btn-sm" id="btn-toggle-input-mode">
-                <i class="bi bi-keyboard"></i> <span id="toggle-mode-text">${session.mode === 'voice' ? 'Switch to Typing' : 'Switch to Voice'}</span>
-              </button>
-            </div>
-            <div id="sim-speech-status" style="font-size:12px;color:var(--cream-faint)">
-              Ready to respond
+        <div class="sim-input-dock card">
+          <div class="sim-input-tools">
+            <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-request-hint">${lucide('sparkles', 14)} Hint</button>
+            <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-toggle-input-mode">${lucide('pen-line', 14)} <span id="toggle-mode-text">${session.mode === 'voice' ? 'Type instead' : 'Use voice'}</span></button>
+            <span class="sim-input-status" id="sim-speech-status" role="status" aria-live="polite">Ready to respond</span>
+          </div>
+
+          <div id="sim-voice-controls" class="sim-voice-controls" ${session.mode === 'voice' ? '' : 'hidden'}>
+            <div class="sim-voice-row">
+              <div class="sim-ignis" id="sim-ignis" aria-hidden="true"></div>
+              <div id="sim-mic-mount" class="sim-mic-mount"></div>
             </div>
           </div>
 
-          <!-- Voice Input Section -->
-          <div id="sim-voice-controls" class="sim-voice-controls" style="${session.mode === 'voice' ? 'display:flex' : 'display:none'}">
-            <button class="sim-mic-btn" id="btn-sim-mic" aria-label="Toggle Microphone Recording">
-              <i class="bi bi-mic-fill" id="sim-mic-icon"></i>
-            </button>
-            <div class="sim-voice-guide">
-              <div id="sim-voice-headline" style="font-weight:600;font-size:14px">Click the mic to speak</div>
-              <div id="sim-voice-interim" style="font-size:12px;color:var(--cream-faint);min-height:18px">
-                Speak clearly into your microphone
-              </div>
-            </div>
-          </div>
-
-          <!-- Text Input Section -->
-          <form id="sim-text-form" class="sim-text-form" style="${session.mode === 'text' ? 'display:flex' : 'display:none'}">
-            <textarea id="sim-text-input" class="field-input" rows="2" placeholder="Type your response in English here... (Press Enter to send)" style="resize:none" aria-label="Type your simulation response"></textarea>
-            <button type="submit" class="btn btn-primary" id="btn-send-text">
-              <i class="bi bi-send-fill"></i>
-            </button>
+          <form id="sim-text-form" class="sim-text-form" ${session.mode === 'text' ? '' : 'hidden'}>
+            <label class="sr-only" for="sim-text-input">Type your simulation response</label>
+            <textarea id="sim-text-input" class="field-input" rows="2" placeholder="Type your response… (Enter to send, Shift+Enter for a new line)"></textarea>
+            <button type="submit" class="ui-btn" id="btn-send-text">Send ${lucide('arrow-right', 16)}</button>
           </form>
         </div>
       </div>
     `;
 
-    // Start timer countdown
     startSessionTimer();
-
-    // Render messages stream
     renderChatMessages();
-
-    // Event Listeners
+    renderMicControl();
     setupLiveSessionListeners();
+  }
+
+  function setSimStatus(text) {
+    const el = $('#sim-speech-status');
+    if (el) el.textContent = text;
   }
 
   function startSessionTimer() {
@@ -698,15 +685,168 @@
 
     updateDisplay();
     SimState.timerInterval = setInterval(() => {
+      // The view may have been replaced (navigation): stop silently.
+      if (!document.querySelector('.sim-live-wrap')) {
+        cleanupLiveState();
+        return;
+      }
       if (SimState.remainingSeconds > 0) {
         SimState.remainingSeconds--;
         updateDisplay();
       } else {
         clearInterval(SimState.timerInterval);
-        toast('Simulation time ended! Finalizing performance report...', 'amber');
+        toast('Simulation time ended. Generating your report…', 'amber');
         finishLiveSimulation();
       }
     }, 1000);
+  }
+
+  function renderMicControl() {
+    const host = $('#sim-mic-mount');
+    if (!host) return;
+    const micState = SimState.micState || 'idle';
+    host.innerHTML = MicUI.markup(micState, {
+      idleLabel: 'Tap the mic to speak',
+      resultLabel: 'Ready for another turn',
+    });
+    host.querySelector('[data-mic-action]')?.addEventListener('click', () => {
+      if (SimState.micState === 'recording') stopSimRecording();
+      else startSimRecording();
+    });
+    const ignis = $('#sim-ignis');
+    if (ignis) {
+      const state = micState === 'recording' ? 'listening' : SimState.sending ? 'thinking' : 'idle';
+      ignis.innerHTML = typeof Ignis !== 'undefined' ? Ignis.render(state, 68) : '';
+    }
+  }
+
+  async function startSimRecording() {
+    if (SimState.sending) return;
+    if (!MicUI.supported()) {
+      SimState.micState = 'unsupported';
+      renderMicControl();
+      return;
+    }
+    SpeechOutput.stop();
+    SimState.recordStartTime = Date.now();
+    SimState.lastTranscript = '';
+    SimState.micState = 'recording';
+    renderMicControl();
+
+    const wave = await MicUI.startWaveform($('#sim-mic-mount'));
+    if (!wave.ok && wave.reason === 'denied') {
+      SimState.micState = 'denied';
+      renderMicControl();
+      return;
+    }
+
+    SpeechInput.start({
+      onResult: ({ final, interim }) => {
+        SimState.lastTranscript = (final || interim || '').trim();
+      },
+      onEnd: async (finalText) => {
+        const text = (finalText || SimState.lastTranscript || '').trim();
+        const durationSec = Math.max(1, (Date.now() - SimState.recordStartTime) / 1000);
+        if (!text) {
+          SimState.micState = 'retry';
+          renderMicControl();
+          return;
+        }
+        SimState.micState = 'processing';
+        renderMicControl();
+        await sendTurn(text, durationSec, true);
+        SimState.micState = 'result';
+        renderMicControl();
+      },
+      onError: (err) => {
+        MicUI.stopWaveform();
+        SimState.micState = MicUI.classifyError(err);
+        renderMicControl();
+      },
+    });
+  }
+
+  function stopSimRecording() {
+    SimState.micState = 'processing';
+    renderMicControl();
+    MicUI.stopWaveform();
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
+  }
+
+  function updateSendControls() {
+    const sending = !!SimState.sending;
+    ['#btn-send-text', '#btn-finish-simulation'].forEach((sel) => {
+      const btn = $(sel);
+      if (btn) btn.disabled = sending;
+    });
+    const mic = document.querySelector('[data-mic-action]');
+    if (mic) mic.disabled = sending;
+  }
+
+  function sanitizeDisplayText(text) {
+    // No emoji anywhere, including text returned by the AI or seed data.
+    return String(text || '')
+      .replace(/\p{Extended_Pictographic}(?:\uFE0F|\u200D\p{Extended_Pictographic})*/gu, '')
+      .replace(/\s{2,}/g, ' ')
+      .trim();
+  }
+
+  const simSafe = (text) => esc(sanitizeDisplayText(text));
+
+  function messageHtml(m, char) {
+    if (m.sender === 'ai') {
+      return `
+        <div class="sim-msg-row sim-msg-ai">
+          <div class="sim-msg-avatar">${avatarHTML(char.name, 30)}</div>
+          <div class="sim-msg-bubble sim-bubble-ai">
+            <div class="sim-msg-header">
+              <b>${esc(char.name)}</b>
+              <button type="button" class="icon-btn btn-listen-msg" data-text="${esc(m.text)}" aria-label="Listen to this message">${lucide('volume-2', 15)}</button>
+            </div>
+            <div class="sim-msg-text">${simSafe(m.text)}</div>
+          </div>
+        </div>`;
+    }
+    if (m.sender === 'student') {
+      return `
+        <div class="sim-msg-row sim-msg-student">
+          <div class="sim-msg-bubble sim-bubble-student">
+            <div class="sim-msg-header">
+              <span class="pill">You</span>
+              ${m.audioDurationSeconds > 0 ? `<span class="sim-msg-dur">${lucide('mic', 12)} ${m.audioDurationSeconds.toFixed(1)}s</span>` : ''}
+            </div>
+            <div class="sim-msg-text">${simSafe(m.text)}</div>
+            ${m.feedback && SimState.activeSession.feedbackMode === 'learning' ? `
+              <div class="sim-feedback-card">
+                <div class="sim-fb-title">${lucide('sparkles', 14)} Learning feedback</div>
+                ${m.feedback.correctedSentence && m.feedback.correctedSentence !== m.text ? `
+                  <div class="sim-fb-item">
+                    <span class="sim-fb-label">Better phrasing:</span>
+                    <span class="sim-fb-val sprout">${esc(m.feedback.correctedSentence)}</span>
+                  </div>` : ''}
+                ${m.feedback.grammarMistakes && m.feedback.grammarMistakes.length ? `
+                  <div class="sim-fb-item">
+                    <span class="sim-fb-label">Grammar tip:</span>
+                    <span class="sim-fb-val coral">${esc(m.feedback.grammarMistakes[0])}</span>
+                  </div>` : ''}
+                ${m.feedback.vocabularySuggestions && m.feedback.vocabularySuggestions.length ? `
+                  <div class="sim-fb-item">
+                    <span class="sim-fb-label">Vocabulary:</span>
+                    <span class="sim-fb-val">${esc(m.feedback.vocabularySuggestions[0])}</span>
+                  </div>` : ''}
+              </div>` : ''}
+          </div>
+          <div class="sim-msg-avatar">${avatarHTML(S.user?.name || 'You', 30)}</div>
+        </div>`;
+    }
+    return '';
+  }
+
+  function bindListenButtons(scope) {
+    if (!scope) return;
+    $all2('.btn-listen-msg', scope).forEach((b) => {
+      b.onclick = () => SpeechOutput.speak(b.dataset.text);
+    });
   }
 
   function renderChatMessages() {
@@ -716,155 +856,213 @@
     const msgs = SimState.activeSession?.messages || [];
     const char = SimState.activeSession?.character || { name: 'Interviewer' };
 
-    stream.innerHTML = msgs.map((m, idx) => {
-      if (m.sender === 'ai') {
-        return `
-          <div class="sim-msg-row sim-msg-ai">
-            <div class="sim-msg-avatar">${avatarHTML(char.name, 32)}</div>
-            <div class="sim-msg-bubble sim-bubble-ai">
-              <div class="sim-msg-header">
-                <b>${esc(char.name)}</b>
-                <button class="icon-btn btn-listen-msg" data-text="${esc(m.text)}" title="Listen to audio">
-                  <i class="bi bi-volume-up"></i>
-                </button>
-              </div>
-              <div class="sim-msg-text">${esc(m.text)}</div>
-            </div>
-          </div>
-        `;
-      } else if (m.sender === 'student') {
-        return `
-          <div class="sim-msg-row sim-msg-student">
-            <div class="sim-msg-bubble sim-bubble-student">
-              <div class="sim-msg-header">
-                <span class="pill" style="font-size:10px">You</span>
-                ${m.audioDurationSeconds > 0 ? `
-                  <span style="font-size:11px;color:var(--cream-faint)">
-                    <i class="bi bi-mic"></i> ${m.audioDurationSeconds.toFixed(1)}s
-                  </span>
-                ` : ''}
-              </div>
-              <div class="sim-msg-text">${esc(m.text)}</div>
+    // One turn per screen: keep the last exchange together - the AI prompt the
+    // student answered, the student's reply (with feedback) and the AI's new
+    // message. Older turns collapse into "Earlier turns".
+    const senders = msgs.map((m) => m.sender);
+    const lastStudent = senders.lastIndexOf('student');
+    let focusStart = 0;
+    if (lastStudent !== -1) {
+      const lastAiBefore = senders.slice(0, lastStudent).lastIndexOf('ai');
+      focusStart = lastAiBefore > 0 ? lastAiBefore : 0;
+    } else {
+      const lastAi = senders.lastIndexOf('ai');
+      focusStart = lastAi > 0 ? lastAi : 0;
+    }
+    const focused = msgs.slice(focusStart);
+    const earlier = msgs.slice(0, focusStart);
 
-              <!-- Learning Mode In-Turn Feedback Card -->
-              ${m.feedback && SimState.activeSession.feedbackMode === 'learning' ? `
-                <div class="sim-feedback-card">
-                  <div class="sim-fb-title"><i class="bi bi-magic"></i> Learning Feedback</div>
-                  ${m.feedback.correctedSentence && m.feedback.correctedSentence !== m.text ? `
-                    <div class="sim-fb-item">
-                      <span class="sim-fb-label">Better phrasing:</span>
-                      <span class="sim-fb-val sprout">${esc(m.feedback.correctedSentence)}</span>
-                    </div>
-                  ` : ''}
-                  ${m.feedback.grammarMistakes && m.feedback.grammarMistakes.length ? `
-                    <div class="sim-fb-item">
-                      <span class="sim-fb-label">Grammar tip:</span>
-                      <span class="sim-fb-val coral">${esc(m.feedback.grammarMistakes[0])}</span>
-                    </div>
-                  ` : ''}
-                  ${m.feedback.vocabularySuggestions && m.feedback.vocabularySuggestions.length ? `
-                    <div class="sim-fb-item">
-                      <span class="sim-fb-label">Vocabulary:</span>
-                      <span class="sim-fb-val">${esc(m.feedback.vocabularySuggestions[0])}</span>
-                    </div>
-                  ` : ''}
-                </div>
-              ` : ''}
-            </div>
-            <div class="sim-msg-avatar">${avatarHTML(S.user?.name || 'You', 32)}</div>
-          </div>
-        `;
-      }
-      return '';
-    }).join('');
-
-    // Scroll to bottom
+    stream.innerHTML = focused.map((m) => messageHtml(m, char)).join('');
     stream.scrollTop = stream.scrollHeight;
 
-    // Listen buttons
-    $all2('.btn-listen-msg', stream).forEach((b) => {
-      b.onclick = () => {
-        const text = b.dataset.text;
-        SpeechOutput.speak(text);
+    const history = $('#sim-history');
+    const historyBody = $('#sim-history-body');
+    if (history && historyBody) {
+      history.hidden = earlier.length === 0;
+      historyBody.innerHTML = earlier.map((m) => messageHtml(m, char)).join('');
+      const summary = $('#sim-history-summary');
+      if (summary) summary.textContent = `Earlier turns (${earlier.length})`;
+      bindListenButtons(historyBody);
+    }
+
+    const studentTurns = msgs.filter((m) => m.sender === 'student').length;
+    const countEl = $('#sim-turn-count');
+    if (countEl) countEl.textContent = studentTurns ? `${studentTurns} repl${studentTurns === 1 ? 'y' : 'ies'}` : 'The AI speaks first';
+
+    bindListenButtons(stream);
+  }
+
+  function renderTypingIndicator(show) {
+    const stream = $('#sim-chat-stream');
+    if (!stream) return;
+    const existing = document.getElementById('sim-typing-indicator');
+    if (!show) {
+      if (existing) existing.remove();
+      return;
+    }
+    if (existing) return;
+    stream.appendChild(el(`
+      <div class="sim-msg-row sim-msg-ai" id="sim-typing-indicator">
+        <div class="sim-msg-avatar">${avatarHTML(SimState.activeSession?.character?.name || 'AI', 30)}</div>
+        <div class="sim-msg-bubble sim-bubble-ai">
+          <div class="sim-thinking">${typeof Ignis !== 'undefined' ? Ignis.render('thinking', 44) : ''}<span>Ignis is thinking…</span></div>
+        </div>
+      </div>
+    `));
+    stream.scrollTop = stream.scrollHeight;
+  }
+
+  function renderRetryBlock(err) {
+    const stream = $('#sim-chat-stream');
+    if (!stream || !SimState.pendingTurn) return;
+    const existing = document.getElementById('sim-retry-block');
+    if (existing) existing.remove();
+    stream.appendChild(el(`
+      <div class="sim-retry" id="sim-retry-block">
+        ${PracticeUI.error({
+          title: 'Message not sent',
+          body: err.message || 'The AI coach did not respond.',
+          retry: '<button type="button" class="ui-btn ui-btn--sm" id="btn-retry-turn">Retry sending</button>',
+        })}
+      </div>
+    `));
+    const retry = document.getElementById('btn-retry-turn');
+    if (retry) {
+      retry.onclick = () => {
+        const pending = SimState.pendingTurn;
+        if (!pending) return;
+        // Drop the optimistic duplicate before re-sending.
+        SimState.activeSession.messages.pop();
+        document.getElementById('sim-retry-block')?.remove();
+        sendTurn(pending.utterance, pending.audioDurationSeconds, pending.measuredDuration);
       };
+    }
+    stream.scrollTop = stream.scrollHeight;
+  }
+
+  async function sendTurn(utterance, audioDurationSeconds = 0, measuredDuration = false) {
+    const session = SimState.activeSession;
+    if (!session || SimState.sending) return; // block double sends
+
+    SimState.sending = true;
+    SimState.pendingTurn = { utterance, audioDurationSeconds, measuredDuration };
+    SimState.turnAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    updateSendControls();
+
+    session.messages.push({
+      sender: 'student',
+      text: utterance,
+      audioDurationSeconds,
+      measuredDuration,
+      timestamp: new Date(),
     });
+    renderChatMessages();
+    renderTypingIndicator(true);
+    setSimStatus('Ignis is thinking…');
+
+    try {
+      const res = await Api.sendSimulationTurn(
+        session._id,
+        { utterance, audioDurationSeconds, measuredDuration },
+        SimState.turnAbort ? { signal: SimState.turnAbort.signal } : undefined
+      );
+      SimState.activeSession = res.session;
+      SimState.pendingTurn = null;
+      if (session.mode === 'voice' && res.aiReply?.text) SpeechOutput.speak(res.aiReply.text);
+      setSimStatus('Your turn to reply');
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      setSimStatus('Message not sent - retry');
+      renderRetryBlock(err);
+      if (session.mode !== 'voice') {
+        const input = $('#sim-text-input');
+        if (input) input.value = utterance; // never lose the answer
+      }
+    } finally {
+      SimState.sending = false;
+      SimState.turnAbort = null;
+      renderTypingIndicator(false);
+      updateSendControls();
+      if (document.contains($('#sim-chat-stream'))) renderChatMessages();
+    }
   }
 
   function setupLiveSessionListeners() {
-    // Abort button
     $('#btn-abort-session').onclick = () => {
-      if (confirm('Are you sure you want to exit? Your progress in this simulation will be saved.')) {
+      if (confirm('Leave this simulation? Your turns are saved.')) {
         cleanupLiveState();
         SimState.viewState = 'hub';
         renderCurrentScreen();
       }
     };
 
-    // Finish & Evaluate
     $('#btn-finish-simulation').onclick = () => {
-      if (confirm('Complete this simulation and generate your 100-point performance report?')) {
+      if (SimState.sending) return;
+      if (confirm('Finish and generate your performance report?')) {
         finishLiveSimulation();
       }
     };
 
-    // Toggle Input Mode (Voice vs Typing)
     $('#btn-toggle-input-mode').onclick = () => {
-      const isVoice = $('#sim-voice-controls').style.display !== 'none';
-      if (isVoice) {
-        if (SpeechInput.listening) SpeechInput.stop();
-        $('#sim-voice-controls').style.display = 'none';
-        $('#sim-text-form').style.display = 'flex';
-        $('#toggle-mode-text').textContent = 'Switch to Voice';
-        $('#sim-speech-status').textContent = 'Typing mode active';
+      const voice = $('#sim-voice-controls');
+      const textForm = $('#sim-text-form');
+      const voiceVisible = voice && !voice.hidden;
+      if (voiceVisible) {
+        if (MicUI) MicUI.stopAll();
+        SimState.micState = 'idle';
+        if (voice) voice.hidden = true;
+        if (textForm) textForm.hidden = false;
+        $('#toggle-mode-text').textContent = 'Use voice';
+        setSimStatus('Typing mode active');
+        $('#sim-text-input')?.focus();
       } else {
-        $('#sim-text-form').style.display = 'none';
-        $('#sim-voice-controls').style.display = 'flex';
-        $('#toggle-mode-text').textContent = 'Switch to Typing';
-        $('#sim-speech-status').textContent = 'Microphone ready';
+        if (textForm) textForm.hidden = true;
+        if (voice) voice.hidden = false;
+        $('#toggle-mode-text').textContent = 'Type instead';
+        setSimStatus('Microphone ready');
+        renderMicControl();
       }
     };
 
-    // Request Hint
     $('#btn-request-hint').onclick = async () => {
-      const hintDrawer = $('#sim-hint-drawer');
-      const hintContent = $('#sim-hint-content');
-      hintDrawer.style.display = 'block';
-      hintContent.innerHTML = `<span class="spinner" style="width:12px;height:12px;display:inline-block;margin-right:6px"></span> Thinking of suggestions...`;
-
+      const drawer = $('#sim-hint-drawer');
+      const content = $('#sim-hint-content');
+      if (!drawer || !content) return;
+      drawer.hidden = false;
+      content.innerHTML = '<div class="sim-hint-loading">Thinking of suggestions…</div>';
       try {
         const hintData = await Api.getSimulationHint(SimState.activeSession._id);
-        hintContent.innerHTML = `
-          <div style="margin-bottom:6px"><b>Tip:</b> ${esc(hintData.hint)}</div>
-          <div style="font-weight:600;margin-top:6px">Try starting with:</div>
-          <ul style="margin:4px 0 0 18px;padding:0">
-            ${(hintData.suggestedStarters || []).map((s) => `
-              <li style="margin-bottom:4px;cursor:pointer;color:var(--sprout)" class="clickable-starter">${esc(s)}</li>
-            `).join('')}
-          </ul>
-        `;
-
-        $all2('.clickable-starter', hintContent).forEach((li) => {
+        content.innerHTML = `
+          <div class="sim-hint-tip"><b>Tip:</b> ${esc(hintData.hint)}</div>
+          <div class="sim-hint-label">Try starting with:</div>
+          <ul class="sim-hint-starters">
+            ${(hintData.suggestedStarters || []).map((s) => `<li class="clickable-starter">${esc(s)}</li>`).join('')}
+          </ul>`;
+        $all2('.clickable-starter', content).forEach((li) => {
           li.onclick = () => {
             const textarea = $('#sim-text-input');
+            const textForm = $('#sim-text-form');
+            const voice = $('#sim-voice-controls');
             if (textarea) textarea.value = li.textContent.trim() + ' ';
-            hintDrawer.style.display = 'none';
-            // Switch to text mode if in voice
-            $('#sim-voice-controls').style.display = 'none';
-            $('#sim-text-form').style.display = 'flex';
-            $('#toggle-mode-text').textContent = 'Switch to Voice';
-            textarea.focus();
+            drawer.hidden = true;
+            if (voice) voice.hidden = true;
+            if (textForm) textForm.hidden = false;
+            $('#toggle-mode-text').textContent = 'Use voice';
+            textarea?.focus();
           };
         });
       } catch (err) {
-        hintContent.textContent = 'Could not load hint right now.';
+        content.innerHTML = PracticeUI.error({
+          title: 'Could not load a hint',
+          body: err.message || 'Try again in a moment.',
+          retry: '<button type="button" class="ui-btn ui-btn--sm" id="btn-retry-hint">Retry hint</button>',
+        });
+        $('#btn-retry-hint')?.addEventListener('click', () => $('#btn-request-hint').click());
       }
     };
 
-    $('#btn-close-hint').onclick = () => {
-      $('#sim-hint-drawer').style.display = 'none';
-    };
+    $('#btn-close-hint').onclick = () => { $('#sim-hint-drawer').hidden = true; };
 
-    // Text Form Submission
     const textInput = $('#sim-text-input');
     if (textInput) {
       textInput.onkeydown = (e) => {
@@ -877,132 +1075,12 @@
 
     $('#sim-text-form').onsubmit = async (e) => {
       e.preventDefault();
+      if (SimState.sending) return;
       const input = $('#sim-text-input');
       const text = input.value.trim();
       if (!text) return;
-
-      input.value = '';
       await sendTurn(text, 0, false);
     };
-
-    // Microphone Toggle Interaction
-    const micBtn = $('#btn-sim-mic');
-    micBtn.onclick = () => {
-      if (!SpeechInput.supported) {
-        toast('Speech recognition not supported in this browser. Please use text typing.', 'coral');
-        return;
-      }
-
-      if (SpeechInput.listening) {
-        // Stop recording and send utterance
-        SpeechInput.stop();
-        micBtn.classList.remove('recording');
-        $('#sim-voice-headline').textContent = 'Processing speech...';
-        $('#sim-speech-status').textContent = 'Analyzing response...';
-      } else {
-        // Start speech capture
-        SpeechOutput.stop();
-        SimState.recordStartTime = Date.now();
-        micBtn.classList.add('recording');
-        $('#sim-voice-headline').textContent = 'Listening... Speak now';
-        $('#sim-speech-status').textContent = 'Recording speech';
-
-        let lastTranscript = '';
-
-        SpeechInput.start({
-          onResult: ({ final, interim }) => {
-            lastTranscript = final || interim;
-            const interimEl = $('#sim-voice-interim');
-            if (interimEl) {
-              interimEl.textContent = lastTranscript || 'Listening...';
-            }
-          },
-          onEnd: async (finalText) => {
-            micBtn.classList.remove('recording');
-            const durationSec = Math.max(1, (Date.now() - SimState.recordStartTime) / 1000);
-            const textToSend = (finalText || lastTranscript || '').trim();
-
-            if (textToSend) {
-              $('#sim-voice-headline').textContent = 'Sending response...';
-              await sendTurn(textToSend, durationSec, true);
-            } else {
-              $('#sim-voice-headline').textContent = 'No speech detected';
-              $('#sim-voice-interim').textContent = 'Click the mic and speak again';
-              $('#sim-speech-status').textContent = 'Ready to respond';
-            }
-          },
-          onError: (err) => {
-            micBtn.classList.remove('recording');
-            $('#sim-voice-headline').textContent = 'Click the mic to speak';
-            $('#sim-speech-status').textContent = 'Mic idle';
-            toast(typeof err === 'string' ? err : 'Microphone error', 'coral');
-          },
-        });
-      }
-    };
-  }
-
-  async function sendTurn(utterance, audioDurationSeconds = 0, measuredDuration = false) {
-    const session = SimState.activeSession;
-    if (!session) return;
-
-    // Optimistically show student turn
-    session.messages.push({
-      sender: 'student',
-      text: utterance,
-      audioDurationSeconds,
-      measuredDuration,
-      timestamp: new Date(),
-    });
-    renderChatMessages();
-
-    // Show AI typing indicator
-    const stream = $('#sim-chat-stream');
-    const typingIndicator = el(`
-      <div class="sim-msg-row sim-msg-ai" id="sim-typing-indicator">
-        <div class="sim-msg-avatar">${avatarHTML(session.character?.name || 'AI', 32)}</div>
-        <div class="sim-msg-bubble sim-bubble-ai parchment-bubble" style="padding:10px 16px">
-          <div class="typing-embers"><span class="ember-flicker">🔥</span><span class="ember-flicker">🔥</span><span class="ember-flicker">🔥</span> <span style="font-size:12px;color:var(--color-flame);margin-left:6px;font-style:italic">Ignis is formulating speech…</span></div>
-        </div>
-      </div>
-    `);
-    stream.appendChild(typingIndicator);
-    stream.scrollTop = stream.scrollHeight;
-
-    if (window.DragonMascot && window.DragonMascot.setMood) {
-      window.DragonMascot.setMood('thinking');
-    }
-
-    try {
-      const res = await Api.sendSimulationTurn(session._id, {
-        utterance,
-        audioDurationSeconds,
-        measuredDuration,
-      });
-
-      typingIndicator.remove();
-      if (window.DragonMascot && window.DragonMascot.setMood) {
-        window.DragonMascot.setMood('idle');
-      }
-
-      // Update state with AI response
-      SimState.activeSession = res.session;
-      renderChatMessages();
-
-      // Speak response if voice was used
-      if (session.mode === 'voice' && res.aiReply?.text) {
-        SpeechOutput.speak(res.aiReply.text);
-      }
-
-      $('#sim-voice-headline').textContent = 'Click the mic to speak';
-      $('#sim-voice-interim').textContent = 'Speak clearly into your microphone';
-      $('#sim-speech-status').textContent = 'Your turn to reply';
-    } catch (err) {
-      typingIndicator.remove();
-      apiError(err);
-      $('#sim-voice-headline').textContent = 'Error sending message';
-      $('#sim-speech-status').textContent = 'Retry speaking';
-    }
   }
 
   async function finishLiveSimulation() {
@@ -1051,11 +1129,21 @@
       clearInterval(SimState.timerInterval);
       SimState.timerInterval = null;
     }
-    if (SpeechInput.listening) {
-      SpeechInput.stop();
+    if (SimState.turnAbort) {
+      try { SimState.turnAbort.abort(); } catch (_) {}
+      SimState.turnAbort = null;
     }
+    SimState.sending = false;
+    SimState.pendingTurn = null;
+    SimState.micState = 'idle';
+    if (window.MicUI) window.MicUI.stopAll();
+    else if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
     SpeechOutput.stop();
   }
+
+  // Called by app.js when leaving any screen, so the mic, the timer and the
+  // in-flight turn request never outlive the view.
+  window.SimulatorCleanup = cleanupLiveState;
 
   // --------------------------------------------------------------------------
   // SCREEN 4: PERFORMANCE REPORT & REPLAY
@@ -1092,7 +1180,7 @@
       root.innerHTML = `
         <div class="error-box">
           No evaluation report found for this session.
-          <button class="btn btn-primary btn-sm" onclick="SimState.viewState='hub';renderCurrentScreen()">Return to Hub</button>
+          <button class="ui-btn ui-btn--sm" onclick="SimState.viewState='hub';renderCurrentScreen()">Return to Hub</button>
         </div>
       `;
       return;
@@ -1109,8 +1197,8 @@
         <!-- Top Navigation -->
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
           <div>
-            <button class="btn btn-ghost btn-sm" id="btn-rep-hub" style="margin-bottom:6px">
-              <i class="bi bi-chevron-left"></i> Simulator Hub
+            <button class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-rep-hub" style="margin-bottom:6px">
+              ${lucide('chevron-right', 16)} Simulator Hub
             </button>
             <h2 style="font-size:22px;font-weight:700;margin:0">Simulation Performance Report</h2>
             <div style="font-size:13px;color:var(--cream-dim)">
@@ -1118,11 +1206,11 @@
             </div>
           </div>
           <div style="display:flex;gap:8px">
-            <button class="btn btn-secondary btn-sm" id="btn-retry-scenario">
-              <i class="bi bi-arrow-repeat"></i> Retry Scenario
+            <button class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-retry-scenario">
+              ${lucide('activity', 16)} Retry Scenario
             </button>
-            <button class="btn btn-primary btn-sm" id="btn-next-scenario">
-              Next Scenario <i class="bi bi-arrow-right"></i>
+            <button class="ui-btn ui-btn--sm" id="btn-next-scenario">
+              Next Scenario ${lucide('arrow-right', 16)}
             </button>
           </div>
         </div>
@@ -1130,6 +1218,7 @@
         <!-- Overall Score & Key Takeaways Grid -->
         <div class="sim-report-hero-grid">
           <div class="card sim-score-gauge-card">
+            <div class="sim-report-ignis" aria-hidden="true">${typeof Ignis !== 'undefined' ? Ignis.render(overall >= 60 ? 'cheering' : 'encouraging', 110) : ''}</div>
             <div class="sim-gauge-circle" style="border-color:${gradeColor}">
               <div class="sim-gauge-number" style="color:${gradeColor}">${overall}</div>
               <div class="sim-gauge-out">/ 100</div>
@@ -1141,7 +1230,7 @@
           </div>
 
           <div class="card col gap-sm">
-            <div class="section-title"><i class="bi bi-bar-chart-line-fill"></i> Skill Category Breakdown</div>
+            <div class="section-title">${lucide('chart-no-axes-column', 16)} Skill Category Breakdown</div>
             <div class="sim-cat-breakdown">
               <div class="sim-cat-row">
                 <div class="sim-cat-header"><span>Grammar Accuracy (20%)</span><b>${cats.grammar || 0}/20</b></div>
@@ -1174,7 +1263,7 @@
         <!-- Verified Speech & Delivery Metrics -->
         <div class="card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <div class="section-title"><i class="bi bi-mic"></i> Speech & Audio Delivery Metrics</div>
+            <div class="section-title">${lucide('mic', 16)} Speech & Audio Delivery Metrics</div>
             <span class="pill ${delivery.isMeasured ? 'sprout' : 'amber'}" style="font-size:11px">
               ${delivery.isMeasured ? '✓ Verified Audio Measurements' : 'Estimated from Transcript'}
             </span>
@@ -1203,15 +1292,15 @@
         </div>
 
         <!-- Strengths & Recommendations -->
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px">
+        <div class="sim-two-col">
           <div class="card col gap-sm">
-            <div class="section-title sprout"><i class="bi bi-check-circle-fill"></i> Strengths</div>
+            <div class="section-title sprout">${lucide('check', 16)} Strengths</div>
             <ul class="sim-bullet-list">
               ${(ev.strengths || ['Good conversational engagement.']).map((s) => `<li>${esc(s)}</li>`).join('')}
             </ul>
           </div>
           <div class="card col gap-sm">
-            <div class="section-title amber"><i class="bi bi-lightbulb-fill"></i> Personalized Recommendations</div>
+            <div class="section-title amber">${lucide('sparkles', 16)} Personalized Recommendations</div>
             <ul class="sim-bullet-list">
               ${(ev.personalizedRecommendations || ['Practice regularly to build natural fluency.']).map((r) => `<li>${esc(r)}</li>`).join('')}
             </ul>
@@ -1221,13 +1310,13 @@
         <!-- Identified Mistakes & Grammar Corrections -->
         ${ev.identifiedMistakes && ev.identifiedMistakes.length > 0 ? `
           <div class="card col gap-sm">
-            <div class="section-title coral"><i class="bi bi-exclamation-circle-fill"></i> Identified Grammatical Mistakes & Corrections</div>
+            <div class="section-title coral">${lucide('x', 16)} Identified Grammatical Mistakes & Corrections</div>
             <div class="col gap-xs">
               ${ev.identifiedMistakes.map((m) => `
                 <div class="sim-mistake-box">
                   <div style="font-size:13px;color:var(--color-text)"><b>Original:</b> "${esc(m.sentence)}"</div>
                   <div style="font-size:13px;color:var(--sprout);margin-top:2px"><b>Correction:</b> "${esc(m.correction)}"</div>
-                  <div style="font-size:12px;color:var(--cream-dim);margin-top:4px"><i class="bi bi-info-circle"></i> ${esc(m.explanation)}</div>
+                  <div style="font-size:12px;color:var(--cream-dim);margin-top:4px">${lucide('circle', 16)} ${esc(m.explanation)}</div>
                 </div>
               `).join('')}
             </div>
@@ -1236,17 +1325,17 @@
 
         <!-- Complete Conversation Replay Accordion -->
         <div class="card col gap-sm">
-          <div class="section-title"><i class="bi bi-journal-text"></i> Full Conversation Replay</div>
+          <div class="section-title">${lucide('book-text', 16)} Full Conversation Replay</div>
           <div class="sim-replay-stream col gap-xs">
             ${session.messages.map((m) => `
               <div class="sim-replay-item ${m.sender === 'ai' ? 'ai-item' : 'student-item'}">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
                   <span style="font-weight:700;font-size:12px">${m.sender === 'ai' ? esc(session.character?.name || 'Interviewer') : 'You'}</span>
                   ${m.sender === 'ai' ? `
-                    <button class="icon-btn btn-listen-replay" data-text="${esc(m.text)}"><i class="bi bi-volume-up"></i></button>
+                    <button class="icon-btn btn-listen-replay" data-text="${esc(m.text)}">${lucide('volume-2', 16)}</button>
                   ` : ''}
                 </div>
-                <div style="font-size:13px;color:var(--color-text)">${esc(m.text)}</div>
+                <div style="font-size:13px;color:var(--color-text)">${simSafe(m.text)}</div>
               </div>
             `).join('')}
           </div>

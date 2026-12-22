@@ -644,6 +644,8 @@ async function setView(view){
   if (typeof window.cleanupExamHallTimers === 'function') window.cleanupExamHallTimers();
   // Leaving a screen always releases the microphone (recognizer + media stream).
   if (window.MicUI && typeof window.MicUI.stopAll === 'function') window.MicUI.stopAll();
+  // Modules may register a cleanup hook (e.g. the Simulator aborts its turn request).
+  if (typeof window.SimulatorCleanup === 'function') window.SimulatorCleanup();
   // The map is the only home. Keep #dashboard working by redirecting it.
   if (view === 'dashboard') view = 'map';
   // Generation token: only the latest navigation may paint. Incremented on

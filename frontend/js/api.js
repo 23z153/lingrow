@@ -483,7 +483,7 @@ const Api = {
   },
   simulationScenarioDetail(id) { return this.get(`/simulation/scenarios/${id}`); },
   createSimulationSession(payload) { return this.post('/simulation/sessions', payload); },
-  sendSimulationTurn(sessionId, payload) { return this.post(`/simulation/sessions/${sessionId}/turn`, payload); },
+  sendSimulationTurn(sessionId, payload, options) { return this.post(`/simulation/sessions/${sessionId}/turn`, payload, options); },
   getSimulationHint(sessionId) { return this.post(`/simulation/sessions/${sessionId}/hint`, {}); },
   endSimulationSession(sessionId) { return this.post(`/simulation/sessions/${sessionId}/end`, {}); },
   getSimulationSession(sessionId) { return this.get(`/simulation/sessions/${sessionId}`); },

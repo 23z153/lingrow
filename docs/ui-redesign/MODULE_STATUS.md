@@ -10,7 +10,7 @@ states (loading / empty / error / success) Â· Lucide icons only Â· no emojis.
 |---|---|---|---|---|---|---|---|
 | Speak | Read aloud (Speaking Volcano) | `read-aloud` | Done | Done | Done | Done | **Done** |
 | Speak | Everyday conversations (Conversation Village) | `situational` | Not started | Partial (empty/error/result) | Not started | Partial (section is emoji-free) | **Not started** |
-| Speak | Communication simulator | `simulator` | Not started | Partial (load/empty/error/result) | Not started (41 legacy icons) | Not started (3) | **Not started** |
+| Speak | Communication simulator | `simulator` | Partial (one turn per screen, hint drawer, per-turn feedback, report with next step) | Partial (loading/empty/error + AI thinking + all mic states + result) | Done (0 legacy icons in this file) | Done (0 in this file) | **Partial** |
 | Speak | Public speaking (World Stage) | `world-stage` | Not started | Partial (load/empty/error/result) | Not started (36 legacy icons) | Not started (4) | **Not started** |
 | Build | Grammar | `grammar` | Partial (progress dots, per-question server-locked instant feedback, result summary; explanation now shown after each check) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
 | Build | Vocabulary | `vocabulary` | Not started | Partial (empty/error/result) | Not started | Not started (24) | **Not started** |
@@ -73,3 +73,24 @@ All measured text now meets 4.5:1. The reading controls previously failed
   cleanup + one-task wrappers).
 - Build: Vocabulary, Weak Words, Lessons (and Grammar's remaining emoji/icons).
 - Listen/read: Listening, Discover, Stories (and Reading's remaining emoji).
+
+## Simulator pass (2026-12-23)
+
+Features preserved (all still present): hub metrics; 5 environments; history + replay; scenario list
+(level, best score, characters, goals); config modal (character, level, feedback mode, voice/text,
+duration, objective); live session (timer, exit, finish, chat, learning feedback cards, hint drawer
+with starters, mic + text input); turn sending; auto-finish on timeout; report (gauge, 6 category
+scores, delivery metrics, strengths, recommendations, mistakes, full replay, retry, next); replay
+from history.
+
+Changed: Lucide icons only (41 legacy icons replaced, 0 `bi` left in the file); 0 emoji (including
+the AI typing indicator); per-turn focus with an "Earlier turns" disclosure; MicUI states
+(idle/denied/unsupported/recording/processing/result/retry) with a real-volume waveform; Ignis
+idle/listening/thinking in the live screen and cheering/encouraging on the report; double sends
+blocked; the text answer is restored on failure and a Retry action re-sends the turn; the in-flight
+turn is aborted, the mic released and the timer stopped when leaving the screen
+(`SimulatorCleanup` from `setView`); AI/seed text is stripped of emoji before display.
+
+Still not done: many inline styles remain in this file; a full keyboard-only walkthrough and a real
+microphone were not available. Contrast measured on the hub and report: 6.19–16.61 (light),
+3.99–16.52 (dark) ? one failure (`.sim-env-subtitle` 3.99) fixed to `var(--color-text-muted)`.

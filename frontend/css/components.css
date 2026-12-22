@@ -177,3 +177,47 @@
 .grammar-check-feedback { flex: 1; min-width: 200px; }
 .grammar-check-feedback .ui-feedback { align-items: flex-start; flex-direction: column; gap: 2px; }
 .quiz-option-card.is-locked { opacity: .75; cursor: default; }
+
+/* ------------------------------ simulator --------------------------------- */
+.sim-hero-mascot { display: flex; justify-content: center; margin-bottom: 8px; }
+.sim-live-wrap { display: flex; flex-direction: column; gap: 12px; }
+.sim-live-top { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.sim-live-who { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 180px; }
+.sim-live-name { font-weight: 700; font-size: 15px; display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.sim-live-scenario { font-size: 12.5px; color: var(--color-text-muted); }
+.sim-live-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sim-timer { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; font-variant-numeric: tabular-nums; border: 1px solid var(--color-border); border-radius: 999px; padding: 5px 10px; font-size: 13px; }
+.sim-emergency-note { display: flex; gap: 8px; align-items: flex-start; background: var(--color-error-soft); color: var(--color-error); border: 1px solid color-mix(in srgb, var(--color-error) 35%, transparent); border-radius: 12px; padding: 10px 12px; font-size: 13px; }
+.sim-turn { padding: 14px 16px; }
+.sim-turn__head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sim-turn__label { font-size: 11px; font-weight: 800; letter-spacing: 0.8px; text-transform: uppercase; color: var(--color-text-muted); }
+.sim-turn__hint { font-size: 12px; color: var(--color-text-muted); }
+.sim-chat-stream { display: flex; flex-direction: column; gap: 10px; max-height: 46vh; overflow-y: auto; }
+.sim-history { margin-top: 12px; border-top: 1px solid var(--color-border); padding-top: 8px; font-size: 13px; color: var(--color-text-muted); }
+.sim-history summary { cursor: pointer; font-weight: 700; }
+.sim-history__body { display: flex; flex-direction: column; gap: 10px; margin-top: 10px; opacity: 0.85; }
+.sim-input-dock { padding: 14px 16px; }
+.sim-input-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.sim-input-status { font-size: 12px; color: var(--color-text-muted); margin-left: auto; }
+.sim-voice-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.sim-ignis { flex-shrink: 0; }
+.sim-mic-mount { flex: 1; min-width: 220px; }
+.sim-text-form { display: flex; gap: 8px; align-items: flex-end; }
+.sim-text-form textarea { flex: 1; }
+.sim-thinking { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--color-text-muted); font-style: italic; }
+.sim-msg-dur { font-size: 11px; color: var(--color-text-muted); display: inline-flex; gap: 3px; align-items: center; }
+.sim-retry { margin-top: 4px; }
+.sim-hint-drawer { border: 1px solid var(--color-border); border-radius: 12px; padding: 12px 14px; background: var(--color-surface-2); }
+.sim-hint-drawer__head { display: flex; justify-content: space-between; align-items: center; }
+.sim-hint-drawer__title { display: inline-flex; gap: 6px; align-items: center; font-weight: 700; font-size: 13px; }
+.sim-hint-loading { color: var(--color-text-muted); font-size: 13px; margin-top: 8px; }
+.sim-hint-tip, .sim-hint-label { margin-top: 8px; font-size: 13px; }
+.sim-hint-starters { margin: 4px 0 0 18px; padding: 0; }
+.sim-hint-starters li { cursor: pointer; color: var(--color-primary); margin-bottom: 4px; font-weight: 600; }
+.sim-report-ignis { display: flex; justify-content: center; margin-bottom: 4px; }
+.icon-flip svg { transform: rotate(180deg); }
+
+/* Simulator two-column blocks collapse on narrow screens */
+.sim-two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.sim-two-col--tight { gap: 12px; }
+@media (max-width: 640px) { .sim-two-col { grid-template-columns: 1fr; } }
