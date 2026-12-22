@@ -264,44 +264,53 @@ VIEW_RENDERERS['read-aloud'] = async (mount, opts = {}) => {
     Api.getInterestTaxonomy().catch(() => ({ categories: [] })),
   ]);
 
-  const catMap = new Map((taxonomyRes?.categories || []).map(c => [c.key, c]));
+  const catMap = new Map((taxonomyRes?.categories || []).map((c) => [c.key, c]));
 
   mount.innerHTML = `
-    <div class="row" style="margin-bottom:14px;align-items:center;flex-wrap:wrap;gap:10px">
-      <div>
-        <div class="section-title" style="margin-bottom:2px">${ICONS.mic} Read Aloud</div>
-        <div style="font-size:14px;color:var(--cream-dim)">Practice pronunciation and fluency with short English passages.</div>
-      </div>
-      <div class="spacer"></div>
-      <button class="btn btn-ghost btn-sm" id="edit-volcano-interests-btn">✨ Customize Interests</button>
-      <button class="btn btn-ghost btn-sm" id="refresh-passages-btn">${ICONS.activity} Show different passages</button>
+    ${PracticeUI.head({
+      title: 'Read aloud',
+      fantasy: 'Speaking Volcano',
+      subtitle: 'Practise pronunciation and fluency with short English passages.',
+      iconName: 'mic',
+      backView: 'speak',
+    })}
+    <div class="practice-toolbar">
+      <button class="btn btn-ghost btn-sm" id="edit-volcano-interests-btn">${lucide('target', 16)} Customize interests</button>
+      <button class="btn btn-ghost btn-sm" id="refresh-passages-btn">${lucide('activity', 16)} Show different passages</button>
     </div>
     <div class="grid grid-3" id="passage-grid"></div>
-    <div id="practice-area" style="margin-top:20px"></div>
+    <div id="practice-area" class="practice-area"></div>
   `;
+  PracticeUI.bindBack(mount);
+
   const grid = $('#passage-grid');
-  passages.forEach(p => {
+  if (!passages.length) {
+    grid.innerHTML = PracticeUI.empty({
+      title: 'No passages yet',
+      body: 'Load a fresh set of passages to start reading aloud.',
+      action: '<button class="btn btn-primary btn-sm" id="empty-refresh">Load passages</button>',
+    });
+    $('#empty-refresh')?.addEventListener('click', () => VIEW_RENDERERS['read-aloud'](mount, { refresh: true }));
+  }
+
+  passages.forEach((p) => {
     const readingTime = p.estimatedReadingTime || `~${Math.max(1, Math.ceil((p.wordCount || 75) / 130))} min read`;
-    const primaryInterest = (Array.isArray(p.interestKeys) && p.interestKeys[0]) ? catMap.get(p.interestKeys[0]) : null;
-    const interestBadge = p.interestLabel || (primaryInterest ? `${primaryInterest.icon || ''} ${primaryInterest.label}` : '');
+    const primaryInterest = Array.isArray(p.interestKeys) && p.interestKeys[0] ? catMap.get(p.interestKeys[0]) : null;
+    const interestLabel = p.interestLabel || (primaryInterest ? primaryInterest.label : '');
     const sourceText = p.sourceName ? `${p.sourceName}${p.license ? ` · ${p.license}` : ''}` : '';
     grid.appendChild(el(`
-      <div class="card" style="cursor:pointer" data-id="${p._id}">
-        <div class="row gap-sm" style="margin-bottom:10px;align-items:center;flex-wrap:wrap">
+      <button type="button" class="passage-card" data-id="${p._id}">
+        <span class="passage-card__meta">
           <span class="pill ${levelColor(p.level)}">${p.level}</span>
-          ${interestBadge ? `<span class="pill" style="font-size:11px;background:rgba(6,182,212,0.1);color:var(--cyan);border-color:rgba(6,182,212,0.25)">${esc(interestBadge)}</span>` : ''}
-          <div class="spacer"></div>
-          <span style="font-size:12px;color:var(--cream-faint)">${readingTime}</span>
-        </div>
-        <h3 style="font-size:17px;margin-bottom:6px">${esc(p.title)}</h3>
-        <div class="row" style="align-items:center;gap:8px;flex-wrap:wrap">
-          <span style="font-size:13.5px;color:var(--cream-faint)">${p.wordCount || 75} words</span>
-          ${sourceText ? `<span style="font-size:11.5px;color:var(--cream-faint);opacity:0.85">• ${esc(sourceText)}</span>` : ''}
-        </div>
-      </div>`));
+          ${interestLabel ? `<span class="pill">${esc(interestLabel)}</span>` : ''}
+          <span class="passage-card__time">${readingTime}</span>
+        </span>
+        <span class="passage-card__title">${esc(p.title)}</span>
+        <span class="passage-card__foot">${p.wordCount || 75} words${sourceText ? ` · ${esc(sourceText)}` : ''}</span>
+      </button>`));
   });
-  grid.querySelectorAll('[data-id]').forEach(card => {
-    card.onclick = () => openReadAloudPractice(passages.find(p => p._id === card.dataset.id));
+  grid.querySelectorAll('[data-id]').forEach((card) => {
+    card.onclick = () => openReadAloudPractice(passages.find((p) => p._id === card.dataset.id));
   });
 
   const editInterestsBtn = $('#edit-volcano-interests-btn');
@@ -317,170 +326,222 @@ VIEW_RENDERERS['read-aloud'] = async (mount, opts = {}) => {
     };
   }
 
-  $('#refresh-passages-btn').onclick = async () => {
-    const btn = $('#refresh-passages-btn');
-    if (btn) { btn.disabled = true; btn.textContent = 'Scraping fresh passages…'; }
-    try {
-      await VIEW_RENDERERS['read-aloud'](mount, { refresh: true });
-    } catch (err) {
-      apiError(err);
-      if (btn) { btn.disabled = false; btn.innerHTML = `${ICONS.activity} Show different passages`; }
-    }
-  };
+  const refreshBtn = $('#refresh-passages-btn');
+  if (refreshBtn) {
+    refreshBtn.onclick = async () => {
+      Loader.button(refreshBtn, true, 'Scraping fresh passages…');
+      try {
+        await VIEW_RENDERERS['read-aloud'](mount, { refresh: true });
+      } catch (err) {
+        apiError(err);
+        Loader.button(refreshBtn, false);
+      }
+    };
+  }
 };
 
-function openReadAloudPractice(passage){
+function openReadAloudPractice(passage) {
   const area = $('#practice-area');
-  const sourceBadge = passage.sourceName
-    ? `<div style="font-size:12px;color:var(--cream-faint);margin-bottom:10px">
-         ${passage.interestLabel ? `<span class="pill" style="font-size:11px;margin-right:8px">${esc(passage.interestLabel)}</span>` : ''}
+  if (!area) return;
+
+  const sourceLine = passage.sourceName
+    ? `<div class="practice-source">
+         ${passage.interestLabel ? `<span class="pill">${esc(passage.interestLabel)}</span>` : ''}
          Source: ${passage.sourceUrl
-           ? `<a href="${esc(passage.sourceUrl)}" target="_blank" rel="noopener noreferrer" style="color:var(--cyan);text-decoration:underline">${esc(passage.sourceName)}</a>`
+           ? `<a href="${esc(passage.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(passage.sourceName)}</a>`
            : esc(passage.sourceName)}${passage.license ? ` (${esc(passage.license)})` : ''}
        </div>`
     : '';
+
   area.innerHTML = `
-    <div class="card">
-      <div class="row" style="margin-bottom:8px">
-        <h3>${esc(passage.title)}</h3>
-        <div class="spacer"></div>
-        <button class="btn btn-ghost btn-sm" id="listen-ref">${ICONS.play} Listen to reference</button>
-      </div>
-      ${sourceBadge}
-      <div class="passage-box" id="passage-text">${esc(passage.text)}</div>
-      <div class="row gap-md" style="margin-top:22px">
-        <button class="rec-btn" id="rec-btn">${ICONS.mic}</button>
-        <div class="col" style="flex:1">
-          <div id="rec-status" style="font-weight:700;font-size:15px">Tap to start recording</div>
-          <div id="rec-transcript" style="font-size:14px;color:var(--cream-dim);margin-top:4px;min-height:20px"></div>
+    <div class="practice-panel">
+      <div class="practice-panel__head">
+        <div>
+          <h2 class="practice-panel__title">${esc(passage.title)}</h2>
+          ${sourceLine}
         </div>
+        <button class="btn btn-ghost btn-sm" id="listen-ref">${lucide('volume-2', 16)} Listen</button>
       </div>
-      <div id="result-area" style="margin-top:18px"></div>
-    </div>
-  `;
-  $('#listen-ref').onclick = ()=> SpeechOutput.speak(passage.text);
+      <div class="passage-box practice-passage" id="passage-text">${esc(passage.text)}</div>
+      <div id="mic-mount" class="mic-mount"></div>
+      <div id="live-transcript" class="practice-live" aria-live="polite"></div>
+      <div id="result-area"></div>
+    </div>`;
+  area.scrollIntoView({ behavior: 'smooth', block: 'start' });
 
-  let startTime = null;
-  const recBtn = $('#rec-btn');
-  recBtn.onclick = ()=>{
-    if (!SpeechInput.supported){ toast('Speech recognition is not supported in this browser — try Chrome or Edge.', 'coral'); return; }
-    if (!SpeechInput.listening){
-      recBtn.classList.add('on'); recBtn.innerHTML = ICONS.stop;
-      $('#rec-status').textContent = 'Listening…';
-      $('#rec-transcript').textContent = '';
-      startTime = Date.now();
-      SpeechInput.start({
-        onResult: ({final, interim}) => { $('#rec-transcript').textContent = (final + ' ' + interim).trim(); },
-        onEnd: async (finalTranscript) => {
-          recBtn.classList.remove('on'); recBtn.innerHTML = ICONS.mic;
-          $('#rec-status').textContent = 'Processing…';
-          const seconds = (Date.now() - startTime) / 1000;
-          if (!finalTranscript){ $('#rec-status').textContent = 'No speech captured — tap to try again.'; return; }
-          try{
-            const { attempt, xpGain } = await Api.submitReadAloud({ passageId: passage._id, transcript: finalTranscript, seconds });
-            renderReadAloudResult(attempt, xpGain);
-            $('#rec-status').textContent = 'Tap to record again';
-            addStudentXP(xpGain);
-
-            // Trigger dragon celebration animation if passed, or failure encouragement if unresolved
-            const fluencyVal = Math.round(attempt.fluency ?? attempt.accuracy ?? 0);
-            if (window.DragonMascot && (fluencyVal >= 50 || xpGain > 0)) {
-              DragonMascot.celebrate({
-                title: 'Speaking Volcano Conquered!',
-                xp: xpGain || 20,
-                message: `Fluency: ${fluencyVal}%! Your oral flame burns brighter!`,
-              });
-            } else if (window.DragonMascot && window.DragonMascot.encourage) {
-              DragonMascot.encourage({
-                title: 'Volcano Speech Trial Unresolved',
-                message: `Fluency: ${fluencyVal}%. Your vocal flame was hesitant. Review the mispronounced words below and roar again!`,
-                tip: 'Speak clearly into the microphone at a steady, rhythmic pace without pausing mid-clause.',
-                buttonText: '🔥 Rekindle Vocal Flame & Retry',
-              });
-            }
-
-            // Silently sync mispronounced or skipped words to Weak Words Lab
-            const missedWords = (attempt.wordScores || [])
-              .filter(w => w.status === 'bad' || w.status === 'ok')
-              .map(w => w.word);
-            if (missedWords.length > 0) {
-              Api.postWeakWordsBulk({ words: missedWords, source: 'read-aloud' }).catch(() => {});
-            }
-          } catch(err){ apiError(err); $('#rec-status').textContent = 'Tap to try again'; }
-        },
-        onError: (e)=>{ recBtn.classList.remove('on'); recBtn.innerHTML = ICONS.mic; $('#rec-status').textContent = 'Mic error: '+e; },
-      });
-    } else {
-      recBtn.classList.remove('on'); recBtn.innerHTML = ICONS.mic;
-      $('#rec-status').textContent = 'Transcribing speech…';
-      SpeechInput.stop();
-    }
+  const state = {
+    transcript: '',
+    startedAt: null,
+    micState: MicUI.supported() ? 'idle' : 'unsupported',
+    stopWatchdog: null,
   };
-}
 
-function renderReadAloudResult(attempt, xpGain){
-  const wordsHTML = (attempt.wordScores || []).map((w, idx) => `<span class="word ${w.status}" style="animation-delay:${idx * 25}ms">${esc(w.word)}</span>`).join(' ');
-  const pScore = attempt.pronunciationScore !== undefined ? attempt.pronunciationScore : attempt.accuracy;
-  const fluency = Math.round(attempt.fluency ?? attempt.accuracy ?? 0);
-  const pace = attempt.pace || 0;
+  $('#listen-ref').addEventListener('click', () => SpeechOutput.speak(passage.text));
 
-  // Deduplicate missed/near-match words for compact practice chips
-  const practiceWords = [];
-  const seenWords = new Set();
-  for (const w of (attempt.wordScores || [])) {
-    if (w.status === 'bad' || w.status === 'ok') {
-      const clean = String(w.word || '').replace(/[^a-zA-Z'-]/g, '').toLowerCase();
-      if (clean && !seenWords.has(clean)) {
-        seenWords.add(clean);
-        practiceWords.push(clean);
-      }
-    }
-    if (practiceWords.length >= 6) break;
+  function renderMic() {
+    const host = $('#mic-mount');
+    if (!host) return;
+    host.innerHTML = MicUI.markup(state.micState, {
+      idleLabel: 'Tap the mic and read the passage aloud',
+      resultLabel: 'Score ready · tap to read again',
+    });
+    host.querySelector('[data-mic-action]')?.addEventListener('click', () => {
+      if (state.micState === 'recording') stopRecording();
+      else startRecording();
+    });
   }
 
-  const shortTip = attempt.pronunciationSuggestions || attempt.feedback || 'Great attempt! Keep practicing with steady cadence.';
+  async function startRecording() {
+    if (!MicUI.supported()) {
+      state.micState = 'unsupported';
+      renderMic();
+      return;
+    }
+    state.startedAt = Date.now();
+    state.transcript = '';
+    const live = $('#live-transcript');
+    if (live) live.textContent = '';
+    const resultArea = $('#result-area');
+    if (resultArea) resultArea.innerHTML = '';
+    state.micState = 'recording';
+    renderMic();
 
-  $('#result-area').innerHTML = `
-    <div class="card card-2" style="background:var(--color-surface-2);border:1px solid var(--color-border)">
-      <div class="row gap-md" style="align-items:center;flex-wrap:wrap;margin-bottom:14px">
-        <div>
-          <div class="eyebrow">Pronunciation</div>
-          <div style="font-size:24px;font-weight:800;color:${scoreColor(pScore)}">${pScore}%</div>
-        </div>
-        <div style="width:1px;height:34px;background:var(--line)"></div>
-        <div>
-          <div class="eyebrow">Fluency &amp; Pace</div>
-          <div style="font-size:24px;font-weight:800;color:${scoreColor(fluency)}">${fluency}% <span style="font-size:13px;font-weight:500;color:var(--cream-dim)">(${pace} wpm)</span></div>
-        </div>
-        <div class="spacer"></div>
-        <span class="pill sprout" style="font-size:13.5px;font-weight:700">+${xpGain} XP</span>
-      </div>
+    const wave = await MicUI.startWaveform($('#mic-mount'));
+    if (!wave.ok && wave.reason === 'denied') {
+      state.micState = 'denied';
+      renderMic();
+      return;
+    }
 
-      <div class="passage-box" style="font-family:var(--font-body);font-size:15.5px;margin-bottom:10px">${wordsHTML}</div>
-      <div class="row gap-md" style="font-size:12px;color:var(--cream-dim);margin-bottom:12px">
-        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--emerald);margin-right:4px"></span>Correct</span>
-        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--amber);margin-right:4px"></span>Near Match</span>
-        <span><span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--coral);margin-right:4px"></span>Missed / Mispronounced</span>
-      </div>
+    SpeechInput.start({
+      continuous: false,
+      maxRestarts: 2,
+      onResult: ({ final, interim }) => {
+        if (final) state.transcript = `${state.transcript} ${final}`.trim();
+        const liveEl = $('#live-transcript');
+        if (liveEl) liveEl.textContent = `${state.transcript} ${interim || ''}`.trim();
+      },
+      onEnd: (finalTranscript) => finishRecording(finalTranscript),
+      onError: (err) => {
+        MicUI.stopWaveform();
+        state.micState = MicUI.classifyError(err);
+        renderMic();
+      },
+    });
+  }
 
-      ${practiceWords.length ? `
-        <div class="row gap-xs" style="align-items:center;flex-wrap:wrap;margin-bottom:10px">
-          <span style="font-size:12.5px;font-weight:700;color:var(--cream-dim);margin-right:4px">Practice these words:</span>
-          ${practiceWords.map(w => `
-            <button type="button" class="btn btn-ghost btn-sm" style="padding:4px 10px;font-size:12.5px" data-speak-word="${esc(w)}">${ICONS.play} ${esc(w)}</button>
-          `).join('')}
-        </div>
-      ` : ''}
+  function stopRecording() {
+    state.micState = 'processing';
+    renderMic();
+    MicUI.stopWaveform();
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
+    // Watchdog: some browsers end the recognizer without firing onEnd.
+    clearTimeout(state.stopWatchdog);
+    state.stopWatchdog = setTimeout(() => {
+      if (!document.contains(area) || state.micState !== 'processing') return;
+      const transcript = String(state.transcript || '').trim();
+      if (transcript) {
+        const seconds = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000));
+        submitAttempt(transcript, seconds);
+      } else {
+        state.micState = 'retry';
+        renderMic();
+      }
+    }, 3500);
+  }
 
-      <div style="font-size:13.5px;color:var(--cream-dim);line-height:1.5;padding-top:8px;border-top:1px solid var(--line)">
-        ${esc(shortTip)}
-      </div>
-    </div>
-  `;
+  async function finishRecording(finalTranscript) {
+    if (!document.contains(area)) return; // navigated away: drop late transcript
+    clearTimeout(state.stopWatchdog);
+    MicUI.stopWaveform();
+    const transcript = String(finalTranscript || state.transcript || '').trim();
+    if (!transcript) {
+      state.micState = 'retry';
+      renderMic();
+      return;
+    }
+    const seconds = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000));
+    await submitAttempt(transcript, seconds);
+  }
 
-  $('#result-area').querySelectorAll('[data-speak-word]').forEach(btn => {
-    btn.onclick = () => SpeechOutput.speak(btn.dataset.speakWord);
-  });
+  async function submitAttempt(transcript, seconds) {
+    if (!document.contains(area)) return;
+    state.micState = 'processing';
+    renderMic();
+    try {
+      const { attempt, xpGain } = await Api.submitReadAloud({ passageId: passage._id, transcript, seconds });
+      state.micState = 'result';
+      renderMic();
+      renderResult(attempt, xpGain);
+      if (xpGain > 0) addStudentXP(xpGain);
+      const missed = (attempt.wordScores || []).filter((w) => w.status === 'bad' || w.status === 'ok').map((w) => w.word);
+      if (missed.length) Api.postWeakWordsBulk({ words: missed, source: 'read-aloud' }).catch(() => {});
+    } catch (err) {
+      state.micState = 'retry';
+      renderMic();
+      const host = $('#result-area');
+      if (host) {
+        host.innerHTML = PracticeUI.error({
+          title: 'Could not score your reading',
+          body: err.message || 'The scoring service did not respond.',
+          retry: '<button class="btn btn-primary btn-sm" id="retry-read-submit">Retry scoring</button>',
+        });
+        $('#retry-read-submit')?.addEventListener('click', () => submitAttempt(transcript, seconds));
+      }
+    }
+  }
+
+  function renderResult(attempt, xpGain) {
+    const host = $('#result-area');
+    if (!host) return;
+    const scores = Array.isArray(attempt.wordScores) ? attempt.wordScores : [];
+    const good = scores.filter((w) => w.status === 'good').length;
+    const pScore = Math.round(attempt.pronunciationScore ?? attempt.accuracy ?? (scores.length ? (good / scores.length) * 100 : 0));
+    const fluency = Math.round(attempt.fluency ?? attempt.accuracy ?? 0);
+    const pace = Math.round(attempt.pace || 0);
+    const tip = attempt.pronunciationSuggestions || attempt.feedback || '';
+
+    host.innerHTML = `
+      ${PracticeUI.result({
+        score: pScore,
+        passed: pScore >= 60,
+        title: pScore >= 80 ? 'Strong reading' : pScore >= 60 ? 'Good attempt' : 'Needs another pass',
+        subtitle: `Fluency ${fluency}%${pace ? ` · ${pace} wpm` : ''} · +${xpGain || 0} XP`,
+        bars: [
+          { label: 'Pronunciation', value: pScore },
+          { label: 'Fluency', value: fluency },
+        ],
+        tip: tip || 'Read in short phrases and keep a steady pace.',
+        actions: `
+          <button class="btn btn-primary btn-sm" id="read-again">Read again</button>
+          <button class="btn btn-ghost btn-sm" id="read-other">Choose another passage</button>`,
+      })}
+      ${
+        scores.length
+          ? `<div class="practice-words-block">
+              <div class="practice-words" aria-label="Word-by-word feedback">
+                ${scores.map((w) => `<span class="word ${esc(w.status)}">${esc(w.word)}</span>`).join(' ')}
+              </div>
+              <div class="practice-legend">
+                <span><span class="practice-legend__dot practice-legend__dot--good"></span>Correct</span>
+                <span><span class="practice-legend__dot practice-legend__dot--ok"></span>Near match</span>
+                <span><span class="practice-legend__dot practice-legend__dot--bad"></span>Missed</span>
+              </div>
+            </div>`
+          : ''
+      }`;
+
+    $('#read-again')?.addEventListener('click', () => {
+      state.micState = 'idle';
+      renderMic();
+      host.innerHTML = '';
+      const live = $('#live-transcript');
+      if (live) live.textContent = '';
+    });
+    $('#read-other')?.addEventListener('click', () => $('#passage-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+  }
+
+  renderMic();
 }
 
 /* ---------------------------- VOCABULARY ---------------------------- */
@@ -4998,14 +5059,14 @@ async function openGrammarQuiz(topicId, mount, topics) {
             </div>
           ` : `
             <div class="card" style="background:var(--color-primary-soft);border:1px dashed var(--color-primary);padding:16px;text-align:center">
-              <span style="font-size:13px;color:var(--cream-dim)">📺 No video provided for this topic. Read the rule summary below and start your test.</span>
+              <span style="font-size:13px;color:var(--cream-dim)">${lucide('presentation', 16)} No video provided for this topic. Read the rule summary below and start your test.</span>
             </div>
           `}
 
           <!-- Rule Summary Box -->
           <div class="rule-summary-box" style="background:var(--color-surface-2);padding:16px;border-radius:10px;border:1px solid var(--color-border)">
             <b style="color:var(--sprout);display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:14px">
-              💡 Grammar Key Rules &amp; Summary:
+              ${lucide('sparkles', 16)} Grammar key rules &amp; summary
             </b>
             <div style="font-size:13.5px;color:var(--cream-bright);line-height:1.65;white-space:pre-line">
               ${esc(topic.ruleSummary)}
@@ -5014,7 +5075,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
 
           <div style="margin-top:8px">
             <button class="btn btn-primary" id="btn-start-test-10q" style="width:100%;padding:14px;font-size:16px;font-weight:700">
-              🎯 Take Topic Test (${testQuestionCount} Questions) ${ICONS.arrowRight}
+              ${lucide('target', 18)} Take topic test (${testQuestionCount} questions) ${ICONS.arrowRight}
             </button>
           </div>
         </div>
@@ -5035,17 +5096,18 @@ async function openGrammarQuiz(topicId, mount, topics) {
     $('#btn-start-test-10q').onclick = async () => {
       const runnerArea = $('#test-runner-area');
       const startBtn = $('#btn-start-test-10q');
-      startBtn.disabled = true;
-      startBtn.textContent = 'Loading Questions…';
+      Loader.button(startBtn, true, 'Loading questions…');
+      const dots = Loader.show(runnerArea, 'dots', { label: 'Preparing your test…' });
 
       try {
         const testData = await Api.getGrammarTest(topic._id);
+        dots.hide();
         render10QuestionTest(testData, runnerArea, mount, topics);
         startBtn.style.display = 'none';
       } catch (err) {
+        dots.hide();
         apiError(err);
-        startBtn.disabled = false;
-        startBtn.textContent = `🎯 Take Topic Test (${testQuestionCount} Questions)`;
+        Loader.button(startBtn, false);
       }
     };
 
@@ -5068,6 +5130,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
           <div class="spacer"></div>
           <span style="font-size:13px;color:var(--cream-dim)">${questions.length} Questions</span>
         </div>
+        <div id="grammar-live-progress"></div>
       </div>
 
       <!-- Interactive 4-Option MCQ Test Form -->
@@ -5075,7 +5138,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         ${questions.map((q, qIdx) => {
           const letters = ['A', 'B', 'C', 'D'];
           return `
-            <div class="card col gap-sm" style="padding:18px 20px">
+            <div class="card col gap-sm grammar-q-card" id="grammar-q-card-${qIdx}" style="padding:18px 20px">
               <div class="row gap-xs" style="align-items:flex-start">
                 <span class="pill sprout" style="font-size:11px;padding:3px 8px;margin-right:6px">Question ${qIdx + 1} of ${questions.length}</span>
                 <div style="font-weight:700;font-size:15.5px;line-height:1.45;flex:1">${esc(q.question)}</div>
@@ -5102,6 +5165,18 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
     </div>
   `;
 
+  const renderLiveProgress = () => {
+    const host = runnerArea.querySelector('#grammar-live-progress');
+    if (!host) return;
+    const answered = selectedAnswers.filter((a) => a !== -1).length;
+    host.innerHTML = PracticeUI.progress({
+      current: answered,
+      total: questions.length,
+      label: `${answered} of ${questions.length} answered`,
+    });
+  };
+  renderLiveProgress();
+
   // Handle choice highlighting
   questions.forEach((q, qIdx) => {
     const inputs = runnerArea.querySelectorAll(`input[name="q_${qIdx}"]`);
@@ -5114,6 +5189,9 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
             lbl.classList.toggle('selected', otherInp.checked);
           }
         });
+        const card = runnerArea.querySelector(`#grammar-q-card-${qIdx}`);
+        if (card) card.classList.add('is-answered');
+        renderLiveProgress();
       };
     });
   });

@@ -323,7 +323,7 @@
             <button type="button" class="btn btn-ghost btn-sm" id="reading-font-dec" aria-label="Decrease font size">A-</button>
             <button type="button" class="btn btn-ghost btn-sm" id="reading-font-inc" aria-label="Increase font size">A+</button>
             <div class="reading-audio-control" title="Listen to passage & adjust narration speed">
-              <button type="button" class="btn btn-ghost btn-sm" id="reading-listen-btn" style="border:none">🔊 Listen</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="reading-listen-btn" style="border:none">${lucide('volume-2', 16)} Listen</button>
               <span class="reading-speed-label">Speed</span>
               <select id="reading-tts-rate" class="reading-speed-select" aria-label="Narration reading speed">
                 <option value="0.8" ${readingState.ttsRate === 0.8 ? 'selected' : ''}>0.8x</option>
@@ -331,7 +331,7 @@
                 <option value="1.2" ${readingState.ttsRate === 1.2 ? 'selected' : ''}>1.2x</option>
               </select>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="reading-flag-btn" title="Report issue with this passage">🚩</button>
+            <button type="button" class="btn btn-ghost btn-sm" id="reading-flag-btn" title="Report issue with this passage" aria-label="Report issue with this passage">Report</button>
           </div>
         </div>
 
@@ -399,7 +399,7 @@
           </div>
         ` : ''}
         <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:12px;justify-content:flex-end">
-          <button type="button" class="btn btn-ghost btn-sm" id="reading-speak-word-btn">🔊 Pronounce</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="reading-speak-word-btn">${lucide('volume-2', 16)} Pronounce</button>
         </div>
       </div>
     `;

@@ -52,3 +52,9 @@ Student views checked on the Advanced student; staff views on teacher/admin acco
 `dashboard` now redirects to `map` by design (approved change #1), so it renders the map.
 `map` is included in the student run (replacing dashboard) and verified separately at
 360/390/768/1440 in both themes: no overflow, nav fixed at the bottom <=860px, static at 1440.
+
+## Steps 1-3 (Speak / Build / Listen-read pass) — 2026-12-23
+
+All 30 views re-checked at 360 and 1440 (student on the Advanced account, staff on teacher/admin): **no horizontal overflow**.
+Changed screens (map, read-aloud, grammar, reading) also checked at 390 and 768 in both themes: no overflow.
+Browser checks: read-aloud renders (5 passage cards, mic states idle?recording?processing?retry verified, watchdog), grammar quiz shows 10 progress dots and live "n of 10 answered", reading prose is Nunito Sans at 68ch measure.

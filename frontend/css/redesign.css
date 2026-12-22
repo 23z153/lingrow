@@ -729,3 +729,106 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .map-quiz__opts { display: flex; flex-direction: column; gap: 4px; margin-top: 6px; }
 .map-quiz__opt { display: flex; align-items: center; gap: 8px; font-size: 13px; padding: 5px 6px; border-radius: 7px; cursor: pointer; }
 .map-quiz__opt:hover { background: var(--color-surface-2); }
+
+/* ============================ mic control ================================= */
+.mic-control { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); padding: 14px 16px; }
+.mic-control__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.mic-btn {
+  width: 56px; height: 56px; border-radius: 50%;
+  border: 1px solid var(--color-border);
+  background: var(--color-primary-soft);
+  color: var(--color-primary);
+  display: inline-flex; align-items: center; justify-content: center;
+  cursor: pointer; flex-shrink: 0;
+  transition: transform var(--dur-tap) var(--ease-grove), background var(--dur-panel) var(--ease-grove), color var(--dur-panel) var(--ease-grove);
+}
+.mic-btn:hover { transform: scale(1.03); }
+.mic-btn:active { transform: scale(0.97); }
+.mic-btn.is-recording { background: var(--color-error-soft); color: var(--color-error); animation: mic-pulse 1.6s var(--ease-grove) infinite; }
+.mic-btn.is-blocked { background: var(--color-surface-2); color: var(--color-text-muted); }
+.mic-btn:disabled { opacity: 0.6; cursor: progress; }
+.mic-control__text { flex: 1; min-width: 160px; }
+.mic-control__label { font-weight: 700; font-size: 14px; }
+.mic-control__recovery { font-size: 12.5px; color: var(--color-text-muted); margin-top: 2px; }
+.mic-control__hint { font-size: 12px; color: var(--color-text-muted); margin-top: 8px; }
+.mic-wave { display: inline-flex; align-items: center; gap: 3px; height: 34px; min-width: 90px; }
+.mic-wave__bar { width: 4px; height: 30px; border-radius: 3px; background: var(--color-primary); transform: scaleY(0.12); transform-origin: center; transition: transform 80ms linear; }
+[data-mic-state="recording"] .mic-wave__bar { background: var(--color-error); }
+@keyframes mic-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(190,18,60,0.25); } 50% { box-shadow: 0 0 0 10px rgba(190,18,60,0); } }
+
+/* ============================ practice UI ================================= */
+.practice-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.practice-back { display: inline-flex; align-items: center; gap: 4px; border: 1px solid var(--color-border); background: var(--color-surface); color: var(--color-text); border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; }
+.practice-back svg { transform: rotate(180deg); }
+.practice-back:hover { border-color: var(--color-primary); }
+.practice-head__titles { flex: 1; min-width: 200px; }
+.practice-head__title { font-family: var(--font-display); font-size: var(--text-28); font-weight: 700; margin: 0; line-height: 1.15; }
+.practice-head__fantasy { font-size: 12px; font-weight: 700; letter-spacing: 0.8px; text-transform: uppercase; color: var(--color-text-muted); margin-top: 2px; }
+.practice-head__sub { margin: 4px 0 0; font-size: 14px; color: var(--color-text-muted); }
+.practice-head__icon { width: 44px; height: 44px; border-radius: 12px; background: var(--color-primary-soft); color: var(--color-primary); display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; }
+
+.practice-progress { margin-bottom: 14px; }
+.practice-progress__label { font-size: 12.5px; font-weight: 700; color: var(--color-text-muted); margin-bottom: 6px; }
+.practice-progress__dots { display: flex; gap: 5px; flex-wrap: wrap; }
+.practice-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--color-border); }
+.practice-dot.is-done { background: var(--color-primary); }
+.practice-dot.is-current { background: var(--color-primary); outline: 2px solid var(--color-primary-soft); outline-offset: 1px; }
+
+.practice-feedback { border-radius: 12px; padding: 13px 15px; border: 1px solid var(--color-border); background: var(--color-surface-2); margin-top: 14px; }
+.practice-feedback--ok { border-color: color-mix(in srgb, var(--color-success) 40%, transparent); background: var(--color-success-soft); }
+.practice-feedback--bad { border-color: color-mix(in srgb, var(--color-error) 40%, transparent); background: var(--color-error-soft); }
+.practice-feedback--warn { border-color: color-mix(in srgb, var(--color-reward) 45%, transparent); background: var(--color-reward-soft); }
+.practice-feedback__title { display: flex; align-items: center; gap: 6px; font-weight: 800; font-size: 14px; }
+.practice-feedback__body { font-size: 13.5px; line-height: 1.55; margin-top: 4px; }
+.practice-feedback__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+
+.practice-result { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); padding: 18px; }
+.practice-result__top { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.practice-ring { --pct: 0; width: 84px; height: 84px; border-radius: 50%; display: grid; place-items: center; background: conic-gradient(var(--color-success) calc(var(--pct) * 1%), var(--color-surface-2) 0); position: relative; flex-shrink: 0; }
+.practice-ring.is-retry { background: conic-gradient(var(--color-reward) calc(var(--pct) * 1%), var(--color-surface-2) 0); }
+.practice-ring::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; background: var(--color-surface); }
+.practice-ring__value { position: relative; font-weight: 800; font-size: 22px; }
+.practice-result__title { font-size: 18px; font-weight: 800; }
+.practice-result__sub { font-size: 13.5px; color: var(--color-text-muted); margin-top: 2px; }
+.practice-bars { display: flex; flex-direction: column; gap: 9px; margin-top: 16px; }
+.practice-bar__head { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: var(--color-text-muted); margin-bottom: 3px; }
+.practice-bar__track { height: 7px; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; }
+.practice-bar__fill { height: 100%; border-radius: 999px; background: var(--color-primary); transition: width 0.4s var(--ease-grove); }
+.practice-result__tip { display: flex; gap: 8px; align-items: flex-start; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--color-border); font-size: 13.5px; color: var(--color-text-muted); }
+.practice-result__actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 14px; }
+
+.practice-empty { text-align: center; border: 1px dashed var(--color-border); border-radius: var(--radius); padding: 36px 16px; }
+.practice-empty__icon { display: inline-flex; width: 48px; height: 48px; border-radius: 50%; align-items: center; justify-content: center; background: var(--color-surface-2); color: var(--color-primary); margin-bottom: 8px; }
+.practice-empty__title { font-weight: 800; font-size: 16px; }
+.practice-empty__body { font-size: 13.5px; color: var(--color-text-muted); margin-top: 4px; }
+.practice-empty__action { margin-top: 12px; }
+
+.practice-error { border: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent); background: var(--color-error-soft); border-radius: var(--radius); padding: 14px 16px; }
+.practice-error__title { display: flex; align-items: center; gap: 6px; font-weight: 800; color: var(--color-error); }
+.practice-error__body { font-size: 13.5px; margin-top: 4px; }
+.practice-error__action { margin-top: 10px; }
+
+/* ========================= read aloud screens ============================= */
+.practice-toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px; }
+.passage-card { display: flex; flex-direction: column; gap: 8px; text-align: left; border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); color: inherit; font: inherit; padding: 14px; cursor: pointer; transition: transform var(--dur-tap) var(--ease-grove), border-color var(--dur-panel) var(--ease-grove); }
+.passage-card:hover { transform: translateY(-2px); border-color: var(--color-primary); }
+.passage-card__meta { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.passage-card__time { margin-left: auto; font-size: 11.5px; color: var(--color-text-muted); }
+.passage-card__title { font-weight: 800; font-size: 16px; }
+.passage-card__foot { font-size: 12px; color: var(--color-text-muted); }
+.practice-area { margin-top: 20px; }
+.practice-panel { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); padding: 18px; }
+.practice-panel__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+.practice-panel__title { font-size: 18px; font-weight: 800; margin: 0; }
+.practice-source { font-size: 12px; color: var(--color-text-muted); margin-top: 4px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.practice-source a { color: var(--color-primary); }
+.practice-passage { max-width: 72ch; line-height: 1.8; font-size: 16px; }
+.mic-mount { margin-top: 14px; }
+.practice-live { min-height: 20px; font-size: 13.5px; color: var(--color-text-muted); margin-top: 8px; }
+.practice-words-block { margin-top: 14px; border: 1px solid var(--color-border); border-radius: var(--radius); padding: 14px; background: var(--color-surface); }
+.practice-words { line-height: 2; font-size: 15px; }
+.practice-legend { display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--color-text-muted); margin-top: 10px; }
+.practice-legend__dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 4px; }
+.practice-legend__dot--good { background: var(--color-success); }
+.practice-legend__dot--ok { background: var(--color-reward); }
+.practice-legend__dot--bad { background: var(--color-error); }

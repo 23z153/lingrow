@@ -266,10 +266,11 @@
 }
 
 .reading-prose {
-  font-family: var(--font-display);
+  font-family: var(--font-body);
   font-size: var(--reading-font-size, 19px);
   line-height: 1.92;
   letter-spacing: 0.01em;
+  max-width: 68ch;
 }
 
 .reading-word-btn {
