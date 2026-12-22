@@ -156,7 +156,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
               <div class="grove-empty__icon">${lucide('book-open', 26)}</div>
               <div class="grove-empty__title">The Grove is quiet right now</div>
               <div class="grove-empty__sub">${escapeHtml(err.message || 'Could not load expressions.')}</div>
-              <div style="margin-top:12px"><button class="grove-btn grove-btn--primary grove-btn--sm" id="grove-reload">Try again</button></div>
+              <div style="margin-top:12px"><button class="ui-btn ui-btn--sm" id="grove-reload">Try again</button></div>
             </div>`;
           root.querySelector('#grove-reload')?.addEventListener('click', () => loadData(true));
         }
@@ -290,10 +290,10 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
       ? items.map(cardHtml).join('')
       : `
         <div class="grove-empty" style="grid-column: 1 / -1">
-          <div class="grove-empty__icon">${lucide('search', 26)}</div>
+          <div class="grove-empty__icon">${typeof Ignis !== 'undefined' ? Ignis.render('empty', 84) : lucide('search', 26)}</div>
           <div class="grove-empty__title">No expressions match</div>
           <div class="grove-empty__sub">Try a different search or filter.</div>
-          <div style="margin-top:12px"><button class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-reset-filters">Reset filters</button></div>
+          <div style="margin-top:12px"><button class="ui-btn ui-btn--secondary ui-btn--sm" id="grove-reset-filters">Reset filters</button></div>
         </div>`;
     const count = root.querySelector('#grove-count');
     if (count) count.textContent = `${items.length} expression${items.length === 1 ? '' : 's'}`;
@@ -463,7 +463,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
             <div class="grove-empty__icon">${lucide('x', 26)}</div>
             <div class="grove-empty__title">Could not open this expression</div>
             <div class="grove-empty__sub">${escapeHtml(err.message || 'Please try again.')}</div>
-            <div style="margin-top:12px"><button class="grove-btn grove-btn--primary grove-btn--sm" id="grove-player-error-back">Back to Grove</button></div>
+            <div style="margin-top:12px"><button class="ui-btn ui-btn--sm" id="grove-player-error-back">Back to Grove</button></div>
           </div>`;
         root.querySelector('#grove-player-error-back')?.addEventListener('click', closePlayer);
       }
@@ -512,7 +512,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
             ${groveStateBadge(srsState)}
             ${
               p.view === 'stages'
-                ? `<button type="button" class="grove-btn grove-btn--gold grove-btn--sm" id="grove-open-convo">${lucide('message-circle', 16)} Conversation practice</button>`
+                ? `<button type="button" class="ui-btn ui-btn--reward ui-btn--sm" id="grove-open-convo">${lucide('message-circle', 16)} Conversation practice</button>`
                 : ''
             }
           </div>
@@ -621,7 +621,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         </div>
 
         <div class="grove-actions">
-          <button type="button" class="grove-btn grove-btn--primary" id="grove-continue-1">Continue →</button>
+          <button type="button" class="ui-btn" id="grove-continue-1">Continue →</button>
         </div>
       </div>`;
   }
@@ -683,13 +683,13 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
           <div class="grove-actions">
             ${
               result.isCorrect
-                ? '<button type="button" class="grove-btn grove-btn--primary" id="grove-continue-3">Continue to Use →</button>'
-                : '<button type="button" class="grove-btn grove-btn--ghost" id="grove-retry-2">Try again</button>'
+                ? '<button type="button" class="ui-btn" id="grove-continue-3">Continue to Use →</button>'
+                : '<button type="button" class="ui-btn ui-btn--secondary" id="grove-retry-2">Try again</button>'
             }
           </div>`
             : `
           <div class="grove-actions">
-            <button type="button" class="grove-btn grove-btn--primary" id="grove-submit-2" ${p.selectedOption === null || p.stage2Busy ? 'disabled' : ''}>
+            <button type="button" class="ui-btn" id="grove-submit-2" ${p.selectedOption === null || p.stage2Busy ? 'disabled' : ''}>
               ${p.stage2Busy ? 'Checking…' : 'Check answer'}
             </button>
           </div>`
@@ -740,8 +740,8 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
           <div class="grove-actions">
             ${
               r.isPassed
-                ? '<button type="button" class="grove-btn grove-btn--primary" id="grove-continue-4">Master this expression →</button>'
-                : '<button type="button" class="grove-btn grove-btn--ghost" id="grove-retry-3">Try again</button>'
+                ? '<button type="button" class="ui-btn" id="grove-continue-4">Master this expression →</button>'
+                : '<button type="button" class="ui-btn ui-btn--secondary" id="grove-retry-3">Try again</button>'
             }
           </div>
         </div>`;
@@ -795,7 +795,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         }
 
         <div class="grove-actions">
-          <button type="button" class="grove-btn grove-btn--primary" id="grove-submit-3" ${p.stage3Busy ? 'disabled' : ''}>
+          <button type="button" class="ui-btn" id="grove-submit-3" ${p.stage3Busy ? 'disabled' : ''}>
             ${p.stage3Busy ? 'Grading…' : 'Submit & grade'}
           </button>
         </div>
@@ -853,16 +853,16 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
                       <div>${escapeHtml(result.correctMeaning)}</div>
                     </div>
                     <div class="grove-actions" style="margin-top:10px">
-                      <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-retry-review">Practice again</button>
+                      <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="grove-retry-review">Practice again</button>
                     </div>`
                   : `<div class="grove-actions" style="margin-top:10px">
-                      <button type="button" class="grove-btn grove-btn--primary grove-btn--sm" id="grove-submit-review" ${p.reviewSelected === null || p.reviewSubmitting ? 'disabled' : ''}>
+                      <button type="button" class="ui-btn ui-btn--sm" id="grove-submit-review" ${p.reviewSelected === null || p.reviewSubmitting ? 'disabled' : ''}>
                         ${p.reviewSubmitting ? 'Checking…' : 'Check recall'}
                       </button>
                     </div>`
               }`
                 : `<div class="grove-feedback grove-feedback--warn" role="alert">${escapeHtml(p.reviewError || 'Could not load the challenge.')}
-                    <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-retry-review" style="margin-top:8px">Retry</button>
+                    <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="grove-retry-review" style="margin-top:8px">Retry</button>
                   </div>`
             }
             ${
@@ -881,8 +881,8 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         </div>
 
         <div class="grove-actions">
-          <button type="button" class="grove-btn grove-btn--ghost" id="grove-replay">Practice stages again</button>
-          <button type="button" class="grove-btn grove-btn--primary" id="grove-back-grove">Back to Grove</button>
+          <button type="button" class="ui-btn ui-btn--secondary" id="grove-replay">Practice stages again</button>
+          <button type="button" class="ui-btn" id="grove-back-grove">Back to Grove</button>
         </div>
       </div>`;
   }
@@ -914,8 +914,8 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         <div class="grove-feedback__title">${lucide('x', 16)} ${c.error.code === 'CONVERSATION_TIMEOUT' ? 'The coach timed out' : 'The coach is unavailable'}</div>
         <div>${escapeHtml(c.error.message || 'Please retry in a moment.')}</div>
         <div class="grove-actions" style="margin-top:10px">
-          <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-convo-change">Change situation</button>
-          ${c.error.retryable !== false ? '<button type="button" class="grove-btn grove-btn--primary grove-btn--sm" id="grove-convo-retry">Retry</button>' : ''}
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="grove-convo-change">Change situation</button>
+          ${c.error.retryable !== false ? '<button type="button" class="ui-btn ui-btn--sm" id="grove-convo-retry">Retry</button>' : ''}
         </div>
       </div>`
       : '';
@@ -941,8 +941,8 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
           }
         </div>
         <div class="grove-actions">
-          <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-convo-change">Try another situation</button>
-          <button type="button" class="grove-btn grove-btn--primary grove-btn--sm" id="grove-convo-again">Reply again</button>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="grove-convo-change">Try another situation</button>
+          <button type="button" class="ui-btn ui-btn--sm" id="grove-convo-again">Reply again</button>
         </div>
       </div>`
       : '';
@@ -997,8 +997,8 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
               <span class="grove-hint">Write a complete, natural sentence.</span>
             </div>
             <div class="grove-actions">
-              <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-convo-change">Change situation</button>
-              <button type="button" class="grove-btn grove-btn--primary" id="grove-convo-send">Send reply</button>
+              <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="grove-convo-change">Change situation</button>
+              <button type="button" class="ui-btn" id="grove-convo-send">Send reply</button>
             </div>`
           }`
         }

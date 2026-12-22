@@ -146,7 +146,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             <div class="map-continue__label">Continue where you left off</div>
             <div class="map-continue__title">${safe(meta.plain)}${meta.fantasy ? `<span class="map-continue__fantasy"> · ${safe(meta.fantasy)}</span>` : ''}</div>
           </div>
-          <button type="button" class="grove-btn grove-btn--primary" data-map-continue="${safe(id)}">
+          <button type="button" class="ui-btn" data-map-continue="${safe(id)}">
             ${icon('play', 18)} Continue
           </button>
         </div>`;
@@ -220,7 +220,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             <div class="map-exam__title">${isLive ? 'Exam in progress' : 'Upcoming exam'}: ${safe(next.title || 'Exam')}</div>
             <div class="map-exam__sub">${next.scheduledStartAt ? `${isLive ? 'Started' : 'Starts'} ${safe(formatDate(next.scheduledStartAt))}` : ''}${upcoming.length > 1 ? ` · ${upcoming.length - 1} more` : ''}</div>
           </div>
-          <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" data-map-exams>Open Exam Hall</button>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-map-exams>Open Exam Hall</button>
         </div>`;
     }
 
@@ -261,8 +261,8 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
               )
               .join('')}
             <div class="grove-actions">
-              <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" data-dc-close>Close</button>
-              <button type="button" class="grove-btn grove-btn--primary grove-btn--sm" data-dc-submit ${dc.busy ? 'disabled' : ''}>${dc.busy ? 'Submitting…' : 'Submit answers'}</button>
+              <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-dc-close>Close</button>
+              <button type="button" class="ui-btn ui-btn--sm" data-dc-submit ${dc.busy ? 'disabled' : ''}>${dc.busy ? 'Submitting…' : 'Submit answers'}</button>
             </div>
           </div>`;
       } else if (dc.result) {
@@ -270,7 +270,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
           <div class="grove-feedback grove-feedback--ok" style="margin-top:10px">
             <div class="grove-feedback__title">${icon('check', 16)} Challenge complete</div>
             <div>Score: ${dc.result.correctCount ?? '-'}/${quizQuestions.length || 5} (${dc.result.score ?? '-'}%). Your streak and activity were updated.</div>
-            <div class="grove-actions"><button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" data-dc-close>Close</button></div>
+            <div class="grove-actions"><button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-dc-close>Close</button></div>
           </div>`;
       } else if (w && dc.mode === 'word') {
         body = `
@@ -286,8 +286,8 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             ${w.exampleSentence ? `<div class="map-wordcard__example">“${safe(w.exampleSentence)}”</div>` : ''}
             ${w.usageContext ? `<div class="map-wordcard__ctx">${safe(w.usageContext)}</div>` : ''}
             <div class="grove-actions">
-              <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" data-dc-close>Close</button>
-              ${!w.completed ? `<button type="button" class="grove-btn grove-btn--primary grove-btn--sm" data-dc-learned ${dc.busy ? 'disabled' : ''}>Mark as learned</button>` : `<button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" data-dc-next>Next word</button>`}
+              <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-dc-close>Close</button>
+              ${!w.completed ? `<button type="button" class="ui-btn ui-btn--sm" data-dc-learned ${dc.busy ? 'disabled' : ''}>Mark as learned</button>` : `<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-dc-next>Next word</button>`}
             </div>
           </div>`;
       } else {
@@ -305,7 +305,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
           </div>
           <div class="map-widget__meta" style="margin-top:8px">${isCompleted ? 'Completed today ✓' : prog.quizUnlocked ? 'All words seen — quiz unlocked.' : 'Open each word to unlock the quiz.'}</div>
           <div class="grove-actions">
-            ${isCompleted ? '' : `<button type="button" class="grove-btn grove-btn--primary grove-btn--sm" data-dc-start ${prog.quizUnlocked ? '' : 'disabled'}>${prog.quizUnlocked ? 'Start quiz' : 'Quiz locked'}</button>`}
+            ${isCompleted ? '' : `<button type="button" class="ui-btn ui-btn--sm" data-dc-start ${prog.quizUnlocked ? '' : 'disabled'}>${prog.quizUnlocked ? 'Start quiz' : 'Quiz locked'}</button>`}
           </div>`;
       }
 
@@ -339,7 +339,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             const pct = total ? Math.round((open / total) * 100) : 0;
             const current = r.key === contRegion;
             return `
-              <li class="grove-path__region ${current ? 'is-current' : ''}">
+              <li class="grove-path__region ${current ? 'is-current' : ''} ${open === total ? 'is-complete' : ''}">
                 <button type="button" class="grove-path__node" data-region="${r.key}">
                   <span class="grove-path__icon" aria-hidden="true">${icon(r.icon, 22)}</span>
                   <span class="grove-path__body">

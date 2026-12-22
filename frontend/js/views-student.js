@@ -502,6 +502,7 @@ function openReadAloudPractice(passage) {
     const tip = attempt.pronunciationSuggestions || attempt.feedback || '';
 
     host.innerHTML = `
+      <div class="result-ignis" aria-hidden="true">${typeof Ignis !== 'undefined' ? Ignis.render(pScore >= 60 ? 'cheering' : 'encouraging', 110) : ''}</div>
       ${PracticeUI.result({
         score: pScore,
         passed: pScore >= 60,

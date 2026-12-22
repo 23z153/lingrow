@@ -1,0 +1,173 @@
+/* ==========================================================================
+   LinGrow AI — shared interactive components
+   Chunky tactile buttons, Ignis mascot animations and reward feedback.
+   Reused by every module (never copied per module).
+   ========================================================================== */
+
+/* -------------------------------- buttons -------------------------------- */
+.ui-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 11px 24px;
+  border: 0;
+  border-radius: 16px;
+  font-family: var(--font-body);
+  font-size: 16px;
+  font-weight: 800;
+  letter-spacing: 0.01em;
+  line-height: 1.2;
+  color: var(--color-btn-text);
+  background: var(--color-btn);
+  box-shadow: 0 4px 0 var(--color-btn-edge);
+  cursor: pointer;
+  transform: translateY(0);
+  transition: transform 120ms var(--ease-grove), box-shadow 120ms var(--ease-grove), filter 120ms var(--ease-grove);
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.ui-btn:hover { filter: brightness(1.05); }
+.ui-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--color-btn-edge); }
+.ui-btn:focus-visible { outline: 3px solid var(--color-info); outline-offset: 2px; }
+.ui-btn:disabled,
+.ui-btn[aria-disabled="true"] {
+  background: var(--color-surface-2);
+  color: var(--color-text-muted);
+  box-shadow: 0 4px 0 var(--color-border);
+  cursor: not-allowed;
+  transform: none;
+  filter: none;
+}
+
+.ui-btn--success { background: var(--color-success); box-shadow: 0 4px 0 color-mix(in srgb, var(--color-success) 65%, #000); }
+.ui-btn--success:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--color-success) 65%, #000); }
+.ui-btn--reward { background: var(--color-reward); color: var(--color-reward-text); box-shadow: 0 4px 0 color-mix(in srgb, var(--color-reward) 70%, #000); }
+.ui-btn--reward:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--color-reward) 70%, #000); }
+.ui-btn--danger { background: var(--color-error); box-shadow: 0 4px 0 color-mix(in srgb, var(--color-error) 65%, #000); }
+.ui-btn--danger:active { box-shadow: 0 1px 0 color-mix(in srgb, var(--color-error) 65%, #000); }
+.ui-btn--secondary {
+  background: var(--color-surface);
+  color: var(--color-text);
+  border: 1px solid var(--color-border);
+  box-shadow: 0 4px 0 var(--color-border);
+}
+.ui-btn--secondary:active { box-shadow: 0 1px 0 var(--color-border); }
+.ui-btn--sm { min-height: 40px; padding: 7px 16px; font-size: 14px; border-radius: 13px; }
+.ui-btn--block { width: 100%; }
+.ui-btn.is-loading { pointer-events: none; }
+.ui-btn .ui-spinner {
+  width: 16px; height: 16px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.35);
+  border-top-color: currentColor;
+  animation: ui-spin 0.8s linear infinite;
+}
+@keyframes ui-spin { to { transform: rotate(360deg); } }
+
+/* ------------------------------ Ignis art -------------------------------- */
+.ig { overflow: visible; display: block; }
+.ig-body { transform-origin: 60px 96px; animation: ig-breathe 3.2s var(--ease-grove) infinite; }
+.ig-lid { transform-origin: center top; transform: scaleY(0); animation: ig-blink 4.4s var(--ease-grove) infinite; }
+.ig-tail { transform-origin: 88px 90px; animation: ig-tail 2.8s var(--ease-grove) infinite; }
+.ig-pupil { transition: transform 160ms var(--ease-grove); }
+
+@keyframes ig-breathe { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.025); } }
+@keyframes ig-blink { 0%, 92%, 100% { transform: scaleY(0); } 94%, 96% { transform: scaleY(1); } }
+@keyframes ig-tail { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(7deg); } }
+
+.ig--listening .ig-body { animation: ig-listen 1.6s var(--ease-grove) infinite; }
+.ig--listening .ig-pupil { transform: translate(0, -1px) scale(1.18); }
+.ig-sound-ring { fill: none; stroke: var(--color-info); stroke-width: 2.5; opacity: 0; transform-origin: 60px 46px; animation: ig-ring 1.8s var(--ease-grove) infinite; }
+.ig-sound-ring:nth-of-type(2) { animation-delay: 0.3s; }
+@keyframes ig-ring { 0% { transform: scale(0.6); opacity: 0.9; } 100% { transform: scale(1.35); opacity: 0; } }
+@keyframes ig-listen { 0%, 100% { transform: rotate(-2deg) scaleY(1); } 50% { transform: rotate(2deg) scaleY(1.02); } }
+
+.ig--thinking .ig-pupil { transform: translate(2px, -3px); }
+.ig-puff { fill: var(--color-reward); opacity: 0; animation: ig-puff 1.8s var(--ease-grove) infinite; }
+.ig-puff:nth-of-type(2) { animation-delay: 0.3s; }
+.ig-puff:nth-of-type(3) { animation-delay: 0.6s; }
+@keyframes ig-puff { 0% { transform: translateY(6px) scale(0.5); opacity: 0; } 40% { opacity: 0.95; } 100% { transform: translateY(-16px) scale(1.1); opacity: 0; } }
+.ig-thought-dot { fill: var(--color-text-muted); animation: ig-thought 1.8s var(--ease-grove) infinite; }
+.ig-thought-dot:nth-of-type(2) { animation-delay: 0.2s; }
+.ig-thought-dot:nth-of-type(3) { animation-delay: 0.4s; }
+@keyframes ig-thought { 0%, 100% { opacity: 0.3; } 50% { opacity: 1; } }
+
+.ig--cheering .ig-body { animation: ig-cheer 0.7s var(--ease-grove) infinite; }
+.ig--cheering .ig-wing--left { transform-origin: 34px 62px; animation: ig-wing-up 0.7s var(--ease-grove) infinite; }
+.ig--cheering .ig-wing--right { transform-origin: 86px 62px; animation: ig-wing-up 0.7s var(--ease-grove) infinite reverse; }
+.ig-spark { fill: var(--color-reward); transform-origin: center; animation: ig-spark 1.1s var(--ease-grove) infinite; }
+.ig-spark:nth-of-type(2) { animation-delay: 0.25s; }
+.ig-spark:nth-of-type(3) { animation-delay: 0.5s; }
+@keyframes ig-cheer { 0%, 100% { transform: translateY(0) scaleY(1); } 45% { transform: translateY(-7px) scaleY(0.98); } }
+@keyframes ig-wing-up { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-22deg); } }
+@keyframes ig-spark { 0%, 100% { transform: scale(0.4); opacity: 0; } 50% { transform: scale(1.15); opacity: 1; } }
+
+.ig--encouraging .ig-glow { animation: ig-glow 2.4s var(--ease-grove) infinite; transform-origin: 60px 66px; }
+.ig--encouraging .ig-paw { transform-origin: 78px 84px; animation: ig-paw 2.4s var(--ease-grove) infinite; }
+@keyframes ig-glow { 0%, 100% { opacity: 0.18; transform: scale(0.9); } 50% { opacity: 0.45; transform: scale(1.06); } }
+@keyframes ig-paw { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-12deg) translateY(-2px); } }
+
+.ig--empty .ig-body { animation: ig-sleep 4s var(--ease-grove) infinite; }
+.ig--empty .ig-lid { transform: scaleY(1); animation: none; }
+.ig-zzz { fill: var(--color-text-muted); font-family: var(--font-display); font-weight: 700; animation: ig-zzz 3s var(--ease-grove) infinite; }
+.ig-zzz:nth-of-type(2) { animation-delay: 0.5s; }
+.ig-zzz:nth-of-type(3) { animation-delay: 1s; }
+@keyframes ig-zzz { 0% { transform: translate(0, 0); opacity: 0; } 30% { opacity: 0.9; } 100% { transform: translate(10px, -22px); opacity: 0; } }
+@keyframes ig-sleep { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.04); } }
+
+/* -------------------------- path & feedback ------------------------------ */
+.path-bounce { animation: path-bounce 1.1s var(--ease-grove) infinite; }
+@keyframes path-bounce { 0%, 100% { transform: translateY(0); } 45% { transform: translateY(-6px); } }
+
+.grove-path__region.is-current .grove-path__icon { animation: path-bounce 1.1s var(--ease-grove) infinite; }
+.grove-path__region.is-complete .grove-path__icon { background: var(--color-success); color: #fff; border-color: var(--color-success); }
+
+.ui-feedback { border-radius: 14px; padding: 12px 14px; font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 10px; }
+.ui-feedback--ok { background: var(--color-success-soft); color: var(--color-success); border: 1px solid color-mix(in srgb, var(--color-success) 40%, transparent); }
+.ui-feedback--bad { background: var(--color-error-soft); color: var(--color-error); border: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent); }
+.ui-feedback--enter { animation: ui-fb-up var(--dur-panel) var(--ease-grove) both; }
+@keyframes ui-fb-up { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.ui-shake { animation: ui-shake 0.36s var(--ease-grove) 1; }
+@keyframes ui-shake { 0%, 100% { transform: translateX(0); } 20% { transform: translateX(-5px); } 40% { transform: translateX(5px); } 60% { transform: translateX(-3px); } 80% { transform: translateX(3px); } }
+
+.ui-progress { height: 14px; border-radius: 999px; background: var(--color-surface-2); overflow: hidden; border: 1px solid var(--color-border); }
+.ui-progress__fill { height: 100%; border-radius: 999px; background: var(--color-primary); width: 0; transition: width 700ms var(--ease-grove); }
+
+.ui-confetti { position: absolute; width: 9px; height: 9px; border-radius: 2px; opacity: 0; animation: ui-confetti-fly 900ms var(--ease-grove) forwards; }
+@keyframes ui-confetti-fly {
+  0% { opacity: 1; transform: translate(0, 0) rotate(0) scale(1); }
+  100% { opacity: 0; transform: translate(var(--dx), var(--dy)) rotate(var(--rot)) scale(0.7); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ig-body, .ig-lid, .ig-tail, .ig-puff, .ig-thought-dot, .ig-spark,
+  .ig-sound-ring, .ig-glow, .ig-paw, .ig-zzz, .path-bounce,
+  .grove-path__region.is-current .grove-path__icon, .ui-feedback--enter,
+  .ui-confetti {
+    animation: none;
+  }
+  .ui-btn { transition-duration: 0.01ms; }
+}
+
+/* ------------------------------ placement --------------------------------- */
+.result-ignis { display: flex; justify-content: center; margin: 6px 0 2px; }
+.grove-empty__icon .ig { margin: 0 auto; }
+
+/* Chunky mic (shared by Speak screens) */
+.mic-btn {
+  border: 0;
+  border-radius: 16px;
+  background: var(--color-btn);
+  color: var(--color-btn-text);
+  box-shadow: 0 4px 0 var(--color-btn-edge);
+  transition: transform 120ms var(--ease-grove), box-shadow 120ms var(--ease-grove), background 240ms var(--ease-grove);
+}
+.mic-btn:hover { transform: none; }
+.mic-btn:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--color-btn-edge); }
+.mic-btn.is-recording {
+  background: var(--color-error);
+  box-shadow: 0 4px 0 color-mix(in srgb, var(--color-error) 65%, #000);
+}
+.mic-btn.is-blocked { background: var(--color-surface-2); color: var(--color-text-muted); box-shadow: 0 4px 0 var(--color-border); }

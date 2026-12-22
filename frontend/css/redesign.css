@@ -6,30 +6,34 @@
 
 /* ------------------------------- tokens ---------------------------------- */
 :root {
-  /* Palette (direction change: professional product) */
-  --color-bg: #F7F8FA;
+  /* Palette (approved preview: Duolingo-inspired, professional) */
+  --color-bg: #F7F7FC;
   --color-surface: #FFFFFF;
-  --color-surface-2: #F1F3F7;
-  --color-border: #E3E6EC;
-  --color-text: #141B2D;
-  --color-text-muted: #525C72;
-  --color-primary: #3730A3;
-  --color-primary-hover: #2E2882;
-  --color-primary-soft: #E7E5F7;
+  --color-surface-2: #EFEFF8;
+  --color-border: #E2E2F0;
+  --color-text: #1B1B3A;
+  --color-text-muted: #5A5A7A;
+  --color-primary: #5B45E0;
+  --color-primary-hover: #4A36C4;
+  --color-primary-soft: #ECE9FC;
   --color-on-primary: #FFFFFF;
-  --color-btn: #3730A3;
+  --color-btn: #5B45E0;
+  --color-btn-edge: #3F2DB0;
   --color-btn-text: #FFFFFF;
-  --color-reward: #F59E0B;
-  --color-reward-soft: #FEF3C7;
+  --color-reward: #FFB020;
+  --color-reward-soft: #FFF3D6;
+  --color-reward-text: #1B1B3A;
   --color-success: #15803D;
   --color-success-soft: #DCFCE7;
-  --color-error: #BE123C;
-  --color-error-soft: #FFE4E6;
+  --color-error: #D62F4B;
+  --color-error-soft: #FDE7EB;
+  --color-info: #0E7490;
+  --color-info-soft: #D9F3F8;
 
   /* Legacy aliases used across existing views */
   --color-streak: var(--color-reward);
   --color-streak-soft: var(--color-reward-soft);
-  --color-streak-text: #92400E;
+  --color-streak-text: var(--color-reward-text);
   --color-gem: var(--color-primary);
   --color-gem-soft: var(--color-primary-soft);
   --color-gem-text: var(--color-primary);
@@ -69,24 +73,29 @@
 }
 
 [data-theme="dark"] {
-  --color-bg: #0F131D;
-  --color-surface: #171C29;
-  --color-surface-2: #1D2433;
-  --color-border: #2A3142;
-  --color-text: #EDF0F7;
-  --color-text-muted: #A3ACC0;
-  --color-primary: #A5B4FC;
-  --color-primary-hover: #C7D2FE;
-  --color-primary-soft: rgba(165, 180, 252, 0.16);
-  --color-on-primary: #141B2D;
-  --color-btn: #7C3AED;
+  --color-bg: #12121F;
+  --color-surface: #1B1B2E;
+  --color-surface-2: #24243A;
+  --color-border: #2C2C44;
+  --color-text: #F1F1FA;
+  --color-text-muted: #A9A9C2;
+  --color-primary: #8B7BF0;
+  --color-primary-hover: #A79BF5;
+  --color-primary-soft: rgba(139, 123, 240, 0.18);
+  --color-on-primary: #12121F;
+  /* Button fills stay dark enough for white labels in both themes. */
+  --color-btn: #5B45E0;
+  --color-btn-edge: #3F2DB0;
   --color-btn-text: #FFFFFF;
-  --color-reward: #FBBF24;
-  --color-reward-soft: rgba(251, 191, 36, 0.16);
+  --color-reward: #FFC24D;
+  --color-reward-soft: rgba(255, 194, 77, 0.16);
+  --color-reward-text: #1B1B3A;
   --color-success: #4ADE80;
   --color-success-soft: rgba(74, 222, 128, 0.16);
   --color-error: #FB7185;
   --color-error-soft: rgba(251, 113, 133, 0.16);
+  --color-info: #22D3EE;
+  --color-info-soft: rgba(34, 211, 238, 0.14);
 
   --color-streak: var(--color-reward);
   --color-streak-soft: var(--color-reward-soft);
