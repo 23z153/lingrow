@@ -5139,7 +5139,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         ${questions.map((q, qIdx) => {
           const letters = ['A', 'B', 'C', 'D'];
           return `
-            <div class="card col gap-sm grammar-q-card" id="grammar-q-card-${qIdx}" style="padding:18px 20px">
+            <div class="card col gap-sm grammar-q-card" id="grammar-q-card-${qIdx}" data-question-id="${q._id}" style="padding:18px 20px">
               <div class="row gap-xs" style="align-items:flex-start">
                 <span class="pill sprout" style="font-size:11px;padding:3px 8px;margin-right:6px">Question ${qIdx + 1} of ${questions.length}</span>
                 <div style="font-weight:700;font-size:15.5px;line-height:1.45;flex:1">${esc(q.question)}</div>
@@ -5152,6 +5152,10 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
                     <span style="font-size:14.5px;line-height:1.4;flex:1">${esc(opt)}</span>
                   </label>
                 `).join('')}
+              </div>
+              <div class="grammar-check-row">
+                <button type="button" class="ui-btn ui-btn--sm" data-check-q="${qIdx}" disabled>Check answer</button>
+                <div class="grammar-check-feedback" id="check-feedback-${qIdx}" aria-live="polite"></div>
               </div>
             </div>
           `;
@@ -5192,9 +5196,48 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         });
         const card = runnerArea.querySelector(`#grammar-q-card-${qIdx}`);
         if (card) card.classList.add('is-answered');
+        const checkBtn = runnerArea.querySelector(`[data-check-q="${qIdx}"]`);
+        // Inputs are disabled after a check, so any change means it is not locked yet.
+        if (checkBtn && checkBtn.textContent.trim() !== 'Checked') checkBtn.disabled = false;
         renderLiveProgress();
       };
     });
+  });
+
+  // Instant feedback per question: the first checked answer is locked server-side.
+  runnerArea.querySelectorAll('[data-check-q]').forEach((btn) => {
+    btn.onclick = async () => {
+      const qIdx = Number(btn.getAttribute('data-check-q'));
+      const card = runnerArea.querySelector(`#grammar-q-card-${qIdx}`);
+      const questionId = card?.getAttribute('data-question-id');
+      const selectedOption = selectedAnswers[qIdx];
+      if (!questionId || selectedOption === -1) return;
+      if (!testData.attemptId) {
+        toast('This test was opened without a server attempt - reload the test.', 'amber');
+        return;
+      }
+      Loader.button(btn, true, 'Checking…');
+      try {
+        const res = await Api.checkGrammarAnswer(topicId, { attemptId: testData.attemptId, questionId, selectedOption });
+        selectedAnswers[qIdx] = res.selectedOption;
+        const fb = runnerArea.querySelector(`#check-feedback-${qIdx}`);
+        if (fb) {
+          fb.innerHTML = `
+            <div class="ui-feedback ${res.isCorrect ? 'ui-feedback--ok' : 'ui-feedback--bad'} ui-feedback--enter">
+              <strong>${res.isCorrect ? 'Correct' : `Not quite - the answer is ${String.fromCharCode(65 + res.correctOption)}`}</strong>
+              <span>${esc(res.explanation || '')}</span>
+            </div>`;
+        }
+        card.querySelectorAll(`input[name="q_${qIdx}"]`).forEach((inp) => { inp.disabled = true; });
+        card.querySelectorAll('.quiz-option-card').forEach((lbl) => lbl.classList.add('is-locked'));
+        Loader.button(btn, false);
+        btn.disabled = true;
+        btn.textContent = 'Checked';
+      } catch (err) {
+        Loader.button(btn, false);
+        toast(err.message || 'Could not check the answer', 'coral');
+      }
+    };
   });
 
   $('#grammar-form-10q').onsubmit = async (e) => {
@@ -5211,7 +5254,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
 
     try {
       const questionIds = questions.map(q => q._id);
-      const res = await Api.submitGrammar(topicId, selectedAnswers, questionIds);
+      const res = await Api.submitGrammar(topicId, selectedAnswers, questionIds, testData.attemptId);
 
       // Feedback animation: golden spark for correct answers, gentle shake for wrong
       if (Array.isArray(res.evaluatedAnswers)) {

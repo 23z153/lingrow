@@ -230,7 +230,8 @@ const Api = {
   },
   getGrammarTopic(id) { return this.get(`/grammar/${id}`); },
   getGrammarTest(id) { return this.get(`/grammar/${id}/test`); },
-  submitGrammar(id, answers, questionIds) { this.invalidateCache('grammar'); return this.post(`/grammar/${id}/submit`, { answers, questionIds }); },
+  checkGrammarAnswer(id, payload) { return this.post(`/grammar/${id}/check`, payload); },
+  submitGrammar(id, answers, questionIds, attemptId) { this.invalidateCache('grammar'); return this.post(`/grammar/${id}/submit`, { answers, questionIds, ...(attemptId ? { attemptId } : {}) }); },
   myGrammarAttempts() { return this.get('/grammar/attempts/me'); },
 
   // situational

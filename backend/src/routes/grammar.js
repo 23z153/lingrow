@@ -4,6 +4,7 @@ const { requireAuth } = require('../middleware/auth');
 const GrammarTopic = require('../models/GrammarTopic');
 const GrammarAttempt = require('../models/GrammarAttempt');
 const GrammarProgress = require('../models/GrammarProgress');
+const GrammarTestSession = require('../models/GrammarTestSession');
 const { awardXP, maybeAwardBadge } = require('../services/progressService');
 const { canUserAccessLevel, recordActivityCompletion } = require('../services/progressionEngine');
 
@@ -11,6 +12,8 @@ const { canUserAccessLevel, recordActivityCompletion } = require('../services/pr
 const PASS_PERCENT = 50;
 // Number of random questions drawn from the topic's question bank per test attempt
 const TEST_QUESTION_COUNT = 10;
+// A test attempt (and its locked answers) expires after two hours.
+const ATTEMPT_TTL_MS = parseInt(process.env.GRAMMAR_ATTEMPT_TTL_MS, 10) || 2 * 60 * 60 * 1000;
 
 /**
  * Picks up to `count` random questions from `pool` using Fisher-Yates shuffle.
@@ -279,9 +282,25 @@ router.get('/:id/test', requireAuth, async (req, res) => {
       options: q.options,
     }));
 
+    // Server-side attempt: its question list and locked answers are the
+    // source of truth for final scoring.
+    const session = await GrammarTestSession.create({
+      user: req.user._id,
+      topic: topic._id,
+      questions: questions.map((q) => ({
+        questionId: q._id,
+        optionCount: (q.options || []).length,
+        correctAnswer: q.correctAnswer,
+        explanation: q.explanation || '',
+      })),
+      expiresAt: new Date(Date.now() + ATTEMPT_TTL_MS),
+    });
+
     // Prevent browser caching so retakes always fetch a fresh random draw
     res.set('Cache-Control', 'no-store');
     res.json({
+      attemptId: session._id,
+      expiresAt: session.expiresAt,
       topicId: topic._id,
       order: topic.topicId,
       title: topic.title,
@@ -300,10 +319,88 @@ router.get('/:id/test', requireAuth, async (req, res) => {
   }
 });
 
+// POST /api/grammar/:id/check - Check one answer of an attempt (first check locks it)
+router.post('/:id/check', requireAuth, async (req, res) => {
+  try {
+    const { attemptId, questionId, selectedOption } = req.body || {};
+    if (!attemptId || !questionId) {
+      return res.status(400).json({ error: 'attemptId and questionId are required' });
+    }
+    if (!mongoose.Types.ObjectId.isValid(attemptId) || !mongoose.Types.ObjectId.isValid(questionId)) {
+      return res.status(400).json({ error: 'Invalid attemptId or questionId' });
+    }
+
+    const topic = await findTopicByIdOrTopicId(req.params.id);
+    if (!topic) return res.status(404).json({ error: 'Grammar topic not found' });
+
+    if (req.user.role === 'student' && !canUserAccessLevel(req.user, topic.level)) {
+      return res.status(403).json({
+        error: `This grammar topic is in the ${topic.level} tier, which is currently locked.`,
+        locked: true,
+        requiredLevel: topic.level,
+      });
+    }
+
+    const session = await GrammarTestSession.findById(attemptId);
+    if (!session) return res.status(404).json({ error: 'Test attempt not found' });
+    if (String(session.user) !== String(req.user._id)) {
+      return res.status(403).json({ error: 'This test attempt belongs to another user' });
+    }
+    if (String(session.topic) !== String(topic._id)) {
+      return res.status(400).json({ error: 'This test attempt does not belong to the requested topic' });
+    }
+    if (session.status === 'submitted') {
+      return res.status(409).json({ error: 'This test attempt was already submitted', code: 'ATTEMPT_SUBMITTED' });
+    }
+    if (GrammarTestSession.isExpired(session)) {
+      return res.status(410).json({ error: 'This test attempt has expired. Start a new test.', code: 'ATTEMPT_EXPIRED' });
+    }
+
+    const entry = session.questions.find((q) => String(q.questionId) === String(questionId));
+    if (!entry) {
+      return res.status(404).json({ error: 'That question is not part of this attempt', code: 'QUESTION_NOT_IN_ATTEMPT' });
+    }
+
+    const option = Number(selectedOption);
+    if (selectedOption === null || selectedOption === undefined || selectedOption === '' || !Number.isInteger(option) || option < 0 || option >= entry.optionCount) {
+      return res.status(400).json({ error: 'selectedOption is out of range for this question' });
+    }
+
+    // Atomic lock: concurrent checks from two tabs can never overwrite the
+    // first checked answer. The loser reads the winner's locked result.
+    const lockedDoc = await GrammarTestSession.findOneAndUpdate(
+      { _id: session._id, questions: { $elemMatch: { questionId: entry.questionId, locked: false } } },
+      {
+        $set: {
+          'questions.$.selectedOption': option,
+          'questions.$.isCorrect': option === entry.correctAnswer,
+          'questions.$.locked': true,
+          'questions.$.lockedAt': new Date(),
+        },
+      },
+      { returnDocument: 'after' }
+    );
+
+    const finalDoc = lockedDoc || (await GrammarTestSession.findById(session._id));
+    const finalEntry = finalDoc.questions.find((q) => String(q.questionId) === String(questionId));
+
+    return res.json({
+      questionId: finalEntry.questionId,
+      locked: true,
+      isCorrect: finalEntry.isCorrect,
+      correctOption: finalEntry.correctAnswer,
+      explanation: finalEntry.explanation,
+      selectedOption: finalEntry.selectedOption,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // POST /api/grammar/:id/submit - Evaluate answers & record attempt (locked check)
 router.post('/:id/submit', requireAuth, async (req, res) => {
   try {
-    const { answers, questionIds } = req.body;
+    const { answers, questionIds, attemptId } = req.body;
     if (!Array.isArray(answers)) {
       return res.status(400).json({ error: 'Answers must be an array of selected option indexes' });
     }
@@ -333,9 +430,43 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
       });
     }
 
-    // Determine target questions
+    // Attempt validation. attemptId is optional for legacy clients, but when
+    // provided it is the source of truth for the question list and answers.
+    let session = null;
+    if (attemptId) {
+      if (!mongoose.Types.ObjectId.isValid(attemptId)) {
+        return res.status(400).json({ error: 'Invalid attemptId' });
+      }
+      session = await GrammarTestSession.findById(attemptId);
+      if (!session) return res.status(404).json({ error: 'Test attempt not found' });
+      if (String(session.user) !== String(req.user._id)) {
+        return res.status(403).json({ error: 'This test attempt belongs to another user' });
+      }
+      if (String(session.topic) !== String(topic._id)) {
+        return res.status(400).json({ error: 'This test attempt does not belong to the requested topic' });
+      }
+      if (session.status === 'submitted') {
+        return res.status(409).json({ error: 'This test attempt was already submitted', code: 'ATTEMPT_SUBMITTED' });
+      }
+      if (GrammarTestSession.isExpired(session)) {
+        return res.status(410).json({ error: 'This test attempt has expired. Start a new test.', code: 'ATTEMPT_EXPIRED' });
+      }
+    }
+
+    // Determine target questions and the answers used for scoring.
+    // With an attemptId, locked answers always win over browser resubmissions.
     let targetQuestions = topic.questions || [];
-    if (Array.isArray(questionIds) && questionIds.length > 0) {
+    let scoringAnswers = answers;
+    if (session) {
+      const qMap = new Map((topic.questions || []).map((q) => [toIdString(q._id), q]));
+      const entries = session.questions.filter((sq) => qMap.has(toIdString(sq.questionId)));
+      targetQuestions = entries.map((sq) => qMap.get(toIdString(sq.questionId)));
+      scoringAnswers = entries.map((sq, idx) => {
+        if (sq.locked) return sq.selectedOption;
+        const submitted = answers[idx] !== undefined ? Number(answers[idx]) : -1;
+        return Number.isInteger(submitted) ? submitted : -1;
+      });
+    } else if (Array.isArray(questionIds) && questionIds.length > 0) {
       targetQuestions = questionIds
         .map((qid) => (topic.questions.id ? topic.questions.id(qid) : topic.questions.find((q) => toIdString(q._id) === toIdString(qid))))
         .filter(Boolean);
@@ -343,7 +474,7 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
 
     let correctCount = 0;
     const evaluatedAnswers = targetQuestions.map((q, idx) => {
-      const selectedOption = answers[idx] !== undefined ? Number(answers[idx]) : -1;
+      const selectedOption = scoringAnswers[idx] !== undefined ? Number(scoringAnswers[idx]) : -1;
       const isCorrect = selectedOption === q.correctAnswer;
       if (isCorrect) correctCount += 1;
       return {
@@ -399,6 +530,14 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
       xpEarned,
     });
     await attempt.save();
+
+    if (session) {
+      session.status = 'submitted';
+      session.submittedAt = new Date();
+      session.score = score;
+      session.attemptRecord = attempt._id;
+      await session.save();
+    }
 
     let progression = null;
     if (passed) {

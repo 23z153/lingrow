@@ -12,7 +12,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Speak | Everyday conversations (Conversation Village) | `situational` | Not started | Partial (empty/error/result) | Not started | Partial (section is emoji-free) | **Not started** |
 | Speak | Communication simulator | `simulator` | Not started | Partial (load/empty/error/result) | Not started (41 legacy icons) | Not started (3) | **Not started** |
 | Speak | Public speaking (World Stage) | `world-stage` | Not started | Partial (load/empty/error/result) | Not started (36 legacy icons) | Not started (4) | **Not started** |
-| Build | Grammar | `grammar` | Partial (progress dots, result; per-question explanation needs a backend endpoint) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
+| Build | Grammar | `grammar` | Partial (progress dots, per-question server-locked instant feedback, result summary; explanation now shown after each check) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
 | Build | Vocabulary | `vocabulary` | Not started | Partial (empty/error/result) | Not started | Not started (24) | **Not started** |
 | Build | Whispering Grove | `idioms` | Done (4-stage) | Done (load/error/result, empty state) | Done | **Done (0)** | **Done** |
 | Build | Weak Words Lab | `weakwords` | Not started | Partial (load/empty/error/result) | Not started | Not started (18) | **Not started** |
@@ -52,6 +52,12 @@ All measured text now meets 4.5:1. The reading controls previously failed
 
 ## Notes on the criteria
 
+- **Grammar instant feedback (new):** `GET /api/grammar/:id/test` now also returns a server-side
+  `attemptId` (2-hour expiry). `POST /api/grammar/:id/check` locks the first checked answer and
+  returns `isCorrect`, `correctOption` and `explanation` only after the lock; repeats are
+  idempotent (two tabs included). Final scoring reads locked answers from the server, so
+  resubmitting different answers cannot change the score. The UI shows the explanation after
+  each check and disables the options.
 - Emoji counts were measured per module section (renderer range) with a
   Unicode Extended_Pictographic scan; for read-aloud the practice functions live
   outside the renderer range, so its count is taken from the rewritten block
