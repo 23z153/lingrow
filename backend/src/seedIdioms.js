@@ -1011,17 +1011,499 @@ const SEED_IDIOMS_DATA = [
       },
     },
   },
+
+  // ==================== CONTROLLED CONTENT BATCH (EXPANSION) ====================
+  {
+    expression: 'Break the ice',
+    type: 'idiom',
+    level: 'Level 4',
+    category: 'Daily Life & Social',
+    baseVerb: null,
+    isSeparable: false,
+    separableNote: 'Idiom: Fixed phrase.',
+    multipleMeanings: [],
+    stage1_discover: {
+      scenarioContext: 'It is the first day of an internship and six new teammates are sitting silently in the meeting room.',
+      dialogue: [
+        { speaker: 'Mentor', text: 'Everyone looks nervous. Nobody has said a word for ten minutes.' },
+        { speaker: 'You', text: 'Should I introduce myself first?' },
+        { speaker: 'Mentor', text: 'Yes. Tell them a light joke to break the ice.' },
+      ],
+      literalMeaning: 'To crack the frozen surface of a lake or river.',
+      figurativeMeaning: 'To start a conversation and help people feel relaxed in an awkward first meeting.',
+      register: 'Informal / Conversational',
+      regionNote: 'Common in American, British, and Indian English small talk.',
+    },
+    stage2_understand: {
+      question: 'What does the mentor want you to do by telling a joke?',
+      options: [
+        'Melt the ice in the office refrigerator before lunch.',
+        'Help everyone relax and start talking to each other.',
+        'Make everyone laugh so they forget the meeting agenda.',
+        'Prove that you tell better jokes than the other interns.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Break the ice" means to remove the initial awkwardness and get a conversation going.',
+      distractorRationales: [
+        'Incorrect: A literal reading about frozen water, not the social meaning.',
+        'Correct: The idiom means easing tension so people feel comfortable talking.',
+        'Incorrect: The goal is starting a conversation, not avoiding the agenda.',
+        'Incorrect: It is about group comfort, not competing with teammates.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'At the first team meeting, she told a funny story to ___ with the new interns.',
+        options: ['break the ice', 'bite the bullet', 'cut corners', 'take off'],
+        correctAnswer: 'break the ice',
+        hint: 'Choose the idiom about making people comfortable at the start.',
+      },
+      sentenceRewrite: {
+        plainSentence: 'He told a small joke to make the awkward silence less uncomfortable at the start of the workshop.',
+        targetPhrase: 'break the ice',
+        expectedSentence: 'He told a small joke to break the ice at the start of the workshop.',
+        hint: 'Replace "make the awkward silence less uncomfortable" with "break the ice".',
+      },
+      speakingPrompt: {
+        prompt: 'Introduce yourself to a new teammate in a way that starts a friendly conversation.',
+        referenceText: 'Hi! I am new to this team too, so let me break the ice with a quick question: what are you working on this week?',
+        contextTip: 'Keep a warm, relaxed tone when you speak.',
+      },
+    },
+  },
+
+  {
+    expression: 'On the same page',
+    type: 'idiom',
+    level: 'Level 4',
+    category: 'Workplace & Corporate',
+    baseVerb: null,
+    isSeparable: false,
+    separableNote: 'Idiom: Fixed phrase.',
+    multipleMeanings: [],
+    stage1_discover: {
+      scenarioContext: 'A sprint kickoff where the design and engineering teams have interpreted the scope differently.',
+      dialogue: [
+        { speaker: 'Project Manager', text: 'Wait, the design team expected three screens, but engineering built only one?' },
+        { speaker: 'Engineer', text: 'That is what the ticket said. It seems we were not on the same page about the scope.' },
+        { speaker: 'Project Manager', text: 'Let us spend ten minutes aligning before we write any more code.' },
+      ],
+      literalMeaning: 'Reading the same numbered page of a book at the same time.',
+      figurativeMeaning: 'To share the same understanding or agreement about something.',
+      register: 'Semi-Formal / Professional',
+      regionNote: 'Widely used in corporate English; "get everyone on the same page" is a common variant.',
+    },
+    stage2_understand: {
+      question: 'What does the engineer mean by saying the teams were not "on the same page"?',
+      options: [
+        'The teams were reading different documents during the meeting.',
+        'The teams had different understandings of the project scope.',
+        'The teams disagreed about which office floor to work on.',
+        'The teams had not finished writing the project report.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Not on the same page" means people hold mismatched expectations or understandings.',
+      distractorRationales: [
+        'Incorrect: Literal reading about documents, not shared understanding.',
+        'Correct: It signals a mismatch in expectations that needs alignment.',
+        'Incorrect: Confuses "page" with a physical place.',
+        'Incorrect: The issue is understanding, not unfinished paperwork.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'Before the client call, let us confirm the numbers so that everyone is ___.',
+        options: ['on the same page', 'under the weather', 'out of the blue', 'in hot water'],
+        correctAnswer: 'on the same page',
+        hint: 'Choose the idiom meaning "in agreement".',
+      },
+      sentenceRewrite: {
+        plainSentence: 'We should make sure the whole team agrees on the release date before announcing it.',
+        targetPhrase: 'on the same page',
+        expectedSentence: 'We should make sure the whole team is on the same page about the release date before announcing it.',
+        hint: 'Replace "agrees" with the idiom.',
+      },
+      speakingPrompt: {
+        prompt: 'Open a meeting by asking the team to confirm they share the same understanding of a goal.',
+        referenceText: 'Before we start, let us get on the same page about the goal: we are shipping the login fix today, not the full redesign.',
+        contextTip: 'Sound collaborative rather than commanding.',
+      },
+    },
+  },
+
+  {
+    expression: 'Call it a day',
+    type: 'idiom',
+    level: 'Level 4',
+    category: 'Daily Life & Social',
+    baseVerb: null,
+    isSeparable: false,
+    separableNote: 'Idiom: Fixed phrase.',
+    multipleMeanings: [],
+    stage1_discover: {
+      scenarioContext: 'It is 11 PM in the library and a study group has been debugging for five hours.',
+      dialogue: [
+        { speaker: 'Nina', text: 'We fixed the login bug but the payment test is still failing.' },
+        { speaker: 'Arjun', text: 'My brain is done for today. Can we call it a day and continue tomorrow morning?' },
+        { speaker: 'Nina', text: 'Agreed. Fresh eyes will probably spot it in five minutes.' },
+      ],
+      literalMeaning: 'To give a day an official name, as in a proclamation.',
+      figurativeMeaning: 'To stop working on something for the rest of the day because you have done enough.',
+      register: 'Informal / Conversational',
+      regionNote: 'Extremely common in both workplaces and casual conversation.',
+    },
+    stage2_understand: {
+      question: 'What is Arjun suggesting?',
+      options: [
+        'He wants to rename the project "day".',
+        'He wants to stop working and continue tomorrow.',
+        'He wants to work all through the night.',
+        'He wants to cancel the project entirely.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Call it a day" means to finish working for now, usually because enough has been done.',
+      distractorRationales: [
+        'Incorrect: A literal reading about naming a day.',
+        'Correct: It means stopping work for today and resuming later.',
+        'Incorrect: The opposite of stopping for the night.',
+        'Incorrect: Pausing is not cancelling the project.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'We have reviewed twenty resumes already, so let us ___ and continue the shortlisting tomorrow.',
+        options: ['call it a day', 'break the ice', 'see eye to eye', 'hit the ground running'],
+        correctAnswer: 'call it a day',
+        hint: 'Choose the idiom about stopping work for today.',
+      },
+      sentenceRewrite: {
+        plainSentence: 'After the long deployment, we decided to stop working for today and go home.',
+        targetPhrase: 'call it a day',
+        expectedSentence: 'After the long deployment, we decided to call it a day and go home.',
+        hint: 'Replace "stop working for today" with the idiom.',
+      },
+      speakingPrompt: {
+        prompt: 'Suggest politely to your team that you should stop the late-night debugging and continue tomorrow.',
+        referenceText: 'We have made good progress, but I suggest we call it a day and debug the rest with fresh minds tomorrow morning.',
+        contextTip: 'Keep the tone supportive, not dismissive.',
+      },
+    },
+  },
+
+  {
+    expression: 'Look after',
+    type: 'phrasal_verb',
+    level: 'Level 4',
+    category: 'Daily Life & Social',
+    baseVerb: 'look',
+    isSeparable: false,
+    separableNote: 'Inseparable: the object must follow the particle ("look after the dog", never "look the dog after").',
+    multipleMeanings: [],
+    stage1_discover: {
+      scenarioContext: 'A neighbor is leaving for a two-day trip and needs help at home.',
+      dialogue: [
+        { speaker: 'Neighbor', text: 'I am traveling to Chennai tomorrow. Could you do me a favor?' },
+        { speaker: 'You', text: 'Of course. Should I water your plants?' },
+        { speaker: 'Neighbor', text: 'Yes, please look after my plants and feed the cat in the evening.' },
+      ],
+      literalMeaning: 'To direct your eyes toward something.',
+      figurativeMeaning: 'To take care of someone or something.',
+      register: 'Informal / Conversational',
+      regionNote: 'Standard in British and Indian English; Americans also say "look after" for plants and pets.',
+    },
+    stage2_understand: {
+      question: 'What is the neighbor asking you to do?',
+      options: [
+        'Watch the plants through the window from your house.',
+        'Take care of the plants and the cat while she is away.',
+        'Move her plants into the corridor for sunlight.',
+        'Feed the cat only once before she leaves.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Look after" means to take care of someone or something, not just to see it.',
+      distractorRationales: [
+        'Incorrect: Literal "look", ignoring the caring meaning.',
+        'Correct: It means to take care of the plants and the cat.',
+        'Incorrect: Not mentioned and not part of the meaning.',
+        'Incorrect: She asked for evening feeding while away.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'While my roommate is in the hospital, I will ___ her dog.',
+        options: ['look after', 'look into', 'look up to', 'take after'],
+        correctAnswer: 'look after',
+        hint: 'Choose the phrasal verb meaning "take care of".',
+      },
+      sentenceRewrite: {
+        plainSentence: 'Could you take care of my laptop while I am in the meeting?',
+        targetPhrase: 'look after',
+        expectedSentence: 'Could you look after my laptop while I am in the meeting?',
+        hint: 'Replace "take care of" with the phrasal verb.',
+      },
+      speakingPrompt: {
+        prompt: 'Ask a neighbor to take care of your cat for two days.',
+        referenceText: 'Would you mind looking after my cat for two days? I will leave food and a short list of instructions.',
+        contextTip: 'Be polite and specific about what you need.',
+      },
+    },
+  },
+
+  {
+    expression: 'Look forward to',
+    type: 'phrasal_verb',
+    level: 'Level 4',
+    category: 'Daily Life & Social',
+    baseVerb: 'look',
+    isSeparable: false,
+    separableNote: 'Inseparable: the object follows "to" ("look forward to the trip"), and "to" is a preposition, so use a noun or -ing verb ("look forward to meeting you").',
+    multipleMeanings: [],
+    stage1_discover: {
+      scenarioContext: 'An email exchange with a mentor about an internship that starts next month.',
+      dialogue: [
+        { speaker: 'Mentor', text: 'The paperwork is complete. Your internship begins on the 5th.' },
+        { speaker: 'You', text: 'That is great news. I look forward to working with your team.' },
+        { speaker: 'Mentor', text: 'We look forward to having you. Please arrive by 9 AM.' },
+      ],
+      literalMeaning: 'To turn your eyes toward something in front of you.',
+      figurativeMeaning: 'To feel happy and excited about something that will happen.',
+      register: 'Semi-Formal / Professional',
+      regionNote: 'Very common in professional emails; often followed by an -ing verb.',
+    },
+    stage2_understand: {
+      question: 'What does "I look forward to working with your team" express?',
+      options: [
+        'You are worried about joining the team.',
+        'You are excited about joining the team.',
+        'You want the team to work without you.',
+        'You have already finished working with the team.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Look forward to" expresses pleasant anticipation about a future event.',
+      distractorRationales: [
+        'Incorrect: It expresses positive anticipation, not worry.',
+        'Correct: The speaker is excited about the future work.',
+        'Incorrect: It does not remove the speaker from the team.',
+        'Incorrect: The work is in the future, not finished.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'I am ___ to starting my internship next month.',
+        options: ['looking forward', 'looking after', 'looking into', 'looking up'],
+        correctAnswer: 'looking forward',
+        hint: 'Choose the phrasal verb about excitement for the future.',
+      },
+      sentenceRewrite: {
+        plainSentence: 'We are excited about meeting the new batch tomorrow.',
+        targetPhrase: 'look forward to',
+        expectedSentence: 'We look forward to meeting the new batch tomorrow.',
+        hint: 'Replace "are excited about" with the phrasal verb.',
+      },
+      speakingPrompt: {
+        prompt: 'End an interview by expressing excitement about the role.',
+        referenceText: 'I look forward to joining the team and contributing to the payment platform project.',
+        contextTip: 'Smile slightly; the tone should be warm and professional.',
+      },
+    },
+  },
+
+  {
+    expression: 'Take after',
+    type: 'phrasal_verb',
+    level: 'Level 4',
+    category: 'Daily Life & Social',
+    baseVerb: 'take',
+    isSeparable: false,
+    separableNote: 'Inseparable: the object follows the particle ("take after her father").',
+    multipleMeanings: [],
+    stage1_discover: {
+      scenarioContext: 'A family dinner where relatives notice how a student handles problems.',
+      dialogue: [
+        { speaker: 'Aunt', text: 'You stayed so calm when the power went out. You really take after your father.' },
+        { speaker: 'You', text: 'Everyone says that! He always fixes things without panicking.' },
+        { speaker: 'Aunt', text: 'Your grandmother was the same. It runs in the family.' },
+      ],
+      literalMeaning: 'To physically follow someone.',
+      figurativeMeaning: 'To resemble a family member in personality, appearance, or behavior.',
+      register: 'Informal / Conversational',
+      regionNote: 'Common in family conversation across all English varieties.',
+    },
+    stage2_understand: {
+      question: 'What does the aunt mean by "You take after your father"?',
+      options: [
+        'You followed your father into the room.',
+        'You resemble your father in how you behave.',
+        'You took something from your father.',
+        'You should take your father home.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Take after" means to resemble an older family member.',
+      distractorRationales: [
+        'Incorrect: A literal reading about following.',
+        'Correct: It refers to inherited personality or behavior.',
+        'Incorrect: It is not about taking an object.',
+        'Incorrect: Unrelated literal reading.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'Everyone says she ___ her mother because they both laugh the same way.',
+        options: ['takes after', 'takes off', 'takes up', 'takes in'],
+        correctAnswer: 'takes after',
+        hint: 'Choose the phrasal verb meaning "resembles a family member".',
+      },
+      sentenceRewrite: {
+        plainSentence: 'People say he resembles his grandfather.',
+        targetPhrase: 'take after',
+        expectedSentence: 'People say he may take after his grandfather.',
+        hint: 'Replace "resembles" with the phrasal verb.',
+      },
+      speakingPrompt: {
+        prompt: 'Describe a family member you resemble and why.',
+        referenceText: 'I take after my mother: we are both patient, and we both plan everything before we start.',
+        contextTip: 'Give one concrete example of the similarity.',
+      },
+    },
+  },
+
+  {
+    expression: 'Read between the lines',
+    type: 'idiom',
+    level: 'Level 5',
+    category: 'Campus & Academics',
+    baseVerb: null,
+    isSeparable: false,
+    separableNote: 'Idiom: Fixed phrase.',
+    multipleMeanings: [],
+    stage1_discover: {
+      scenarioContext: 'A professor has replied briefly to a thesis draft with one polite sentence.',
+      dialogue: [
+        { speaker: 'Student', text: 'She wrote that the draft is "interesting so far". Is that good?' },
+        { speaker: 'Friend', text: 'Read between the lines: she did not say it is ready.' },
+        { speaker: 'Student', text: 'You are right. I should ask for specific feedback instead of guessing.' },
+      ],
+      literalMeaning: 'To read the words printed in the spaces between two lines of text.',
+      figurativeMeaning: 'To understand a hidden or indirect meaning from what is implied rather than said.',
+      register: 'Semi-Formal / Professional',
+      regionNote: 'Common in academic and professional contexts.',
+    },
+    stage2_understand: {
+      question: 'What does the friend mean by "Read between the lines"?',
+      options: [
+        'Look for spelling mistakes in the email.',
+        'Understand what the professor implied, not just what she wrote.',
+        'Ask the professor to underline her comments.',
+        'Print the draft with larger spacing.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Read between the lines" means to infer the implicit meaning of a message.',
+      distractorRationales: [
+        'Incorrect: Literal reading about text errors.',
+        'Correct: It means to interpret the hidden message.',
+        'Incorrect: It is not about formatting the document.',
+        'Incorrect: A literal reading about line spacing.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'If you ___ of the email, she is actually asking for a major revision.',
+        options: ['read between the lines', 'break the ice', 'call it a day', 'take after'],
+        correctAnswer: 'read between the lines',
+        hint: 'Choose the idiom about finding the implied meaning.',
+      },
+      sentenceRewrite: {
+        plainSentence: 'He did not say it directly, but his comment suggested he was unhappy with the plan.',
+        targetPhrase: 'read between the lines',
+        expectedSentence: 'If you read between the lines, his comment suggested he was unhappy with the plan.',
+        hint: 'Start with "If you" and use the idiom.',
+      },
+      speakingPrompt: {
+        prompt: 'Explain how you understood that a client was unhappy even though their email was polite.',
+        referenceText: 'Reading between the lines of the client email, I realized they wanted the design simplified, so I scheduled a call to confirm.',
+        contextTip: 'Use the idiom naturally inside a longer explanation.',
+      },
+    },
+  },
+
+  {
+    expression: 'Come up with',
+    type: 'phrasal_verb',
+    level: 'Level 5',
+    category: 'Leadership & Negotiation',
+    baseVerb: 'come',
+    isSeparable: false,
+    separableNote: 'Inseparable: the object follows "with" ("come up with a plan").',
+    multipleMeanings: [
+      { meaning: 'To produce or think of an idea, solution, or plan', example: 'She came up with a cheaper architecture.' },
+      { meaning: 'To find something unexpectedly', example: 'He came up with an old photograph in the drawer.' },
+    ],
+    stage1_discover: {
+      scenarioContext: 'A product team stuck on a slow checkout page during a planning meeting.',
+      dialogue: [
+        { speaker: 'Product Lead', text: 'The checkout takes nine seconds. Users are abandoning their carts.' },
+        { speaker: 'Engineer', text: 'I looked at the database calls. None of them are cached.' },
+        { speaker: 'Product Lead', text: 'Great. Can you come up with a plan by Friday?' },
+      ],
+      literalMeaning: 'To move upward with something.',
+      figurativeMeaning: 'To think of or produce an idea, solution, or plan.',
+      register: 'Semi-Formal / Professional',
+      regionNote: 'One of the most common phrasal verbs in business English.',
+    },
+    stage2_understand: {
+      question: 'What is the product lead asking the engineer to do?',
+      options: [
+        'Climb up to the server room with the database.',
+        'Think of a solution and present a plan by Friday.',
+        'Come to the Friday meeting without preparation.',
+        'Cancel the checkout feature entirely.',
+      ],
+      correctAnswer: 1,
+      explanation: '"Come up with a plan" means to produce or invent a plan.',
+      distractorRationales: [
+        'Incorrect: A literal reading about moving upward.',
+        'Correct: It means to devise a solution plan.',
+        'Incorrect: The opposite of preparing a plan.',
+        'Incorrect: Nothing suggests cancelling the feature.',
+      ],
+    },
+    stage3_use: {
+      fillInBlank: {
+        sentence: 'The team needs to ___ a creative solution before Friday.',
+        options: ['come up with', 'put up with', 'look forward to', 'get along with'],
+        correctAnswer: 'come up with',
+        hint: 'Choose the phrasal verb meaning "produce an idea".',
+      },
+      sentenceRewrite: {
+        plainSentence: 'You should invent a better name for the product.',
+        targetPhrase: 'come up with',
+        expectedSentence: 'You should come up with a better name for the product.',
+        hint: 'Replace "invent" with the phrasal verb.',
+      },
+      speakingPrompt: {
+        prompt: 'Pitch a quick idea in a meeting about reducing page load time.',
+        referenceText: 'I came up with three options: cache the queries, compress the images, or split the page into two requests. I recommend starting with caching.',
+        contextTip: 'Structure your idea in one short list before you speak.',
+      },
+    },
+  },
 ];
 
 async function seedIdiomsData() {
-  const existingCount = await IdiomPhrase.countDocuments();
-  if (existingCount === 0) {
-    console.log('[seed] Seeding Level 4-5 Idioms & Phrasal Verbs Grove curriculum...');
-    await IdiomPhrase.insertMany(SEED_IDIOMS_DATA);
-    console.log(`[seed] Successfully seeded ${SEED_IDIOMS_DATA.length} Level 4-5 expressions with 4-stage learning designs!`);
-  } else {
-    console.log(`[seed] Idioms & Phrasal Verbs already populated (${existingCount} expressions).`);
+  // Idempotent expansion: only insert expressions that are not in the DB yet.
+  // Existing documents (and therefore student progress) are never touched.
+  const existing = await IdiomPhrase.find({}, { expression: 1 }).lean();
+  const existingNames = new Set(existing.map((e) => String(e.expression || '').toLowerCase().trim()));
+  const missing = SEED_IDIOMS_DATA.filter((e) => !existingNames.has(String(e.expression).toLowerCase().trim()));
+
+  if (missing.length === 0) {
+    console.log(`[seed] Idioms & Phrasal Verbs already populated (${existing.length} expressions, nothing missing).`);
+    return;
   }
+
+  console.log(`[seed] Adding ${missing.length} new Level 4-5 expression(s) to the Grove...`);
+  await IdiomPhrase.insertMany(missing);
+  console.log(`[seed] Grove now has ${existing.length + missing.length} expressions with 4-stage learning designs!`);
 }
 
 module.exports = {

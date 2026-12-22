@@ -1,10 +1,12 @@
 /* ==========================================================================
    LinGrow AI — Whispering Grove: Idioms & Phrasal Verbs (Level 4-5)
-   4-Stage Pedagogical Flow:
-   1. Discover: Short dialogue, literal vs. figurative, register, region note, separability
-   2. Understand: Contextual MCQ with distractor rationales (LinGrow_QBank style)
-   3. Use: Fill-in-the-blank, Sentence Rewrite, and Live Speech Speaking Task
-   4. Master: Spaced-repetition review state (New -> Familiar -> Mastered)
+   Redesigned experience:
+     - Minimal grove library with category / type / mastery filters and search
+     - 4-stage journey: Discover → Understand → Use → Master
+     - Master stage: server-graded recall challenge + SRS status
+     - Grove Conversations: optional AI practice (retryable, never fakes a score)
+   Performance: local filtering with debounced search, delegated events,
+   per-expression detail caching, and AbortController for stale requests.
    ========================================================================== */
 
 window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
@@ -18,979 +20,1374 @@ function escapeHtml(s) {
 }
 window.escapeHtml = escapeHtml;
 
-VIEW_RENDERERS['idioms'] = async (mount) => {
-  let stats = { total: 0, mastered: 0, familiar: 0, new: 0, reviewDue: 0, idiomsCount: 0, phrasalVerbsCount: 0 };
-  let groupedVerbs = [];
-  let expressions = [];
+const GROVE_CATEGORIES = [
+  'Workplace & Corporate',
+  'Campus & Academics',
+  'Placement & Interviews',
+  'Daily Life & Social',
+  'Leadership & Negotiation',
+];
 
-  try {
-    const [sData, gData, eData] = await Promise.all([
-      Api.getIdiomsStats().catch(() => ({})),
-      Api.getGroupedBaseVerbs().catch(() => []),
-      Api.getIdioms().catch(() => []),
-    ]);
-    stats = { ...stats, ...sData };
-    groupedVerbs = Array.isArray(gData) ? gData : [];
-    expressions = Array.isArray(eData) ? eData : [];
-  } catch (err) {
-    console.error('Error loading idioms data:', err);
-  }
-
-  renderIdiomsGrove(mount, expressions, stats, groupedVerbs);
+const GROVE_STATE_LABELS = {
+  new: 'New',
+  learning: 'Learning',
+  familiar: 'Familiar',
+  strong: 'Strong',
+  mastered: 'Mastered',
 };
 
-function renderIdiomsGrove(mount, allExpressions, stats, groupedVerbs) {
-  let currentFilter = {
-    type: 'all',
-    level: 'all',
-    baseVerb: 'all',
-    mastery: 'all',
-    search: '',
+const GROVE_CRITERIA_LABELS = {
+  meaning: 'Meaning',
+  context: 'Context',
+  grammar: 'Grammar',
+  naturalness: 'Naturalness',
+  expressionUse: 'Expression',
+};
+
+function groveTypeBadge(type) {
+  return type === 'phrasal_verb'
+    ? '<span class="grove-badge grove-badge--pv">Phrasal verb</span>'
+    : '<span class="grove-badge grove-badge--idiom">Idiom</span>';
+}
+
+function groveStateBadge(state) {
+  const s = GROVE_STATE_LABELS[state] ? state : 'new';
+  return `<span class="grove-state" data-state="${s}"><span class="grove-dot"></span>${GROVE_STATE_LABELS[s]}</span>`;
+}
+
+function groveFormatDate(value) {
+  if (!value) return 'Not scheduled';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return 'Not scheduled';
+  return d.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
+}
+
+function groveReviewIn(value) {
+  if (!value) return '';
+  const ms = new Date(value).getTime() - Date.now();
+  if (Number.isNaN(ms)) return '';
+  const days = Math.ceil(ms / 86400000);
+  if (days <= 0) return 'due now';
+  return days === 1 ? 'in 1 day' : `in ${days} days`;
+}
+
+/** Escapes text and wraps the expression (or its first word) in <mark>. */
+function groveHighlight(text, expression) {
+  const safe = escapeHtml(text || '');
+  const expr = String(expression || '').trim();
+  if (!expr) return safe;
+  for (const variant of [expr, expr.split(' ')[0]]) {
+    if (!variant) continue;
+    const needle = escapeHtml(variant).toLowerCase();
+    const idx = safe.toLowerCase().indexOf(needle);
+    if (idx !== -1) {
+      return `${safe.slice(0, idx)}<mark>${safe.slice(idx, idx + needle.length)}</mark>${safe.slice(idx + needle.length)}`;
+    }
+  }
+  return safe;
+}
+
+function groveSkeleton() {
+  return `
+    <div class="grove-header">
+      <p class="grove-eyebrow">Whispering Grove</p>
+      <h1 class="grove-title">Idioms & Phrasal Verbs</h1>
+      <p class="grove-subtitle">Learn expressions. Speak naturally.</p>
+    </div>
+    <div class="grove-grid">
+      ${Array.from({ length: 6 })
+        .map(
+          () => `
+        <div class="grove-skeleton" aria-hidden="true">
+          <div class="grove-skeleton__line" style="width:55%"></div>
+          <div class="grove-skeleton__line" style="width:85%"></div>
+          <div class="grove-skeleton__line" style="width:40%"></div>
+        </div>`
+        )
+        .join('')}
+    </div>`;
+}
+
+VIEW_RENDERERS['idioms'] = async (mount) => {
+  const state = {
+    loaded: false,
+    loadPromise: null,
+    expressions: [],
+    stats: {},
+    filter: { category: 'all', type: 'all', mastery: 'all', search: '' },
+    player: null,
+    searchTimer: null,
+    detailsCache: new Map(),
+    dirty: false,
   };
 
-  function getFilteredItems() {
-    return allExpressions.filter((item) => {
-      if (currentFilter.type !== 'all' && item.type !== currentFilter.type) return false;
-      if (currentFilter.level !== 'all' && item.level !== currentFilter.level) return false;
-      if (currentFilter.baseVerb !== 'all' && (item.baseVerb || '').toLowerCase() !== currentFilter.baseVerb.toLowerCase()) return false;
-      if (currentFilter.mastery !== 'all' && (item.userProgress?.mastery || 'new') !== currentFilter.mastery) return false;
-      if (currentFilter.search) {
-        const q = currentFilter.search.toLowerCase();
-        const expr = (item.expression || '').toLowerCase();
-        const fig = (item.stage1_discover?.figurativeMeaning || '').toLowerCase();
-        const cat = (item.category || '').toLowerCase();
-        if (!expr.includes(q) && !fig.includes(q) && !cat.includes(q)) return false;
+  mount.innerHTML = '';
+  const root = document.createElement('div');
+  root.className = 'grove-app';
+  root.innerHTML = `
+    <div id="grove-shell">${groveSkeleton()}</div>
+    <div id="grove-player-slot" hidden></div>
+  `;
+  mount.appendChild(root);
+
+  const getShell = () => root.querySelector('#grove-shell');
+  const getSlot = () => root.querySelector('#grove-player-slot');
+
+  /* ------------------------------------------------------------------ data */
+  function loadData(force = false) {
+    if (state.loadPromise) return state.loadPromise;
+    if (state.loaded && !force) return Promise.resolve();
+
+    state.loadPromise = Promise.all([
+      Api.getIdiomsSummary(),
+      Api.getIdiomsStats().catch(() => ({})),
+    ])
+      .then(([summary, stats]) => {
+        state.expressions = Array.isArray(summary) ? summary : [];
+        state.stats = stats && typeof stats === 'object' ? stats : {};
+        state.loaded = true;
+        renderShell();
+      })
+      .catch((err) => {
+        const shell = getShell();
+        if (shell) {
+          shell.innerHTML = `
+            <div class="grove-empty">
+              <div class="grove-empty__icon">🌫️</div>
+              <div class="grove-empty__title">The Grove is quiet right now</div>
+              <div class="grove-empty__sub">${escapeHtml(err.message || 'Could not load expressions.')}</div>
+              <div style="margin-top:12px"><button class="grove-btn grove-btn--primary grove-btn--sm" id="grove-reload">Try again</button></div>
+            </div>`;
+          root.querySelector('#grove-reload')?.addEventListener('click', () => loadData(true));
+        }
+      })
+      .finally(() => {
+        state.loadPromise = null;
+      });
+
+    return state.loadPromise;
+  }
+
+  /* ---------------------------------------------------------------- shell */
+  function headerHtml() {
+    const s = state.stats || {};
+    const st = s.states || {};
+    const total = s.total || state.expressions.length;
+    const mastered = st.mastered || 0;
+    const due = s.reviewDue || 0;
+    return `
+      <header class="grove-header">
+        <p class="grove-eyebrow">Whispering Grove</p>
+        <h1 class="grove-title">Idioms & Phrasal Verbs</h1>
+        <p class="grove-subtitle">Learn expressions. Speak naturally.</p>
+        <div class="grove-header__stats">
+          <span class="grove-stat grove-stat--leaf">🌿 <b>${mastered}</b> mastered</span>
+          <span class="grove-stat">📚 <b>${total}</b> expressions</span>
+          ${due ? `<span class="grove-stat grove-stat--gold">⏰ <b>${due}</b> due for review</span>` : ''}
+        </div>
+      </header>`;
+  }
+
+  function controlsHtml() {
+    const f = state.filter;
+    const typeOptions = [
+      ['all', 'All'],
+      ['idiom', 'Idioms'],
+      ['phrasal_verb', 'Phrasal verbs'],
+    ];
+    const masteryOptions = [
+      ['all', 'All mastery'],
+      ['new', 'New'],
+      ['learning', 'Learning'],
+      ['familiar', 'Familiar'],
+      ['strong', 'Strong'],
+      ['mastered', 'Mastered'],
+      ['due', 'Due for review'],
+    ];
+    return `
+      <div class="grove-controls">
+        <div class="grove-controls__row">
+          <div class="grove-search">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.5" y2="16.5"></line></svg>
+            <input class="grove-input" id="grove-search-input" type="search" placeholder="Search expression or meaning…" value="${escapeHtml(f.search)}" aria-label="Search expressions" autocomplete="off">
+          </div>
+          <div class="grove-seg" role="group" aria-label="Expression type">
+            ${typeOptions.map(([v, l]) => `<button type="button" data-filter="type" data-value="${v}" aria-pressed="${f.type === v}">${l}</button>`).join('')}
+          </div>
+          <select class="grove-select" id="grove-mastery-filter" aria-label="Filter by mastery">
+            ${masteryOptions.map(([v, l]) => `<option value="${v}" ${f.mastery === v ? 'selected' : ''}>${l}</option>`).join('')}
+          </select>
+        </div>
+        <div class="grove-chips" role="group" aria-label="Category">
+          <button type="button" class="grove-chip" data-filter="category" data-value="all" aria-pressed="${f.category === 'all'}">All</button>
+          ${GROVE_CATEGORIES.map((c) => `<button type="button" class="grove-chip" data-filter="category" data-value="${escapeHtml(c)}" aria-pressed="${f.category === c}">${escapeHtml(c)}</button>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function renderShell() {
+    const shell = getShell();
+    if (!shell) return;
+    shell.innerHTML = `
+      ${headerHtml()}
+      <div id="grove-controls">${controlsHtml()}</div>
+      <div class="grove-spread" style="margin: 4px 2px 8px">
+        <span class="grove-count" id="grove-count"></span>
+        <span class="grove-count">Tap an expression to begin</span>
+      </div>
+      <div class="grove-grid" id="grove-grid"></div>`;
+    renderGrid();
+  }
+
+  function filteredExpressions() {
+    const f = state.filter;
+    const now = Date.now();
+    return state.expressions.filter((item) => {
+      if (f.type !== 'all' && item.type !== f.type) return false;
+      if (f.category !== 'all' && item.category !== f.category) return false;
+
+      const st = item.userProgress?.state || 'new';
+      if (f.mastery === 'due') {
+        const dueAt = item.userProgress?.nextReviewDate ? new Date(item.userProgress.nextReviewDate).getTime() : null;
+        if (!dueAt || dueAt > now) return false;
+      } else if (f.mastery !== 'all' && st !== f.mastery) {
+        return false;
+      }
+
+      if (f.search) {
+        const q = f.search.toLowerCase();
+        const haystack = `${item.expression || ''} ${item.meaning || ''} ${item.category || ''}`.toLowerCase();
+        if (!haystack.includes(q)) return false;
       }
       return true;
     });
   }
 
-  function renderGroveView() {
-    const items = getFilteredItems();
-    const baseVerbsList = ['all', ...groupedVerbs.map((g) => g.baseVerb)];
-
-    mount.innerHTML = `
-      <div class="col gap-lg" id="idioms-main-container">
-        <!-- Hero Banner -->
-        <div class="card col gap-sm" style="background: linear-gradient(135deg, rgba(20, 45, 30, 0.85) 0%, rgba(12, 22, 18, 0.95) 100%); border: 1px solid rgba(80, 200, 120, 0.35); position: relative; overflow: hidden; padding: 24px;">
-          <div style="position: absolute; right: -20px; top: -20px; font-size: 140px; opacity: 0.08; pointer-events: none;">🌿</div>
-          <div class="row gap-sm" style="align-items: center;">
-            <span class="pill sprout" style="font-weight: 700; letter-spacing: 0.5px;">Level 4 & 5 Curriculum</span>
-            <span class="pill amber" style="font-weight: 700;">Dragon Academy Grove</span>
-          </div>
-          <h2 style="font-family: var(--font-fantasy, 'Cinzel', serif); font-size: 26px; color: var(--gold, #f5c542); margin: 4px 0;">
-            🌿 The Whispering Grove: Idioms & Phrasal Verbs
-          </h2>
-          <p style="color: var(--cream-soft, #e2e8f0); max-width: 820px; font-size: 14px; line-height: 1.6; margin: 0;">
-            Master high-impact figurative expressions and multi-meaning phrasal verbs essential for campus placements, corporate leadership, and natural English fluency. Each expression guides you through <strong>Discover</strong>, <strong>Understand</strong>, <strong>Use</strong>, and <strong>Master</strong>.
-          </p>
-
-          <!-- Quick Stats Bar -->
-          <div class="grid grid-4" style="margin-top: 14px; gap: 10px;">
-            <div style="background: rgba(255,255,255,0.05); padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.08);">
-              <div style="font-size: 11px; text-transform: uppercase; color: var(--cream-faint); letter-spacing: 0.8px;">Total Grove Expressions</div>
-              <div style="font-size: 22px; font-weight: 800; color: #fff; margin-top: 2px;">${stats.total || allExpressions.length}</div>
-            </div>
-            <div style="background: rgba(46, 213, 115, 0.08); padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(46, 213, 115, 0.25);">
-              <div style="font-size: 11px; text-transform: uppercase; color: #2ed573; letter-spacing: 0.8px;">Mastered (SRS)</div>
-              <div style="font-size: 22px; font-weight: 800; color: #2ed573; margin-top: 2px;">${stats.mastered || 0} ⭐</div>
-            </div>
-            <div style="background: rgba(70, 150, 255, 0.08); padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(70, 150, 255, 0.25);">
-              <div style="font-size: 11px; text-transform: uppercase; color: #70a1ff; letter-spacing: 0.8px;">Familiar / In Progress</div>
-              <div style="font-size: 22px; font-weight: 800; color: #70a1ff; margin-top: 2px;">${stats.familiar || 0}</div>
-            </div>
-            <div style="background: rgba(255, 171, 0, 0.08); padding: 12px 14px; border-radius: 8px; border: 1px solid rgba(255, 171, 0, 0.25);">
-              <div style="font-size: 11px; text-transform: uppercase; color: #ffbe76; letter-spacing: 0.8px;">Needs Practice (New)</div>
-              <div style="font-size: 22px; font-weight: 800; color: #ffbe76; margin-top: 2px;">${stats.new || allExpressions.length}</div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Filter Controls -->
-        <div class="card col gap-md" style="padding: 16px 20px;">
-          <div class="row gap-md" style="align-items: center; justify-content: space-between; flex-wrap: wrap;">
-            <!-- Type Tabs -->
-            <div class="row gap-xs" style="background: rgba(0,0,0,0.25); padding: 4px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-              <button class="btn btn-sm ${currentFilter.type === 'all' ? 'btn-primary' : 'btn-ghost'}" id="btn-type-all">All Expressions</button>
-              <button class="btn btn-sm ${currentFilter.type === 'idiom' ? 'btn-primary' : 'btn-ghost'}" id="btn-type-idiom">Idioms</button>
-              <button class="btn btn-sm ${currentFilter.type === 'phrasal_verb' ? 'btn-primary' : 'btn-ghost'}" id="btn-type-phrasal">Phrasal Verbs</button>
-            </div>
-
-            <!-- Level Selector -->
-            <div class="row gap-xs" style="align-items: center;">
-              <span style="font-size: 12px; color: var(--cream-soft); font-weight: 600;">Level:</span>
-              <button class="btn btn-sm ${currentFilter.level === 'all' ? 'btn-secondary' : 'btn-ghost'}" id="btn-lvl-all">All</button>
-              <button class="btn btn-sm ${currentFilter.level === 'Level 4' ? 'btn-secondary' : 'btn-ghost'}" id="btn-lvl-4">Level 4</button>
-              <button class="btn btn-sm ${currentFilter.level === 'Level 5' ? 'btn-secondary' : 'btn-ghost'}" id="btn-lvl-5">Level 5</button>
-            </div>
-
-            <!-- Search Bar -->
-            <div style="flex: 1; min-width: 200px; max-width: 320px;">
-              <input type="text" id="idiom-search-input" class="input input-sm" placeholder="Search expression, meaning..." value="${escapeHtml(currentFilter.search)}" style="width: 100%; border-radius: 20px;" aria-label="Search expression, meaning">
-            </div>
-          </div>
-
-          <!-- Base Verb Filter Row (For Phrasal Verbs) -->
-          ${
-            currentFilter.type !== 'idiom' && baseVerbsList.length > 1
-              ? `
-            <div class="row gap-xs" style="align-items: center; flex-wrap: wrap; border-top: 1px solid rgba(255,255,255,0.06); padding-top: 10px;">
-              <span style="font-size: 12px; color: var(--cream-faint); margin-right: 6px; font-weight: 700;">Base Verb:</span>
-              ${baseVerbsList
-                .map(
-                  (bv) => `
-                <button class="btn btn-xs ${currentFilter.baseVerb.toLowerCase() === bv.toLowerCase() ? 'btn-primary' : 'btn-ghost'}" data-baseverb="${escapeHtml(bv)}">
-                  ${bv === 'all' ? 'All Verbs' : bv}
-                </button>
-              `
-                )
-                .join('')}
-            </div>
-          `
-              : ''
-          }
-        </div>
-
-        <!-- Expressions Card Grid -->
-        <div class="grid grid-2" id="idioms-grid" style="gap: 16px;">
-          ${
-            items.length
-              ? items
-                  .map((item) => {
-                    const mastery = item.userProgress?.mastery || 'new';
-                    const masteryBadge =
-                      mastery === 'mastered'
-                        ? '<span class="pill sprout" style="font-weight: 700;">Mastered ⭐</span>'
-                        : mastery === 'familiar'
-                        ? '<span class="pill amber" style="font-weight: 700;">Familiar</span>'
-                        : '<span class="pill voice" style="font-weight: 700;">New Expression</span>';
-
-                    const typeBadge =
-                      item.type === 'idiom'
-                        ? '<span class="pill voice" style="font-size: 11px;">Idiom</span>'
-                        : '<span class="pill sprout" style="font-size: 11px;">Phrasal Verb</span>';
-
-                    const sepBadge =
-                      item.type === 'phrasal_verb'
-                        ? item.isSeparable
-                          ? '<span class="pill amber" style="font-size: 10px;" title="' + escapeHtml(item.separableNote || '') + '">Separable</span>'
-                          : '<span class="pill voice" style="font-size: 10px;" title="' + escapeHtml(item.separableNote || '') + '">Inseparable</span>'
-                        : '';
-
-                    const meaningsBadge =
-                      (item.multipleMeanings || []).length > 1
-                        ? `<span class="pill" style="font-size: 10px; background: rgba(255,255,255,0.08);">${item.multipleMeanings.length} Meanings</span>`
-                        : '';
-
-                    return `
-                      <div class="card col gap-sm idiom-card" data-id="${item._id}" style="position: relative; display: flex; flex-direction: column; justify-content: space-between; border-left: 4px solid ${mastery === 'mastered' ? '#2ed573' : mastery === 'familiar' ? '#f5c542' : '#8854d0'}; transition: transform 0.2s ease, border-color 0.2s ease;">
-                        <div>
-                          <div class="row gap-xs" style="justify-content: space-between; align-items: center; margin-bottom: 6px;">
-                            <div class="row gap-xs" style="align-items: center; flex-wrap: wrap;">
-                              ${typeBadge}
-                              <span class="pill" style="font-size: 11px; background: rgba(255,255,255,0.06);">${escapeHtml(item.level)}</span>
-                              ${sepBadge}
-                              ${meaningsBadge}
-                            </div>
-                            ${masteryBadge}
-                          </div>
-
-                          <h3 style="font-family: var(--font-fantasy, 'Cinzel', serif); font-size: 19px; color: var(--gold, #f5c542); margin: 6px 0 4px 0;">
-                            ${escapeHtml(item.expression)}
-                          </h3>
-
-                          <div style="font-size: 13px; color: var(--cream-soft); margin-bottom: 10px; line-height: 1.5;">
-                            ${escapeHtml(item.stage1_discover?.figurativeMeaning || '')}
-                          </div>
-
-                          <div class="row gap-xs" style="align-items: center; flex-wrap: wrap;">
-                            <span class="pill" style="font-size: 11px; background: rgba(255,255,255,0.05); color: var(--cream-faint);">
-                              📂 ${escapeHtml(item.category || 'General')}
-                            </span>
-                            <span class="pill" style="font-size: 11px; background: rgba(255,255,255,0.05); color: var(--cream-faint);">
-                              💬 ${escapeHtml(item.stage1_discover?.register || 'Professional')}
-                            </span>
-                          </div>
-                        </div>
-
-                        <div class="row gap-sm" style="margin-top: 14px; justify-content: flex-end; align-items: center;">
-                          <button class="btn btn-primary btn-sm btn-open-quest" data-id="${item._id}">
-                            ${mastery === 'new' ? 'Begin 4-Stage Quest' : 'Practice / Review'} →
-                          </button>
-                        </div>
-                      </div>
-                    `;
-                  })
-                  .join('')
-              : `
-              <div class="card col gap-sm" style="grid-column: 1 / -1; text-align: center; padding: 48px 24px;">
-                <div style="font-size: 42px;">🔍</div>
-                <div style="font-weight: 700; font-size: 16px; color: var(--cream-soft);">No expressions match the selected filter.</div>
-                <div style="font-size: 13px; color: var(--cream-faint);">Try clearing the search query or selecting "All Expressions".</div>
-                <div>
-                  <button class="btn btn-secondary btn-sm" id="btn-reset-filters" style="margin-top: 10px;">Reset All Filters</button>
-                </div>
-              </div>
-            `
-          }
-        </div>
-      </div>
-
-      <!-- Container for 4-Stage Interactive Player -->
-      <div id="idioms-player-container" style="display: none;"></div>
-    `;
-
-    attachGroveEventListeners();
+  function cardHtml(item) {
+    const st = item.userProgress?.state || 'new';
+    const due = item.userProgress?.nextReviewDate && new Date(item.userProgress.nextReviewDate).getTime() <= Date.now();
+    return `
+      <button type="button" class="grove-card" data-state="${st}" data-action="open" data-id="${item._id}">
+        <span class="grove-card__head">
+          ${groveTypeBadge(item.type)}
+          ${groveStateBadge(st)}
+        </span>
+        <span class="grove-card__expr">${escapeHtml(item.expression)}</span>
+        <span class="grove-card__meaning">${escapeHtml(item.meaning || '')}</span>
+        <span class="grove-card__meta">
+          <span class="grove-badge">${escapeHtml(item.category || 'General')}</span>
+          ${item.type === 'phrasal_verb' && item.baseVerb ? `<span class="grove-badge">base: ${escapeHtml(item.baseVerb)}</span>` : ''}
+          ${due ? '<span class="grove-badge grove-badge--due">Review due</span>' : ''}
+        </span>
+      </button>`;
   }
 
-  function attachGroveEventListeners() {
-    // Type Filter Buttons
-    $('#btn-type-all')?.addEventListener('click', () => { currentFilter.type = 'all'; currentFilter.baseVerb = 'all'; renderGroveView(); });
-    $('#btn-type-idiom')?.addEventListener('click', () => { currentFilter.type = 'idiom'; currentFilter.baseVerb = 'all'; renderGroveView(); });
-    $('#btn-type-phrasal')?.addEventListener('click', () => { currentFilter.type = 'phrasal_verb'; renderGroveView(); });
+  function renderGrid() {
+    const grid = root.querySelector('#grove-grid');
+    if (!grid) return;
+    const items = filteredExpressions();
+    grid.innerHTML = items.length
+      ? items.map(cardHtml).join('')
+      : `
+        <div class="grove-empty" style="grid-column: 1 / -1">
+          <div class="grove-empty__icon">🔍</div>
+          <div class="grove-empty__title">No expressions match</div>
+          <div class="grove-empty__sub">Try a different search or filter.</div>
+          <div style="margin-top:12px"><button class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-reset-filters">Reset filters</button></div>
+        </div>`;
+    const count = root.querySelector('#grove-count');
+    if (count) count.textContent = `${items.length} expression${items.length === 1 ? '' : 's'}`;
+    root.querySelector('#grove-reset-filters')?.addEventListener('click', () => {
+      state.filter = { category: 'all', type: 'all', mastery: 'all', search: '' };
+      const controls = root.querySelector('#grove-controls');
+      if (controls) controls.innerHTML = controlsHtml();
+      renderGrid();
+    });
+  }
 
-    // Level Filter Buttons
-    $('#btn-lvl-all')?.addEventListener('click', () => { currentFilter.level = 'all'; renderGroveView(); });
-    $('#btn-lvl-4')?.addEventListener('click', () => { currentFilter.level = 'Level 4'; renderGroveView(); });
-    $('#btn-lvl-5')?.addEventListener('click', () => { currentFilter.level = 'Level 5'; renderGroveView(); });
+  /* --------------------------------------------------------- delegated events */
+  root.addEventListener('click', (e) => {
+    const filterBtn = e.target.closest('[data-filter]');
+    if (filterBtn) {
+      const key = filterBtn.getAttribute('data-filter');
+      const value = filterBtn.getAttribute('data-value');
+      if (key && value !== null) {
+        state.filter[key] = value;
+        const controls = root.querySelector('#grove-controls');
+        if (controls) controls.innerHTML = controlsHtml();
+        renderGrid();
+      }
+      return;
+    }
+    const openBtn = e.target.closest('[data-action="open"]');
+    if (openBtn) openExpression(openBtn.getAttribute('data-id'));
+  });
 
-    // Search Input
-    const searchInput = $('#idiom-search-input');
-    if (searchInput) {
-      searchInput.addEventListener('input', (e) => {
-        currentFilter.search = e.target.value;
-        const items = getFilteredItems();
-        // Fast local re-render of grid without rebuilding header
-        renderGroveView();
-        const freshInput = $('#idiom-search-input');
-        if (freshInput) {
-          freshInput.focus();
-          freshInput.setSelectionRange(freshInput.value.length, freshInput.value.length);
-        }
+  root.addEventListener('input', (e) => {
+    if (e.target.id === 'grove-search-input') {
+      const value = e.target.value;
+      clearTimeout(state.searchTimer);
+      state.searchTimer = setTimeout(() => {
+        state.filter.search = value;
+        renderGrid();
+      }, 180);
+    }
+  });
+
+  root.addEventListener('change', (e) => {
+    if (e.target.id === 'grove-mastery-filter') {
+      state.filter.mastery = e.target.value;
+      renderGrid();
+    }
+  });
+
+  /* ---------------------------------------------------------------- player */
+  function showPlayer() {
+    const shell = getShell();
+    const slot = getSlot();
+    if (shell) shell.hidden = true;
+    if (slot) slot.hidden = false;
+  }
+
+  function showShell() {
+    const shell = getShell();
+    const slot = getSlot();
+    if (slot) slot.hidden = true;
+    if (shell) shell.hidden = false;
+  }
+
+  function closePlayer() {
+    const p = state.player;
+    if (p) {
+      if (p.abort) p.abort.abort();
+      if (p.convoAbort) p.convoAbort.abort();
+    }
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
+    state.player = null;
+    const slot = getSlot();
+    if (slot) slot.innerHTML = '';
+    showShell();
+    if (state.dirty) {
+      state.dirty = false;
+      loadData(true).then(() => {
+        if (!state.player) renderShell();
       });
     }
-
-    // Base Verb buttons
-    mount.querySelectorAll('[data-baseverb]').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        currentFilter.baseVerb = e.currentTarget.getAttribute('data-baseverb');
-        renderGroveView();
-      });
-    });
-
-    // Reset button
-    $('#btn-reset-filters')?.addEventListener('click', () => {
-      currentFilter = { type: 'all', level: 'all', baseVerb: 'all', mastery: 'all', search: '' };
-      renderGroveView();
-    });
-
-    // Open Quest buttons
-    mount.querySelectorAll('.btn-open-quest').forEach((btn) => {
-      btn.addEventListener('click', (e) => {
-        const id = e.currentTarget.getAttribute('data-id');
-        open4StagePlayer(id);
-      });
-    });
   }
 
-  // ==================== 4-STAGE INTERACTIVE PLAYER ====================
-  async function open4StagePlayer(expressionId) {
-    const mainContainer = $('#idioms-main-container');
-    const playerContainer = $('#idioms-player-container');
-    if (!mainContainer || !playerContainer) return;
+  function applyProgressToCaches(id, progress) {
+    const cached = state.detailsCache.get(id);
+    if (cached) cached.progress = progress;
+    const item = state.expressions.find((x) => x._id === id);
+    if (item) {
+      item.userProgress = {
+        ...(item.userProgress || {}),
+        mastery: progress.mastery,
+        state: progress.state,
+        nextReviewDate: progress.nextReviewDate,
+      };
+    }
+  }
 
-    playerContainer.innerHTML = `<div class="card empty-state" style="padding: 40px;">${wave(6)}<div style="margin-top:14px">Loading 4-Stage Learning Quest…</div></div>`;
-    mainContainer.style.display = 'none';
-    playerContainer.style.display = 'block';
+  async function openExpression(id) {
+    const previous = state.player;
+    if (previous) {
+      if (previous.abort) previous.abort.abort();
+      if (previous.convoAbort) previous.convoAbort.abort();
+    }
 
-    let itemData = null;
-    try {
-      const res = await Api.getIdiomDetails(expressionId);
-      itemData = res.expression;
-      itemData.userProgress = res.progress;
-    } catch (err) {
-      toast('Failed to load expression details', 'amber');
-      mainContainer.style.display = 'block';
-      playerContainer.style.display = 'none';
+    const controller = new AbortController();
+    const player = {
+      id,
+      abort: controller,
+      convoAbort: null,
+      data: null,
+      progress: null,
+      stage: 1,
+      view: 'stages',
+      stage2Result: null,
+      selectedOption: null,
+      stage2Busy: false,
+      stage3Result: null,
+      stage3Busy: false,
+      stage3Error: null,
+      fill: '',
+      rewriteDraft: '',
+      transcript: '',
+      listening: false,
+      review: null,
+      reviewLoading: false,
+      reviewError: null,
+      reviewSelected: null,
+      reviewResult: null,
+      reviewSubmitting: false,
+      convo: {
+        loaded: false,
+        loading: false,
+        scenarios: [],
+        scenarioId: null,
+        draft: '',
+        lastReply: '',
+        submitting: false,
+        result: null,
+        error: null,
+      },
+    };
+    state.player = player;
+    showPlayer();
+
+    const slot = getSlot();
+    const cached = state.detailsCache.get(id);
+    if (cached) {
+      player.data = cached.data;
+      player.progress = cached.progress;
+      renderPlayer();
       return;
     }
 
-    let activeStage = 1; // 1: Discover, 2: Understand, 3: Use, 4: Master
-    let stage2Result = null;
-    let stage3Result = null;
-    let selectedStage2Option = -1;
-    let fillAnswer = '';
-    let rewriteAnswer = '';
-    let speechTranscript = '';
-    let isListening = false;
+    if (slot) slot.innerHTML = `<div class="grove-loading" style="justify-content:center;padding:60px 0"><span class="grove-spinner"></span>Opening the Grove…</div>`;
 
-    function renderActiveStage() {
-      playerContainer.innerHTML = `
-        <div class="col gap-lg" style="max-width: 900px; margin: 0 auto;">
-          <!-- Top Bar -->
-          <div class="row gap-md" style="justify-content: space-between; align-items: center; flex-wrap: wrap;">
-            <button class="btn btn-ghost btn-sm" id="btn-player-back">← Back to Grove</button>
-            <div class="row gap-xs" style="align-items: center;">
-              <span class="pill ${itemData.type === 'idiom' ? 'voice' : 'sprout'}">${itemData.type === 'idiom' ? 'Idiom' : 'Phrasal Verb'}</span>
-              <span class="pill amber">${escapeHtml(itemData.level)}</span>
-              <span class="pill" style="background: rgba(255,255,255,0.06);">${escapeHtml(itemData.category)}</span>
-            </div>
-          </div>
-
-          <!-- Stage Progress Stepper -->
-          <div class="card" style="padding: 16px 20px;">
-            <div class="row" style="justify-content: space-between; align-items: center; position: relative;">
-              <div style="position: absolute; left: 10%; right: 10%; height: 2px; background: rgba(255,255,255,0.1); z-index: 1;"></div>
-              
-              <div class="col" style="align-items: center; z-index: 2; cursor: pointer;" id="step-btn-1">
-                <div style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; background: ${activeStage >= 1 ? 'var(--gold, #f5c542)' : 'rgba(255,255,255,0.1)'}; color: ${activeStage >= 1 ? '#000' : '#fff'}; border: 2px solid var(--gold, #f5c542);">1</div>
-                <span style="font-size: 11px; margin-top: 4px; font-weight: 600; color: ${activeStage === 1 ? 'var(--gold)' : 'var(--cream-soft)'};">Discover</span>
-              </div>
-
-              <div class="col" style="align-items: center; z-index: 2; cursor: pointer;" id="step-btn-2">
-                <div style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; background: ${activeStage >= 2 ? 'var(--gold, #f5c542)' : 'rgba(255,255,255,0.1)'}; color: ${activeStage >= 2 ? '#000' : '#fff'}; border: 2px solid ${activeStage >= 2 ? 'var(--gold, #f5c542)' : 'rgba(255,255,255,0.2)'};">2</div>
-                <span style="font-size: 11px; margin-top: 4px; font-weight: 600; color: ${activeStage === 2 ? 'var(--gold)' : 'var(--cream-soft)'};">Understand</span>
-              </div>
-
-              <div class="col" style="align-items: center; z-index: 2; cursor: pointer;" id="step-btn-3">
-                <div style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; background: ${activeStage >= 3 ? 'var(--gold, #f5c542)' : 'rgba(255,255,255,0.1)'}; color: ${activeStage >= 3 ? '#000' : '#fff'}; border: 2px solid ${activeStage >= 3 ? 'var(--gold, #f5c542)' : 'rgba(255,255,255,0.2)'};">3</div>
-                <span style="font-size: 11px; margin-top: 4px; font-weight: 600; color: ${activeStage === 3 ? 'var(--gold)' : 'var(--cream-soft)'};">Use</span>
-              </div>
-
-              <div class="col" style="align-items: center; z-index: 2; cursor: pointer;" id="step-btn-4">
-                <div style="width: 34px; height: 34px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; background: ${activeStage >= 4 ? 'var(--gold, #f5c542)' : 'rgba(255,255,255,0.1)'}; color: ${activeStage >= 4 ? '#000' : '#fff'}; border: 2px solid ${activeStage >= 4 ? 'var(--gold, #f5c542)' : 'rgba(255,255,255,0.2)'};">4</div>
-                <span style="font-size: 11px; margin-top: 4px; font-weight: 600; color: ${activeStage === 4 ? 'var(--gold)' : 'var(--cream-soft)'};">Master</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Dynamic Stage Body -->
-          <div id="stage-body-mount">
-            ${renderStageBodyContent()}
-          </div>
-        </div>
-      `;
-
-      attachPlayerEventListeners();
-    }
-
-    function renderStageBodyContent() {
-      if (activeStage === 1) return renderStage1Discover();
-      if (activeStage === 2) return renderStage2Understand();
-      if (activeStage === 3) return renderStage3Use();
-      if (activeStage === 4) return renderStage4Master();
-      return '';
-    }
-
-    // ---------------- STAGE 1: DISCOVER ----------------
-    function renderStage1Discover() {
-      const disc = itemData.stage1_discover || {};
-      const dialogue = disc.dialogue || [];
-      const meanings = itemData.multipleMeanings || [];
-
-      return `
-        <div class="card col gap-lg" style="padding: 24px;">
-          <div>
-            <div style="font-size: 12px; color: var(--cream-faint); text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Stage 1: Discover</div>
-            <h2 style="font-family: var(--font-fantasy, 'Cinzel', serif); font-size: 28px; color: var(--gold, #f5c542); margin: 4px 0 8px 0;">
-              "${escapeHtml(itemData.expression)}"
-            </h2>
-            <div style="font-size: 13px; color: var(--cream-soft); background: rgba(0,0,0,0.2); padding: 8px 12px; border-radius: 6px; border-left: 3px solid var(--gold);">
-              📍 <strong>Scenario Context:</strong> ${escapeHtml(disc.scenarioContext || '')}
-            </div>
-          </div>
-
-          <!-- Conversational Dialogue -->
-          <div class="col gap-sm" style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 10px; border: 1px solid rgba(255,255,255,0.06);">
-            <div class="row" style="justify-content: space-between; align-items: center;">
-              <span style="font-size: 12px; color: var(--cream-faint); text-transform: uppercase; font-weight: 700;">Contextual Dialogue</span>
-              <button class="btn btn-ghost btn-xs" id="btn-listen-dialogue" style="color: var(--gold);">
-                🔊 Listen Dialogue
-              </button>
-            </div>
-
-            <div class="col gap-sm" style="margin-top: 8px;">
-              ${dialogue
-                .map((d, idx) => {
-                  const isHighlight = d.text.toLowerCase().includes(itemData.expression.toLowerCase().split(' ')[0]);
-                  return `
-                    <div class="row gap-sm" style="align-items: flex-start;">
-                      <div style="min-width: 90px; font-weight: 700; font-size: 12px; color: ${idx % 2 === 0 ? 'var(--gold)' : 'var(--amber)'}; padding-top: 6px;">
-                        ${escapeHtml(d.speaker)}:
-                      </div>
-                      <div class="speech-bubble" style="background: ${isHighlight ? 'rgba(245, 197, 66, 0.12)' : 'rgba(255,255,255,0.05)'}; border: 1px solid ${isHighlight ? 'rgba(245, 197, 66, 0.35)' : 'rgba(255,255,255,0.08)'}; padding: 10px 14px; border-radius: 10px; flex: 1; font-size: 14px; line-height: 1.5;">
-                        ${escapeHtml(d.text)}
-                      </div>
-                    </div>
-                  `;
-                })
-                .join('')}
-            </div>
-          </div>
-
-          <!-- Side-by-Side: Literal vs Figurative -->
-          <div class="grid grid-2" style="gap: 14px;">
-            <div class="card" style="background: rgba(255, 71, 87, 0.06); border: 1px solid rgba(255, 71, 87, 0.25); padding: 16px;">
-              <div class="row gap-xs" style="align-items: center; color: #ff6b81; font-weight: 700; font-size: 13px; margin-bottom: 6px;">
-                <span>❌ Literal Meaning (What it sounds like)</span>
-              </div>
-              <p style="font-size: 13px; color: var(--cream-soft); margin: 0; line-height: 1.5;">
-                ${escapeHtml(disc.literalMeaning || '')}
-              </p>
-            </div>
-
-            <div class="card" style="background: rgba(46, 213, 115, 0.08); border: 1px solid rgba(46, 213, 115, 0.3); padding: 16px;">
-              <div class="row gap-xs" style="align-items: center; color: #2ed573; font-weight: 700; font-size: 13px; margin-bottom: 6px;">
-                <span>✨ Figurative Meaning (What it actually means)</span>
-              </div>
-              <p style="font-size: 13px; color: #fff; margin: 0; line-height: 1.5; font-weight: 600;">
-                ${escapeHtml(disc.figurativeMeaning || '')}
-              </p>
-            </div>
-          </div>
-
-          <!-- Register & Region Notes -->
-          <div class="row gap-md" style="flex-wrap: wrap;">
-            <div style="flex: 1; min-width: 240px; background: rgba(0,0,0,0.25); padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-              <div style="font-size: 11px; text-transform: uppercase; color: var(--cream-faint); font-weight: 700;">Communicative Register</div>
-              <div style="font-size: 13px; color: var(--gold); margin-top: 3px; font-weight: 600;">
-                👔 ${escapeHtml(disc.register || 'Semi-Formal / Professional')}
-              </div>
-            </div>
-
-            ${
-              disc.regionNote
-                ? `
-              <div style="flex: 2; min-width: 280px; background: rgba(0,0,0,0.25); padding: 12px 14px; border-radius: 8px; border: 1px solid var(--border-subtle);">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--cream-faint); font-weight: 700;">Region & Usage Note</div>
-                <div style="font-size: 13px; color: var(--cream-soft); margin-top: 3px; line-height: 1.4;">
-                  🌐 ${escapeHtml(disc.regionNote)}
-                </div>
-              </div>
-            `
-                : ''
-            }
-          </div>
-
-          <!-- Phrasal Verb Special Section: Multiple Meanings & Separability -->
-          ${
-            itemData.type === 'phrasal_verb'
-              ? `
-            <div class="card col gap-sm" style="background: rgba(116, 185, 255, 0.05); border: 1px solid rgba(116, 185, 255, 0.25); padding: 16px;">
-              <div class="row gap-sm" style="align-items: center;">
-                <span class="pill amber" style="font-size: 11px; font-weight: 700;">Phrasal Verb Grammar Rule</span>
-                <span style="font-size: 13px; font-weight: 600; color: #74b9ff;">
-                  ${itemData.isSeparable ? '🔄 Separable Phrasal Verb' : '🔒 Inseparable Phrasal Verb'}
-                </span>
-              </div>
-              <div style="font-size: 13px; color: var(--cream-soft); line-height: 1.5;">
-                ${escapeHtml(itemData.separableNote || '')}
-              </div>
-
-              ${
-                meanings.length > 1
-                  ? `
-                <div style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 10px;">
-                  <div style="font-size: 12px; font-weight: 700; color: var(--cream-soft); margin-bottom: 6px;">Multiple Meanings of "${escapeHtml(itemData.expression)}":</div>
-                  <div class="col gap-xs">
-                    ${meanings
-                      .map(
-                        (m, mi) => `
-                      <div style="font-size: 12px; color: var(--cream-faint);">
-                        <strong style="color: var(--gold);">${mi + 1}.</strong> ${escapeHtml(m.meaning)} 
-                        <em style="color: var(--cream-soft);">— e.g., "${escapeHtml(m.example)}"</em>
-                      </div>
-                    `
-                      )
-                      .join('')}
-                  </div>
-                </div>
-              `
-                  : ''
-              }
-            </div>
-          `
-              : ''
-          }
-
-          <!-- Next Button -->
-          <div class="row" style="justify-content: flex-end; margin-top: 10px;">
-            <button class="btn btn-primary" id="btn-goto-stage-2" style="padding: 10px 24px; font-weight: 700;">
-              Ready for Stage 2: Understand →
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    // ---------------- STAGE 2: UNDERSTAND (MCQ with LinGrow_QBank Distractor Rationales) ----------------
-    function renderStage2Understand() {
-      const qData = itemData.stage2_understand || {};
-      const options = qData.options || [];
-
-      return `
-        <div class="card col gap-lg" style="padding: 24px;">
-          <div>
-            <div style="font-size: 12px; color: var(--cream-faint); text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Stage 2: Understand</div>
-            <h2 style="font-family: var(--font-fantasy, 'Cinzel', serif); font-size: 22px; color: var(--gold, #f5c542); margin: 4px 0 12px 0;">
-              What does this expression mean in context?
-            </h2>
-            <div style="font-size: 15px; font-weight: 600; color: #fff; line-height: 1.5; background: rgba(255,255,255,0.03); padding: 14px; border-radius: 8px; border-left: 3px solid var(--amber);">
-              ${escapeHtml(qData.question || `What does "${itemData.expression}" mean in this context?`)}
-            </div>
-          </div>
-
-          <!-- MCQ Options List -->
-          <div class="col gap-sm" id="stage2-options-list">
-            ${options
-              .map((opt, idx) => {
-                const isSelected = selectedStage2Option === idx;
-                let optBorder = 'border: 1px solid rgba(255,255,255,0.1)';
-                let optBg = 'background: rgba(255,255,255,0.03)';
-                if (isSelected) {
-                  optBorder = 'border: 2px solid var(--gold)';
-                  optBg = 'background: rgba(245, 197, 66, 0.1)';
-                }
-                if (stage2Result) {
-                  if (idx === stage2Result.correctAnswer) {
-                    optBorder = 'border: 2px solid #2ed573';
-                    optBg = 'background: rgba(46, 213, 115, 0.15)';
-                  } else if (isSelected && !stage2Result.isCorrect) {
-                    optBorder = 'border: 2px solid #ff4757';
-                    optBg = 'background: rgba(255, 71, 87, 0.15)';
-                  }
-                }
-
-                return `
-                  <button class="stage2-option-btn" data-idx="${idx}" ${stage2Result ? 'disabled' : ''} style="display: flex; align-items: flex-start; text-align: left; gap: 12px; padding: 14px; border-radius: 8px; ${optBorder}; ${optBg}; cursor: ${stage2Result ? 'default' : 'pointer'}; width: 100%; transition: all 0.2s ease;">
-                    <span style="width: 26px; height: 26px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 12px; background: rgba(255,255,255,0.1); color: var(--gold); flex-shrink: 0;">
-                      ${String.fromCharCode(65 + idx)}
-                    </span>
-                    <span style="font-size: 14px; color: var(--cream-soft); flex: 1; line-height: 1.4;">
-                      ${escapeHtml(opt)}
-                    </span>
-                  </button>
-                `;
-              })
-              .join('')}
-          </div>
-
-          <!-- Evaluation Feedback with LinGrow_QBank Distractor Rationales -->
-          ${
-            stage2Result
-              ? `
-            <div class="card col gap-md" style="margin-top: 10px; background: ${stage2Result.isCorrect ? 'rgba(46, 213, 115, 0.08)' : 'rgba(255, 71, 87, 0.08)'}; border: 1px solid ${stage2Result.isCorrect ? 'rgba(46, 213, 115, 0.3)' : 'rgba(255, 71, 87, 0.3)'}; padding: 18px;">
-              <div class="row gap-sm" style="align-items: center;">
-                <span style="font-size: 22px;">${stage2Result.isCorrect ? '🎉' : '💡'}</span>
-                <div>
-                  <div style="font-weight: 700; font-size: 15px; color: ${stage2Result.isCorrect ? '#2ed573' : '#ff4757'};">
-                    ${stage2Result.isCorrect ? 'Excellent Analysis! +10 XP' : 'Not quite right — review the explanation below.'}
-                  </div>
-                  <div style="font-size: 13px; color: var(--cream-soft); margin-top: 2px;">
-                    ${escapeHtml(stage2Result.explanation)}
-                  </div>
-                </div>
-              </div>
-
-              <!-- Distractor Rationales -->
-              <div style="border-top: 1px solid rgba(255,255,255,0.08); padding-top: 12px; margin-top: 6px;">
-                <div style="font-size: 12px; font-weight: 700; text-transform: uppercase; color: var(--cream-faint); margin-bottom: 8px;">
-                  Option Analysis & Distractor Rationales:
-                </div>
-                <div class="col gap-xs">
-                  ${(stage2Result.distractorRationales || [])
-                    .map(
-                      (rat, ri) => `
-                    <div style="font-size: 12px; line-height: 1.4; color: ${ri === stage2Result.correctAnswer ? '#2ed573' : 'var(--cream-soft)'};">
-                      <strong>Option ${String.fromCharCode(65 + ri)}:</strong> ${escapeHtml(rat)}
-                    </div>
-                  `
-                    )
-                    .join('')}
-                </div>
-              </div>
-
-              <div class="row" style="justify-content: flex-end; margin-top: 8px;">
-                <button class="btn btn-primary" id="btn-goto-stage-3" style="padding: 9px 22px; font-weight: 700;">
-                  Proceed to Stage 3: Use →
-                </button>
-              </div>
-            </div>
-          `
-              : `
-            <div class="row" style="justify-content: flex-end;">
-              <button class="btn btn-primary" id="btn-submit-stage-2" ${selectedStage2Option === -1 ? 'disabled' : ''} style="padding: 10px 24px; font-weight: 700;">
-                Check Answer
-              </button>
-            </div>
-          `
-          }
-        </div>
-      `;
-    }
-
-    // ---------------- STAGE 3: USE (Fill-in-blank + Sentence Rewrite + Speaking Task) ----------------
-    function renderStage3Use() {
-      const uData = itemData.stage3_use || {};
-      const fill = uData.fillInBlank || {};
-      const rewrite = uData.sentenceRewrite || {};
-      const spk = uData.speakingPrompt || {};
-
-      return `
-        <div class="card col gap-lg" style="padding: 24px;">
-          <div>
-            <div style="font-size: 12px; color: var(--cream-faint); text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Stage 3: Use in Practice</div>
-            <h2 style="font-family: var(--font-fantasy, 'Cinzel', serif); font-size: 22px; color: var(--gold, #f5c542); margin: 4px 0 6px 0;">
-              Apply "${escapeHtml(itemData.expression)}"
-            </h2>
-            <p style="font-size: 13px; color: var(--cream-soft); margin: 0;">
-              Complete the three application challenges below: Fill-in-the-blank, Sentence Rewrite, and Speaking Aloud.
-            </p>
-          </div>
-
-          <!-- Challenge 1: Fill in the Blank -->
-          <div class="col gap-sm" style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-            <div class="row gap-xs" style="align-items: center;">
-              <span class="pill amber" style="font-size: 10px; font-weight: 700;">Part A</span>
-              <span style="font-size: 13px; font-weight: 700; color: #fff;">Fill in the Blank:</span>
-            </div>
-            <div style="font-size: 14px; color: var(--cream-soft); line-height: 1.5; margin: 4px 0;">
-              ${escapeHtml(fill.sentence || '')}
-            </div>
-            <div class="row gap-sm" style="flex-wrap: wrap;">
-              ${(fill.options || [])
-                .map(
-                  (opt) => `
-                <button class="btn btn-sm btn-fill-opt ${fillAnswer === opt ? 'btn-primary' : 'btn-ghost'}" data-fill="${escapeHtml(opt)}">
-                  ${escapeHtml(opt)}
-                </button>
-              `
-                )
-                .join('')}
-            </div>
-            ${fill.hint ? `<div style="font-size: 11px; color: var(--cream-faint); margin-top: 4px;">💡 Hint: ${escapeHtml(fill.hint)}</div>` : ''}
-          </div>
-
-          <!-- Challenge 2: Sentence Rewrite -->
-          <div class="col gap-sm" style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-            <div class="row gap-xs" style="align-items: center;">
-              <span class="pill amber" style="font-size: 10px; font-weight: 700;">Part B</span>
-              <span style="font-size: 13px; font-weight: 700; color: #fff;">Sentence Rewrite:</span>
-            </div>
-            <div style="font-size: 13px; color: var(--cream-faint);">
-              Rewrite the sentence below by replacing the plain words with "<strong>${escapeHtml(rewrite.targetPhrase || itemData.expression)}</strong>":
-            </div>
-            <div style="font-size: 14px; color: var(--gold); font-weight: 600; padding: 8px 12px; background: rgba(0,0,0,0.25); border-radius: 6px;">
-              "${escapeHtml(rewrite.plainSentence || '')}"
-            </div>
-            <textarea id="input-rewrite" class="input" rows="2" placeholder="Type your rewritten sentence here..." style="font-size: 13px;" aria-label="Rewritten sentence">${escapeHtml(rewriteAnswer)}</textarea>
-            ${rewrite.hint ? `<div style="font-size: 11px; color: var(--cream-faint);">💡 Hint: ${escapeHtml(rewrite.hint)}</div>` : ''}
-          </div>
-
-          <!-- Challenge 3: Speaking Aloud Task -->
-          <div class="col gap-sm" style="background: rgba(255,255,255,0.02); padding: 16px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.06);">
-            <div class="row gap-xs" style="align-items: center;">
-              <span class="pill amber" style="font-size: 10px; font-weight: 700;">Part C</span>
-              <span style="font-size: 13px; font-weight: 700; color: #fff;">Speak Aloud (Mic Capture):</span>
-            </div>
-            <div style="font-size: 13px; color: var(--cream-soft);">
-              ${escapeHtml(spk.prompt || 'Speak the sentence aloud clearly into your microphone:')}
-            </div>
-            <div style="font-size: 14px; color: #fff; font-weight: 600; padding: 10px 14px; background: rgba(0,0,0,0.3); border-radius: 6px; border-left: 3px solid #2ed573;">
-              "${escapeHtml(spk.referenceText || itemData.expression)}"
-            </div>
-
-            <div class="row gap-sm" style="align-items: center; margin-top: 6px;">
-              <button class="btn ${isListening ? 'btn-danger' : 'btn-secondary'} btn-sm" id="btn-toggle-speech">
-                ${isListening ? '⏹️ Stop Recording' : '🎤 Click to Speak'}
-              </button>
-              <span style="font-size: 12px; color: ${isListening ? '#ff4757' : 'var(--cream-faint)'};">
-                ${isListening ? 'Listening… speak now!' : speechTranscript ? 'Spoken transcript captured!' : 'Ready to record.'}
-              </span>
-            </div>
-
-            ${
-              speechTranscript
-                ? `
-              <div style="font-size: 13px; color: var(--cream-soft); background: rgba(0,0,0,0.2); padding: 8px 12px; border-radius: 6px; margin-top: 6px;">
-                <strong>You said:</strong> "${escapeHtml(speechTranscript)}"
-              </div>
-            `
-                : ''
-            }
-          </div>
-
-          <!-- Results Summary Card (If submitted) -->
-          ${
-            stage3Result
-              ? `
-            <div class="card col gap-md" style="background: ${stage3Result.isPassed ? 'rgba(46, 213, 115, 0.08)' : 'rgba(255, 171, 0, 0.08)'}; border: 1px solid ${stage3Result.isPassed ? 'rgba(46, 213, 115, 0.3)' : 'rgba(255, 171, 0, 0.3)'}; padding: 18px;">
-              <div class="row gap-md" style="justify-content: space-between; align-items: center;">
-                <div>
-                  <div style="font-size: 18px; font-weight: 800; color: ${stage3Result.isPassed ? '#2ed573' : '#ffbe76'};">
-                    Practice Score: ${stage3Result.score} / 100
-                  </div>
-                  <div style="font-size: 13px; color: var(--cream-soft); margin-top: 2px;">
-                    Fill-in: ${stage3Result.fillCorrect ? '✅ Correct' : '❌ Needs Review'} | Rewrite: ${stage3Result.rewriteScore}% | Speech: ${stage3Result.speechAccuracy}%
-                  </div>
-                </div>
-                <div class="pill sprout" style="font-size: 13px; font-weight: 700;">+${stage3Result.xpEarned || 25} XP Earned!</div>
-              </div>
-
-              <div class="row" style="justify-content: flex-end; margin-top: 8px;">
-                <button class="btn btn-primary" id="btn-goto-stage-4" style="padding: 9px 24px; font-weight: 700;">
-                  View Mastery & Retention (Stage 4) →
-                </button>
-              </div>
-            </div>
-          `
-              : `
-            <div class="row" style="justify-content: flex-end; margin-top: 8px;">
-              <button class="btn btn-primary" id="btn-submit-stage-3" style="padding: 10px 24px; font-weight: 700;">
-                Submit Application & Grade
-              </button>
-            </div>
-          `
-          }
-        </div>
-      `;
-    }
-
-    // ---------------- STAGE 4: MASTER (Spaced-Repetition Review & Retention) ----------------
-    function renderStage4Master() {
-      const prog = itemData.userProgress || {};
-      const mastery = stage3Result?.mastery || prog.mastery || 'new';
-
-      return `
-        <div class="card col gap-lg" style="padding: 28px; text-align: center;">
-          <div style="font-size: 52px; margin-bottom: 4px;">
-            ${mastery === 'mastered' ? '🏆' : mastery === 'familiar' ? '🌿' : '🌱'}
-          </div>
-
-          <div>
-            <div style="font-size: 12px; color: var(--cream-faint); text-transform: uppercase; letter-spacing: 1px; font-weight: 700;">Stage 4: Mastery & Retention</div>
-            <h2 style="font-family: var(--font-fantasy, 'Cinzel', serif); font-size: 26px; color: var(--gold, #f5c542); margin: 6px 0;">
-              ${mastery === 'mastered' ? 'Expression Mastered!' : mastery === 'familiar' ? 'Expression Familiar!' : 'Journey Begun!'}
-            </h2>
-            <p style="font-size: 14px; color: var(--cream-soft); max-width: 600px; margin: 0 auto; line-height: 1.6;">
-              ${
-                mastery === 'mastered'
-                  ? `Congratulations! You have demonstrated high accuracy across discovery, comprehension, and practical usage. "${escapeHtml(itemData.expression)}" is now marked as <strong>Mastered</strong> in your Grove archive.`
-                  : `You have successfully practiced "${escapeHtml(itemData.expression)}". It is now in your <strong>Familiar</strong> active recall cycle. Practice it once more in 2 days to graduate to Mastered!`
-              }
-            </p>
-          </div>
-
-          <!-- Spaced-Repetition State Box -->
-          <div style="max-width: 480px; margin: 0 auto; width: 100%; background: rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); border-radius: 10px; padding: 16px;">
-            <div class="row" style="justify-content: space-around; align-items: center;">
-              <div class="col" style="align-items: center;">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--cream-faint);">State</div>
-                <div style="font-weight: 800; font-size: 15px; color: ${mastery === 'mastered' ? '#2ed573' : '#70a1ff'}; margin-top: 2px;">
-                  ${mastery.toUpperCase()}
-                </div>
-              </div>
-              <div style="width: 1px; height: 30px; background: rgba(255,255,255,0.1);"></div>
-              <div class="col" style="align-items: center;">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--cream-faint);">Next SRS Review</div>
-                <div style="font-weight: 700; font-size: 14px; color: var(--gold); margin-top: 2px;">
-                  ${mastery === 'mastered' ? 'In 7 Days' : 'In 2 Days'}
-                </div>
-              </div>
-              <div style="width: 1px; height: 30px; background: rgba(255,255,255,0.1);"></div>
-              <div class="col" style="align-items: center;">
-                <div style="font-size: 11px; text-transform: uppercase; color: var(--cream-faint);">Total XP</div>
-                <div style="font-weight: 800; font-size: 15px; color: #2ed573; margin-top: 2px;">
-                  +${(stage2Result ? 10 : 0) + (stage3Result?.xpEarned || 25)} XP
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Action Buttons -->
-          <div class="row gap-md" style="justify-content: center; margin-top: 14px;">
-            <button class="btn btn-secondary" id="btn-replay-quest">Review Again 🔄</button>
-            <button class="btn btn-primary" id="btn-return-grove" style="padding: 10px 28px; font-weight: 700;">
-              Return to Grove 🌿
-            </button>
-          </div>
-        </div>
-      `;
-    }
-
-    function attachPlayerEventListeners() {
-      // Back Button
-      $('#btn-player-back')?.addEventListener('click', () => {
-        mainContainer.style.display = 'block';
-        playerContainer.style.display = 'none';
-        // Refresh grove data
-        VIEW_RENDERERS['idioms'](mount);
-      });
-
-      // Stepper click navigation
-      $('#step-btn-1')?.addEventListener('click', () => { activeStage = 1; renderActiveStage(); });
-      $('#step-btn-2')?.addEventListener('click', () => { activeStage = 2; renderActiveStage(); });
-      $('#step-btn-3')?.addEventListener('click', () => { activeStage = 3; renderActiveStage(); });
-      $('#step-btn-4')?.addEventListener('click', () => { activeStage = 4; renderActiveStage(); });
-
-      // Stage 1 Listen Button
-      $('#btn-listen-dialogue')?.addEventListener('click', () => {
-        const fullDialogue = (itemData.stage1_discover?.dialogue || []).map((d) => `${d.speaker} says: ${d.text}`).join('. ');
-        if (typeof SpeechOutput !== 'undefined' && SpeechOutput.speak) {
-          SpeechOutput.speak(fullDialogue);
-        } else {
-          toast('Playing audio simulation...', 'sprout');
-        }
-      });
-
-      // Stage 1 -> Stage 2
-      $('#btn-goto-stage-2')?.addEventListener('click', () => {
-        activeStage = 2;
-        renderActiveStage();
-      });
-
-      // Stage 2 Option Select
-      playerContainer.querySelectorAll('.stage2-option-btn').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          if (stage2Result) return;
-          selectedStage2Option = Number(e.currentTarget.getAttribute('data-idx'));
-          renderActiveStage();
-        });
-      });
-
-      // Stage 2 Submit
-      $('#btn-submit-stage-2')?.addEventListener('click', async () => {
-        if (selectedStage2Option === -1) {
-          toast('Please choose an answer option first', 'amber');
-          return;
-        }
-        const submitBtn = $('#btn-submit-stage-2');
-        if (submitBtn) submitBtn.disabled = true;
-
-        try {
-          const res = await Api.submitIdiomStage2(expressionId, selectedStage2Option);
-          stage2Result = res;
-          if (res.xpEarned > 0) {
-            toast(`+${res.xpEarned} XP Earned!`, 'sprout');
-            addStudentXP(res.xpEarned);
-          }
-          renderActiveStage();
-        } catch (err) {
-          apiError(err);
-        }
-      });
-
-      // Stage 2 -> Stage 3
-      $('#btn-goto-stage-3')?.addEventListener('click', () => {
-        activeStage = 3;
-        renderActiveStage();
-      });
-
-      // Stage 3 Fill Option clicks
-      playerContainer.querySelectorAll('.btn-fill-opt').forEach((btn) => {
-        btn.addEventListener('click', (e) => {
-          fillAnswer = e.currentTarget.getAttribute('data-fill');
-          renderActiveStage();
-        });
-      });
-
-      // Stage 3 Rewrite textarea change
-      const rewriteInput = $('#input-rewrite');
-      if (rewriteInput) {
-        rewriteInput.addEventListener('input', (e) => {
-          rewriteAnswer = e.target.value;
-        });
+    try {
+      const res = await Api.getIdiomDetails(id, { signal: controller.signal });
+      if (state.player !== player || controller.signal.aborted) return;
+      player.data = res.expression;
+      player.progress = res.progress || {};
+      state.detailsCache.set(id, { data: player.data, progress: player.progress });
+      renderPlayer();
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      if (state.player !== player) return;
+      if (slot) {
+        slot.innerHTML = `
+          <div class="grove-empty" style="margin-top:20px">
+            <div class="grove-empty__icon">🌫️</div>
+            <div class="grove-empty__title">Could not open this expression</div>
+            <div class="grove-empty__sub">${escapeHtml(err.message || 'Please try again.')}</div>
+            <div style="margin-top:12px"><button class="grove-btn grove-btn--primary grove-btn--sm" id="grove-player-error-back">Back to Grove</button></div>
+          </div>`;
+        root.querySelector('#grove-player-error-back')?.addEventListener('click', closePlayer);
       }
-
-      // Stage 3 Speech Button
-      const speechBtn = $('#btn-toggle-speech');
-      if (speechBtn) {
-        speechBtn.addEventListener('click', () => {
-          if (isListening) {
-            if (typeof SpeechInput !== 'undefined' && SpeechInput.stop) {
-              SpeechInput.stop();
-            }
-            isListening = false;
-            renderActiveStage();
-          } else {
-            if (typeof SpeechInput !== 'undefined' && SpeechInput.start) {
-              isListening = true;
-              renderActiveStage();
-              SpeechInput.start(
-                (transcript) => {
-                  speechTranscript = transcript;
-                  isListening = false;
-                  renderActiveStage();
-                },
-                (err) => {
-                  isListening = false;
-                  toast('Microphone capture: ' + (err.message || 'error'), 'amber');
-                  renderActiveStage();
-                }
-              );
-            } else {
-              // Simulated speech for testing environments
-              speechTranscript = itemData.stage3_use?.speakingPrompt?.referenceText || itemData.expression;
-              toast('Audio speech captured!', 'sprout');
-              renderActiveStage();
-            }
-          }
-        });
-      }
-
-      // Stage 3 Submit
-      $('#btn-submit-stage-3')?.addEventListener('click', async () => {
-        if (!fillAnswer) {
-          toast('Please answer Part A (Fill-in-the-blank)', 'amber');
-          return;
-        }
-        const submitBtn = $('#btn-submit-stage-3');
-        if (submitBtn) submitBtn.disabled = true;
-
-        try {
-          const res = await Api.submitIdiomStage3(expressionId, {
-            fillInBlankAnswer: fillAnswer,
-            sentenceRewriteAnswer: rewriteAnswer,
-            spokenTranscript: speechTranscript,
-          });
-          stage3Result = res;
-          if (res.xpEarned > 0) {
-            toast(`+${res.xpEarned} XP Earned! Great job!`, 'sprout');
-            addStudentXP(res.xpEarned);
-          }
-          renderActiveStage();
-        } catch (err) {
-          apiError(err);
-        }
-      });
-
-      // Stage 3 -> Stage 4
-      $('#btn-goto-stage-4')?.addEventListener('click', () => {
-        activeStage = 4;
-        renderActiveStage();
-      });
-
-      // Stage 4 Buttons
-      $('#btn-replay-quest')?.addEventListener('click', () => {
-        activeStage = 1;
-        selectedStage2Option = -1;
-        stage2Result = null;
-        stage3Result = null;
-        fillAnswer = '';
-        rewriteAnswer = '';
-        speechTranscript = '';
-        renderActiveStage();
-      });
-
-      $('#btn-return-grove')?.addEventListener('click', () => {
-        mainContainer.style.display = 'block';
-        playerContainer.style.display = 'none';
-        VIEW_RENDERERS['idioms'](mount);
-      });
     }
-
-    renderActiveStage();
   }
 
-  renderGroveView();
-}
+  function trackerHtml() {
+    const p = state.player;
+    const prog = p.progress || {};
+    const done2 = Boolean(prog.stage2Passed || p.stage2Result?.isCorrect);
+    const done3 = Boolean(prog.stage3Passed || p.stage3Result?.isPassed);
+    const steps = [
+      { n: 1, label: 'Discover', state: p.stage === 1 ? 'current' : 'done' },
+      { n: 2, label: 'Understand', state: p.stage === 2 ? 'current' : done2 ? 'done' : 'available' },
+      { n: 3, label: 'Use', state: p.stage === 3 ? 'current' : done3 ? 'done' : done2 ? 'available' : 'locked' },
+      { n: 4, label: 'Master', state: p.stage === 4 ? 'current' : done3 ? 'available' : 'locked' },
+    ];
+    return steps
+      .map(
+        (s) => `
+        <button type="button" class="grove-step" data-state="${s.state}" data-stage="${s.n}" ${s.state === 'locked' ? 'disabled' : ''}>
+          <span class="grove-step__num">${s.state === 'done' ? '✓' : s.n}</span>
+          <span class="grove-step__label">${s.label}</span>
+        </button>`
+      )
+      .join('');
+  }
+
+  function renderPlayer() {
+    const p = state.player;
+    const slot = getSlot();
+    if (!p || !p.data || !slot) return;
+
+    const d = p.data;
+    const prog = p.progress || {};
+    const srsState = GROVE_STATE_LABELS[prog.state] ? prog.state : prog.mastery === 'mastered' ? 'mastered' : prog.mastery === 'familiar' ? 'familiar' : 'new';
+
+    slot.innerHTML = `
+      <div class="grove-player">
+        <div class="grove-player__top">
+          <button type="button" class="grove-back" id="grove-back">← Grove</button>
+          <div class="grove-row" style="gap:6px">
+            ${groveTypeBadge(d.type)}
+            <span class="grove-badge">${escapeHtml(d.level)}</span>
+            <span class="grove-badge">${escapeHtml(d.category)}</span>
+            ${groveStateBadge(srsState)}
+            ${
+              p.view === 'stages'
+                ? '<button type="button" class="grove-btn grove-btn--gold grove-btn--sm" id="grove-open-convo">💬 Conversation practice</button>'
+                : ''
+            }
+          </div>
+        </div>
+        ${
+          p.view === 'conversation'
+            ? renderConversation()
+            : `
+          <div class="grove-tracker" role="tablist" aria-label="Learning stages">${trackerHtml()}</div>
+          ${renderStage()}
+        `
+        }
+      </div>`;
+
+    attachPlayerEvents();
+  }
+
+  function renderStage() {
+    const p = state.player;
+    if (p.stage === 1) return renderStage1();
+    if (p.stage === 2) return renderStage2();
+    if (p.stage === 3) return renderStage3();
+    return renderStage4();
+  }
+
+  function stageHead(kicker, title) {
+    return `
+      <div class="grove-stage-head">
+        <div class="grove-stage-kicker">${kicker}</div>
+        <h2 class="grove-stage-title">${title}</h2>
+      </div>`;
+  }
+
+  /* ------------------------------------------------------- Stage 1: Discover */
+  function renderStage1() {
+    const p = state.player;
+    const d = p.data;
+    const s1 = d.stage1_discover || {};
+    const meanings = d.multipleMeanings || [];
+    const literal = s1.literalMeaning || '';
+
+    return `
+      <div class="grove-panel">
+        <div class="grove-stage-head">
+          <div class="grove-stage-kicker">Stage 1 · Discover</div>
+          <div class="grove-expression">
+            <h2>${escapeHtml(d.expression)}</h2>
+            <button type="button" class="grove-icon-btn" id="grove-speak" aria-label="Listen to pronunciation" title="Listen">🔊</button>
+          </div>
+          <p class="grove-meaning">${escapeHtml(s1.figurativeMeaning || '')}</p>
+        </div>
+
+        <p class="grove-scenario">📍 ${escapeHtml(s1.scenarioContext || '')}</p>
+
+        <div class="grove-dialogue">
+          ${(s1.dialogue || [])
+            .map(
+              (line) => `
+            <div class="grove-line">
+              <div class="grove-line__who">${escapeHtml(line.speaker)}</div>
+              <div class="grove-bubble">${groveHighlight(line.text, d.expression)}</div>
+            </div>`
+            )
+            .join('')}
+        </div>
+
+        <div class="grove-meanings">
+          <div class="grove-meaning-box">
+            <div class="grove-meaning-box__label">Literally</div>
+            <p>${escapeHtml(literal)}</p>
+          </div>
+          <div class="grove-meaning-box grove-meaning-box--fig">
+            <div class="grove-meaning-box__label">Actually means</div>
+            <p>${escapeHtml(s1.figurativeMeaning || '')}</p>
+          </div>
+        </div>
+
+        ${
+          d.type === 'phrasal_verb'
+            ? `
+          <div class="grove-grammar">
+            <div class="grove-grammar__title">
+              <span>${d.isSeparable ? '🔄 Separable' : '🔒 Inseparable'}</span>
+              <span class="grove-muted" style="font-weight:600">phrasal verb${d.baseVerb ? ` · base verb “${escapeHtml(d.baseVerb)}”` : ''}</span>
+            </div>
+            <div>${escapeHtml(d.separableNote || '')}</div>
+            ${
+              meanings.length > 1
+                ? `<div style="margin-top:8px;border-top:1px dashed var(--grove-line);padding-top:8px">
+                    ${meanings
+                      .map(
+                        (m, i) =>
+                          `<div style="margin-top:${i === 0 ? 0 : 4}px"><b>${i + 1}. ${escapeHtml(m.meaning)}</b> <span class="grove-muted">— “${escapeHtml(m.example)}”</span></div>`
+                      )
+                      .join('')}
+                  </div>`
+                : ''
+            }
+          </div>`
+            : ''
+        }
+
+        <div class="grove-note">
+          <span>🎚️</span>
+          <span><b>${escapeHtml(s1.register || 'Semi-Formal / Professional')}</b>${s1.regionNote ? ` · ${escapeHtml(s1.regionNote)}` : ''}</span>
+        </div>
+
+        <div class="grove-actions">
+          <button type="button" class="grove-btn grove-btn--primary" id="grove-continue-1">Continue →</button>
+        </div>
+      </div>`;
+  }
+
+  /* ------------------------------------------------------ Stage 2: Understand */
+  function renderStage2() {
+    const p = state.player;
+    const d = p.data;
+    const q = d.stage2_understand || {};
+    const options = q.options || [];
+    const result = p.stage2Result;
+    const letter = (i) => String.fromCharCode(65 + i);
+
+    return `
+      <div class="grove-panel">
+        ${stageHead('Stage 2 · Understand', 'What does it mean here?')}
+        <p class="grove-part__sentence" style="font-weight:600">${escapeHtml(q.question || `What does “${d.expression}” mean?`)}</p>
+
+        <div class="grove-options">
+          ${options
+            .map((opt, i) => {
+              let dataResult = '';
+              if (result) {
+                if (i === result.correctAnswer) dataResult = 'correct';
+                else if (i === p.selectedOption && !result.isCorrect) dataResult = 'wrong';
+              }
+              return `
+                <button type="button" class="grove-option" data-index="${i}" aria-pressed="${p.selectedOption === i}" ${result ? 'disabled' : ''} ${dataResult ? `data-result="${dataResult}"` : ''}>
+                  <span class="grove-option__key">${letter(i)}</span>
+                  <span>${escapeHtml(opt)}</span>
+                </button>`;
+            })
+            .join('')}
+        </div>
+
+        ${
+          result
+            ? `
+          <div class="grove-feedback ${result.isCorrect ? 'grove-feedback--ok' : 'grove-feedback--bad'}">
+            <div class="grove-feedback__title">${result.isCorrect ? '✓ Correct' : '✕ Not quite'}</div>
+            <div>${escapeHtml(result.explanation || '')}</div>
+            ${
+              !result.isCorrect
+                ? `<ul>
+                    ${
+                      p.selectedOption !== null && (result.distractorRationales || [])[p.selectedOption]
+                        ? `<li><b>Your choice (${letter(p.selectedOption)}):</b> ${escapeHtml(result.distractorRationales[p.selectedOption])}</li>`
+                        : ''
+                    }
+                    ${
+                      (result.distractorRationales || [])[result.correctAnswer]
+                        ? `<li><b>Correct (${letter(result.correctAnswer)}):</b> ${escapeHtml(result.distractorRationales[result.correctAnswer])}</li>`
+                        : ''
+                    }
+                  </ul>`
+                : ''
+            }
+          </div>
+          <div class="grove-actions">
+            ${
+              result.isCorrect
+                ? '<button type="button" class="grove-btn grove-btn--primary" id="grove-continue-3">Continue to Use →</button>'
+                : '<button type="button" class="grove-btn grove-btn--ghost" id="grove-retry-2">Try again</button>'
+            }
+          </div>`
+            : `
+          <div class="grove-actions">
+            <button type="button" class="grove-btn grove-btn--primary" id="grove-submit-2" ${p.selectedOption === null || p.stage2Busy ? 'disabled' : ''}>
+              ${p.stage2Busy ? 'Checking…' : 'Check answer'}
+            </button>
+          </div>`
+        }
+      </div>`;
+  }
+
+  /* ------------------------------------------------------------- Stage 3: Use */
+  function renderStage3() {
+    const p = state.player;
+    const d = p.data;
+    const u = d.stage3_use || {};
+    const fill = u.fillInBlank || {};
+    const rewrite = u.sentenceRewrite || {};
+    const spk = u.speakingPrompt || {};
+
+    if (p.stage3Result) {
+      const r = p.stage3Result;
+      const bar = (label, weight, value) => `
+        <div>
+          <div class="grove-bar__head"><span>${label} · ${weight}%</span><span>${Math.round(value)}%</span></div>
+          <div class="grove-bar__track"><div class="grove-bar__fill" style="width:${Math.max(0, Math.min(100, value))}%"></div></div>
+        </div>`;
+
+      return `
+        <div class="grove-panel">
+          ${stageHead('Stage 3 · Use', 'Application result')}
+          <div class="grove-result">
+            <div class="grove-ring ${r.isPassed ? '' : 'grove-ring--fail'}" style="--pct:${r.score}"><span class="grove-ring__value">${r.score}</span></div>
+            <div class="grove-result__title">${r.isPassed ? 'Well applied!' : 'Almost there'}</div>
+            <div class="grove-result__sub">
+              ${r.isPassed ? `+${r.xpEarned || 0} XP earned` : 'You need 60 to pass. Review the feedback and try again.'}
+            </div>
+          </div>
+
+          <div class="grove-bars">
+            ${bar('Fill in the blank', 30, r.fillCorrect ? 100 : 0)}
+            ${bar('Sentence rewrite', 40, r.rewriteScore || 0)}
+            ${bar('Speaking', 30, r.speechAccuracy || 0)}
+          </div>
+
+          <div class="grove-grammar" style="margin-top:16px">
+            <div class="grove-grammar__title">Model answers</div>
+            <div><b>Fill in:</b> ${escapeHtml(r.expectedFill || '')}</div>
+            <div style="margin-top:4px"><b>Rewrite:</b> ${escapeHtml(r.expectedRewrite || '')}</div>
+          </div>
+
+          <div class="grove-actions">
+            ${
+              r.isPassed
+                ? '<button type="button" class="grove-btn grove-btn--primary" id="grove-continue-4">Master this expression →</button>'
+                : '<button type="button" class="grove-btn grove-btn--ghost" id="grove-retry-3">Try again</button>'
+            }
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="grove-panel">
+        ${stageHead('Stage 3 · Use', `Apply “${escapeHtml(d.expression)}”`)}
+        <p class="grove-muted" style="font-size:13px;margin:0">Three quick activities. Do your best on each.</p>
+
+        <div class="grove-part">
+          <div class="grove-part__head"><span class="grove-part__tag">A · 30%</span><span class="grove-part__title">Fill in the blank</span></div>
+          <div class="grove-part__sentence">${escapeHtml(fill.sentence || '')}</div>
+          <div class="grove-options-inline">
+            ${(fill.options || [])
+              .map(
+                (opt) => `<button type="button" class="grove-opt-chip" data-value="${escapeHtml(opt)}" aria-pressed="${p.fill === opt}">${escapeHtml(opt)}</button>`
+              )
+              .join('')}
+          </div>
+          ${fill.hint ? `<div class="grove-hint" style="margin-top:6px">💡 ${escapeHtml(fill.hint)}</div>` : ''}
+        </div>
+
+        <div class="grove-part">
+          <div class="grove-part__head"><span class="grove-part__tag">B · 40%</span><span class="grove-part__title">Rewrite the sentence</span></div>
+          <div class="grove-part__sentence">Use <b>“${escapeHtml(rewrite.targetPhrase || d.expression)}”</b> to rewrite:</div>
+          <div class="grove-part__sentence" style="color:var(--grove-muted);font-style:italic">“${escapeHtml(rewrite.plainSentence || '')}”</div>
+          <textarea class="grove-textarea" id="grove-rewrite-input" aria-label="Your rewritten sentence" placeholder="Type your rewritten sentence…">${escapeHtml(p.rewriteDraft)}</textarea>
+          <div class="grove-row" style="justify-content:space-between;margin-top:4px">
+            <span class="grove-hint">${rewrite.hint ? `💡 ${escapeHtml(rewrite.hint)}` : ''}</span>
+            <span class="grove-inline-check grove-inline-check--bad" id="grove-rewrite-check">Include “${escapeHtml(rewrite.targetPhrase || d.expression)}” in your sentence</span>
+          </div>
+        </div>
+
+        <div class="grove-part">
+          <div class="grove-part__head"><span class="grove-part__tag">C · 30%</span><span class="grove-part__title">Speak it</span></div>
+          <div class="grove-part__sentence">${escapeHtml(spk.prompt || 'Say the sentence aloud.')}</div>
+          <div class="grove-part__sentence" style="font-weight:600;border-left:3px solid var(--grove-success);padding-left:10px">“${escapeHtml(spk.referenceText || d.expression)}”</div>
+          <div class="grove-mic-row">
+            <button type="button" class="grove-btn ${p.listening ? 'grove-btn--danger' : 'grove-btn--ghost'} grove-btn--sm" id="grove-mic">${p.listening ? '⏹ Stop' : '🎤 Speak'}</button>
+            <span class="grove-mic-status ${p.listening ? 'grove-mic-status--live' : ''}">${p.listening ? 'Listening…' : p.transcript ? 'Captured ✓' : 'Optional — you can also type below.'}</span>
+          </div>
+          <textarea class="grove-textarea" id="grove-transcript-input" aria-label="Your spoken sentence" placeholder="Your spoken sentence appears here (or type it)…" style="min-height:56px;margin-top:8px">${escapeHtml(p.transcript)}</textarea>
+          ${spk.contextTip ? `<div class="grove-hint" style="margin-top:4px">💡 ${escapeHtml(spk.contextTip)}</div>` : ''}
+        </div>
+
+        ${
+          p.stage3Error
+            ? `<div class="grove-feedback grove-feedback--warn" role="alert"><div class="grove-feedback__title">⚠️ ${escapeHtml(p.stage3Error)}</div></div>`
+            : ''
+        }
+
+        <div class="grove-actions">
+          <button type="button" class="grove-btn grove-btn--primary" id="grove-submit-3" ${p.stage3Busy ? 'disabled' : ''}>
+            ${p.stage3Busy ? 'Grading…' : 'Submit & grade'}
+          </button>
+        </div>
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------- Stage 4: Master */
+  function renderStage4() {
+    const p = state.player;
+    const d = p.data;
+    const prog = p.progress || {};
+    const srsState = GROVE_STATE_LABELS[prog.state] ? prog.state : 'new';
+    const example = (d.multipleMeanings || [])[0]?.example || d.stage3_use?.speakingPrompt?.referenceText || '';
+    const review = p.review;
+    const result = p.reviewResult;
+    const nextReview = result?.nextReviewDate || prog.nextReviewDate;
+
+    return `
+      <div class="grove-panel">
+        ${stageHead('Stage 4 · Master', 'Review & retain')}
+        <div class="grove-expression">
+          <h2 style="font-size:clamp(20px,3vw,26px)">${escapeHtml(d.expression)}</h2>
+          <button type="button" class="grove-icon-btn" id="grove-speak" aria-label="Listen" title="Listen">🔊</button>
+        </div>
+        <p class="grove-meaning">${escapeHtml(d.stage1_discover?.figurativeMeaning || '')}</p>
+        ${example ? `<p class="grove-example" style="margin-top:10px">“${escapeHtml(example)}”</p>` : ''}
+
+        <div class="grove-master-grid">
+          <div class="grove-master-card">
+            <div class="grove-master-card__label">Recall challenge</div>
+            ${
+              p.reviewLoading
+                ? '<div class="grove-loading"><span class="grove-spinner"></span>Loading…</div>'
+                : review
+                ? `
+              <p style="font-size:14px;font-weight:700;margin:0 0 10px">${escapeHtml(review.prompt)}</p>
+              <div class="grove-options">
+                ${review.options
+                  .map((o) => {
+                    let dataResult = '';
+                    if (result) {
+                      if (o.text === result.correctMeaning) dataResult = 'correct';
+                      else if (p.reviewSelected === o.index && !result.isCorrect) dataResult = 'wrong';
+                    }
+                    return `<button type="button" class="grove-option" data-index="${o.index}" aria-pressed="${p.reviewSelected === o.index}" ${result ? 'disabled' : ''} ${dataResult ? `data-result="${dataResult}"` : ''}>
+                      <span class="grove-option__key">${String.fromCharCode(65 + o.index)}</span><span>${escapeHtml(o.text)}</span>
+                    </button>`;
+                  })
+                  .join('')}
+              </div>
+              ${
+                result
+                  ? `<div class="grove-feedback ${result.isCorrect ? 'grove-feedback--ok' : 'grove-feedback--bad'}" style="margin-top:10px">
+                      <div class="grove-feedback__title">${result.isCorrect ? '✓ Recalled correctly' : '✕ Let us review it again'}</div>
+                      <div>${escapeHtml(result.correctMeaning)}</div>
+                    </div>
+                    <div class="grove-actions" style="margin-top:10px">
+                      <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-retry-review">Practice again</button>
+                    </div>`
+                  : `<div class="grove-actions" style="margin-top:10px">
+                      <button type="button" class="grove-btn grove-btn--primary grove-btn--sm" id="grove-submit-review" ${p.reviewSelected === null || p.reviewSubmitting ? 'disabled' : ''}>
+                        ${p.reviewSubmitting ? 'Checking…' : 'Check recall'}
+                      </button>
+                    </div>`
+              }`
+                : `<div class="grove-feedback grove-feedback--warn" role="alert">${escapeHtml(p.reviewError || 'Could not load the challenge.')}
+                    <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-retry-review" style="margin-top:8px">Retry</button>
+                  </div>`
+            }
+            ${
+              review && p.reviewError
+                ? `<div class="grove-feedback grove-feedback--warn" role="alert" style="margin-top:8px">${escapeHtml(p.reviewError)}</div>`
+                : ''
+            }
+          </div>
+
+          <div class="grove-master-card">
+            <div class="grove-master-card__label">Mastery</div>
+            <div class="grove-master-card__value">${GROVE_STATE_LABELS[srsState] || 'New'}</div>
+            <div class="grove-master-card__sub">Next review: ${groveFormatDate(nextReview)}${groveReviewIn(nextReview) ? ` (${groveReviewIn(nextReview)})` : ''}</div>
+            <div class="grove-master-card__sub">Interval: ${prog.intervalDays || 0} day${prog.intervalDays === 1 ? '' : 's'} · Reviews: ${prog.reviewCount || 0} · Lapses: ${prog.lapses || 0}</div>
+          </div>
+        </div>
+
+        <div class="grove-actions">
+          <button type="button" class="grove-btn grove-btn--ghost" id="grove-replay">Practice stages again</button>
+          <button type="button" class="grove-btn grove-btn--primary" id="grove-back-grove">Back to Grove</button>
+        </div>
+      </div>`;
+  }
+
+  /* ------------------------------------------------------- Grove Conversations */
+  function criteriaRows(criteria) {
+    return Object.keys(GROVE_CRITERIA_LABELS)
+      .map((key) => {
+        const value = Math.round(criteria[key] || 0);
+        return `
+          <div class="grove-criterion">
+            <span>${GROVE_CRITERIA_LABELS[key]}</span>
+            <span class="grove-criterion__bar"><span class="grove-criterion__fill" style="width:${value}%"></span></span>
+            <b>${value}</b>
+          </div>`;
+      })
+      .join('');
+  }
+
+  function renderConversation() {
+    const p = state.player;
+    const c = p.convo;
+    const scenario = c.scenarios.find((s) => s.id === c.scenarioId);
+    const result = c.result;
+
+    const errorCard = c.error
+      ? `
+      <div class="grove-feedback grove-feedback--warn" role="alert" style="margin-top:12px">
+        <div class="grove-feedback__title">⚠️ ${c.error.code === 'CONVERSATION_TIMEOUT' ? 'The coach timed out' : 'The coach is unavailable'}</div>
+        <div>${escapeHtml(c.error.message || 'Please retry in a moment.')}</div>
+        <div class="grove-actions" style="margin-top:10px">
+          <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-convo-change">Change situation</button>
+          ${c.error.retryable !== false ? '<button type="button" class="grove-btn grove-btn--primary grove-btn--sm" id="grove-convo-retry">Retry</button>' : ''}
+        </div>
+      </div>`
+      : '';
+
+    const resultCard = result
+      ? `
+      <div class="grove-convo-result">
+        <div class="grove-convo-score">
+          <div class="grove-ring ${result.passed ? '' : 'grove-ring--fail'}" style="--pct:${result.overall}"><span class="grove-ring__value">${result.overall}</span></div>
+          <div>
+            <div class="grove-result__title">${result.passed ? 'Nice work!' : 'Keep practicing'}</div>
+            <div class="grove-result__sub">${result.expressionUsed ? 'You used the expression ✓' : 'The target expression was not used clearly'}</div>
+          </div>
+        </div>
+        <div class="grove-criteria">${criteriaRows(result.criteria || {})}</div>
+        <div class="grove-feedback grove-feedback--ok" style="margin-top:12px">
+          <div class="grove-feedback__title">Coach feedback</div>
+          <div>${escapeHtml(result.feedback || '')}</div>
+          ${
+            result.betterExample
+              ? `<div style="margin-top:6px"><b>Better example:</b> <span style="font-style:italic">“${escapeHtml(result.betterExample)}”</span></div>`
+              : ''
+          }
+        </div>
+        <div class="grove-actions">
+          <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-convo-change">Try another situation</button>
+          <button type="button" class="grove-btn grove-btn--primary grove-btn--sm" id="grove-convo-again">Reply again</button>
+        </div>
+      </div>`
+      : '';
+
+    return `
+      <div class="grove-panel">
+        <div class="grove-convo-head">
+          <div>
+            <div class="grove-stage-kicker">Grove Conversations · Optional</div>
+            <h2 class="grove-stage-title">Use it in real life</h2>
+            <p class="grove-subtitle" style="margin:4px 0 0">Practice “${escapeHtml(p.data.expression)}” in a realistic situation. Your 4-stage lesson is unaffected.</p>
+          </div>
+          <button type="button" class="grove-back" id="grove-convo-back">← Back to lesson</button>
+        </div>
+
+        ${
+          c.loading
+            ? '<div class="grove-loading"><span class="grove-spinner"></span>Loading situations…</div>'
+            : !scenario
+            ? `
+          <div class="grove-scenarios">
+            ${c.scenarios
+              .map(
+                (s) => `
+              <button type="button" class="grove-scenario-card" data-scenario="${escapeHtml(s.id)}" aria-pressed="false">
+                <div class="grove-scenario-card__title">${escapeHtml(s.title)} ${s.recommended ? '<span class="grove-badge grove-badge--due" style="margin-left:4px">For you</span>' : ''}</div>
+                <div class="grove-scenario-card__sub">${escapeHtml(s.situation)}</div>
+              </button>`
+              )
+              .join('')}
+          </div>
+          ${errorCard}`
+            : `
+          <div class="grove-chat">
+            <div class="grove-chat__msg grove-chat__msg--partner">
+              <div class="grove-chat__who">${escapeHtml(scenario.title)} · Partner</div>
+              ${escapeHtml(scenario.partnerMessage)}
+            </div>
+            ${result ? `<div class="grove-chat__msg grove-chat__msg--you"><div class="grove-chat__who">You</div>${escapeHtml(c.lastReply)}</div>` : ''}
+            ${result?.partnerFollowUp ? `<div class="grove-chat__msg grove-chat__msg--partner"><div class="grove-chat__who">Partner</div>${escapeHtml(result.partnerFollowUp)}</div>` : ''}
+          </div>
+
+          ${
+            c.submitting
+              ? '<div class="grove-loading"><span class="grove-spinner"></span>Your coach is reading your reply…</div>'
+              : result || c.error
+              ? `${errorCard}${resultCard}`
+              : `
+            <div class="grove-field">
+              <label class="grove-field__label" for="grove-convo-reply">Your reply</label>
+              <textarea class="grove-textarea" id="grove-convo-reply" maxlength="800" placeholder="Reply naturally and try to use “${escapeHtml(p.data.expression)}”…">${escapeHtml(c.draft)}</textarea>
+              <span class="grove-hint">Write a complete, natural sentence.</span>
+            </div>
+            <div class="grove-actions">
+              <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-convo-change">Change situation</button>
+              <button type="button" class="grove-btn grove-btn--primary" id="grove-convo-send">Send reply</button>
+            </div>`
+          }`
+        }
+      </div>`;
+  }
+
+  /* ------------------------------------------------------------ player actions */
+  function goStage(n) {
+    const p = state.player;
+    if (!p) return;
+    if (p.listening && typeof SpeechInput !== 'undefined') SpeechInput.stop();
+    p.stage = n;
+    if (n === 4) {
+      renderPlayer();
+      loadReview();
+      return;
+    }
+    renderPlayer();
+  }
+
+  function speak(text) {
+    if (typeof SpeechOutput !== 'undefined' && SpeechOutput.speak) SpeechOutput.speak(text);
+    else toast('Audio is not supported in this browser', 'amber');
+  }
+
+  async function submitStage2() {
+    const p = state.player;
+    if (!p || p.selectedOption === null || p.stage2Busy) return;
+    p.stage2Busy = true;
+    renderPlayer();
+    try {
+      const res = await Api.submitIdiomStage2(p.id, p.selectedOption);
+      p.stage2Result = res;
+      p.stage2Busy = false;
+      p.progress = { ...(p.progress || {}), mastery: res.mastery, state: res.state };
+      state.dirty = true;
+      applyProgressToCaches(p.id, p.progress);
+      if (res.xpEarned > 0) {
+        toast(`+${res.xpEarned} XP`, 'sprout');
+        if (typeof addStudentXP === 'function') addStudentXP(res.xpEarned);
+      }
+      renderPlayer();
+    } catch (err) {
+      p.stage2Busy = false;
+      if (typeof apiError === 'function') apiError(err);
+      else toast(err.message || 'Something went wrong', 'amber');
+      renderPlayer();
+    }
+  }
+
+  async function submitStage3() {
+    const p = state.player;
+    if (!p || p.stage3Busy) return;
+
+    const rewriteEl = root.querySelector('#grove-rewrite-input');
+    if (rewriteEl) p.rewriteDraft = rewriteEl.value;
+    const transcriptEl = root.querySelector('#grove-transcript-input');
+    if (transcriptEl) p.transcript = transcriptEl.value;
+
+    if (!p.fill && !(p.rewriteDraft || '').trim() && !(p.transcript || '').trim()) {
+      p.stage3Error = 'Answer at least one part before submitting.';
+      renderPlayer();
+      return;
+    }
+
+    p.stage3Error = null;
+    p.stage3Busy = true;
+    renderPlayer();
+    try {
+      const res = await Api.submitIdiomStage3(p.id, {
+        fillInBlankAnswer: p.fill,
+        sentenceRewriteAnswer: p.rewriteDraft,
+        spokenTranscript: p.transcript,
+      });
+      p.stage3Result = res;
+      p.stage3Busy = false;
+      p.progress = {
+        ...(p.progress || {}),
+        mastery: res.mastery,
+        state: res.state,
+        intervalDays: res.intervalDays,
+        nextReviewDate: res.nextReviewDate,
+      };
+      state.dirty = true;
+      applyProgressToCaches(p.id, p.progress);
+      if (res.xpEarned > 0) {
+        toast(`+${res.xpEarned} XP`, 'sprout');
+        if (typeof addStudentXP === 'function') addStudentXP(res.xpEarned);
+      }
+      renderPlayer();
+    } catch (err) {
+      p.stage3Busy = false;
+      p.stage3Error = err.message || 'Could not grade your answers.';
+      renderPlayer();
+    }
+  }
+
+  async function loadReview() {
+    const p = state.player;
+    if (!p || p.reviewLoading) return;
+    p.reviewLoading = true;
+    p.reviewError = null;
+    renderPlayer();
+    try {
+      const res = await Api.getIdiomReview(p.id, p.abort ? { signal: p.abort.signal } : undefined);
+      if (state.player !== p) return;
+      p.review = res;
+      p.reviewLoading = false;
+      if (res.progress) p.progress = { ...(p.progress || {}), ...res.progress, nextReviewDate: p.progress?.nextReviewDate || res.nextReviewDate };
+      renderPlayer();
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      if (state.player !== p) return;
+      p.reviewLoading = false;
+      p.reviewError = err.message || 'Could not load the recall challenge.';
+      renderPlayer();
+    }
+  }
+
+  async function submitReview() {
+    const p = state.player;
+    if (!p || p.reviewSelected === null || p.reviewSubmitting || p.reviewResult) return;
+    p.reviewSubmitting = true;
+    renderPlayer();
+    try {
+      const res = await Api.submitIdiomReview(p.id, p.reviewSelected);
+      p.reviewResult = res;
+      p.reviewSubmitting = false;
+      p.progress = {
+        ...(p.progress || {}),
+        mastery: res.mastery,
+        state: res.state,
+        intervalDays: res.intervalDays,
+        nextReviewDate: res.nextReviewDate,
+        reviewCount: (p.progress?.reviewCount || 0) + 1,
+        lapses: res.dropped ? (p.progress?.lapses || 0) + 1 : p.progress?.lapses || 0,
+      };
+      state.dirty = true;
+      applyProgressToCaches(p.id, p.progress);
+      renderPlayer();
+    } catch (err) {
+      p.reviewSubmitting = false;
+      p.reviewError = err.message || 'Could not check your recall.';
+      renderPlayer();
+    }
+  }
+
+  function toggleMic() {
+    const p = state.player;
+    if (!p) return;
+    if (p.listening) {
+      if (typeof SpeechInput !== 'undefined' && SpeechInput.stop) SpeechInput.stop();
+      p.listening = false;
+      renderPlayer();
+      return;
+    }
+    if (typeof SpeechInput === 'undefined' || !SpeechInput.start) {
+      toast('Speech recognition is not supported in this browser', 'amber');
+      return;
+    }
+    p.listening = true;
+    renderPlayer();
+    SpeechInput.start({
+      continuous: false,
+      maxRestarts: 2,
+      onResult: ({ final }) => {
+        if (final && final.trim()) {
+          p.transcript = `${p.transcript ? `${p.transcript} ` : ''}${final.trim()}`;
+        }
+      },
+      onEnd: () => {
+        p.listening = false;
+        if (state.player === p) renderPlayer();
+      },
+      onError: (err) => {
+        p.listening = false;
+        toast(`Microphone: ${err?.message || err || 'error'}`, 'amber');
+        if (state.player === p) renderPlayer();
+      },
+    });
+  }
+
+  /* ------------------------------------------------------- conversation actions */
+  function openConversation() {
+    const p = state.player;
+    if (!p) return;
+    p.view = 'conversation';
+    if (!p.convo.loaded && !p.convo.loading) {
+      p.convo.loading = true;
+      p.convo.error = null;
+      if (p.convoAbort) p.convoAbort.abort();
+      const controller = new AbortController();
+      p.convoAbort = controller;
+      renderPlayer();
+      Api.getIdiomConversationScenarios(p.id, { signal: controller.signal })
+        .then((res) => {
+          if (state.player !== p || controller.signal.aborted) return;
+          p.convo.scenarios = res.scenarios || [];
+          p.convo.loaded = true;
+          p.convo.loading = false;
+          renderPlayer();
+        })
+        .catch((err) => {
+          if (err.name === 'AbortError') return;
+          if (state.player !== p) return;
+          p.convo.loading = false;
+          p.convo.error = { message: err.message || 'Could not load situations.', code: 'SCENARIOS_FAILED', retryable: true };
+          renderPlayer();
+        });
+    } else {
+      renderPlayer();
+    }
+  }
+
+  async function sendConversationReply() {
+    const p = state.player;
+    if (!p || p.convo.submitting) return;
+    const textarea = root.querySelector('#grove-convo-reply');
+    if (textarea) p.convo.draft = textarea.value;
+    const reply = (p.convo.draft || '').trim();
+    if (!reply) {
+      p.convo.error = { message: 'Write a reply before sending.', code: 'CONVERSATION_EMPTY_REPLY', retryable: false };
+      renderPlayer();
+      return;
+    }
+
+    if (p.convoAbort) p.convoAbort.abort();
+    const controller = new AbortController();
+    p.convoAbort = controller;
+    p.convo.submitting = true;
+    p.convo.error = null;
+    renderPlayer();
+
+    try {
+      const res = await Api.submitIdiomConversationReply(
+        p.id,
+        { scenarioId: p.convo.scenarioId, studentReply: reply },
+        { signal: controller.signal }
+      );
+      if (state.player !== p || controller.signal.aborted) return;
+      p.convo.result = res;
+      p.convo.lastReply = reply;
+      p.convo.submitting = false;
+      renderPlayer();
+    } catch (err) {
+      if (err.name === 'AbortError') return;
+      if (state.player !== p) return;
+      p.convo.submitting = false;
+      p.convo.error = {
+        message: err.message || 'The AI coach is unavailable.',
+        code: err.data?.code || err.code || 'CONVERSATION_FAILED',
+        retryable: err.data?.retryable !== false,
+      };
+      renderPlayer();
+    }
+  }
+
+  /* ------------------------------------------------------------- event wiring */
+  function attachPlayerEvents() {
+    const p = state.player;
+    if (!p) return;
+
+    const on = (id, event, handler) => {
+      const el = root.querySelector(`#${id}`);
+      if (el) el.addEventListener(event, handler);
+    };
+
+    on('grove-back', 'click', closePlayer);
+
+    on('grove-open-convo', 'click', openConversation);
+
+    root.querySelectorAll('.grove-step').forEach((btn) => {
+      btn.addEventListener('click', () => goStage(Number(btn.getAttribute('data-stage'))));
+    });
+
+    if (p.view === 'conversation') {
+      on('grove-convo-back', 'click', () => {
+        p.view = 'stages';
+        renderPlayer();
+      });
+      root.querySelectorAll('[data-scenario]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          p.convo.scenarioId = btn.getAttribute('data-scenario');
+          p.convo.result = null;
+          p.convo.error = null;
+          p.convo.draft = '';
+          renderPlayer();
+        });
+      });
+      on('grove-convo-change', 'click', () => {
+        if (p.convo.submitting) return;
+        p.convo.scenarioId = null;
+        p.convo.result = null;
+        p.convo.error = null;
+        renderPlayer();
+      });
+      on('grove-convo-send', 'click', sendConversationReply);
+      on('grove-convo-retry', 'click', () => {
+        if (p.convo.scenarioId) {
+          sendConversationReply();
+        } else {
+          p.convo.loaded = false;
+          p.convo.error = null;
+          openConversation();
+        }
+      });
+      on('grove-convo-again', 'click', () => {
+        p.convo.result = null;
+        p.convo.error = null;
+        p.convo.lastReply = '';
+        renderPlayer();
+      });
+      return;
+    }
+
+    if (p.stage === 1) {
+      on('grove-speak', 'click', () => speak(`${p.data.expression}. ${p.data.stage1_discover?.figurativeMeaning || ''}`));
+      on('grove-continue-1', 'click', () => goStage(2));
+    }
+
+    if (p.stage === 2) {
+      root.querySelectorAll('.grove-option[data-index]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (p.stage2Result) return;
+          p.selectedOption = Number(btn.getAttribute('data-index'));
+          renderPlayer();
+        });
+      });
+      on('grove-submit-2', 'click', submitStage2);
+      on('grove-retry-2', 'click', () => {
+        p.stage2Result = null;
+        p.selectedOption = null;
+        renderPlayer();
+      });
+      on('grove-continue-3', 'click', () => goStage(3));
+    }
+
+    if (p.stage === 3) {
+      root.querySelectorAll('.grove-opt-chip[data-value]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          p.fill = btn.getAttribute('data-value');
+          renderPlayer();
+        });
+      });
+      const rewrite = root.querySelector('#grove-rewrite-input');
+      if (rewrite) {
+        rewrite.addEventListener('input', () => {
+          p.rewriteDraft = rewrite.value;
+          const check = root.querySelector('#grove-rewrite-check');
+          if (check) {
+            const target = (p.data.stage3_use?.sentenceRewrite?.targetPhrase || p.data.expression).toLowerCase();
+            const ok = rewrite.value.toLowerCase().includes(target);
+            check.className = `grove-inline-check ${ok ? 'grove-inline-check--ok' : 'grove-inline-check--bad'}`;
+            check.textContent = ok ? `✓ Includes “${target}”` : `Include “${target}” in your sentence`;
+          }
+        });
+      }
+      const transcript = root.querySelector('#grove-transcript-input');
+      if (transcript) transcript.addEventListener('input', () => { p.transcript = transcript.value; });
+      on('grove-mic', 'click', toggleMic);
+      on('grove-submit-3', 'click', submitStage3);
+      on('grove-retry-3', 'click', () => {
+        p.stage3Result = null;
+        renderPlayer();
+      });
+      on('grove-continue-4', 'click', () => goStage(4));
+    }
+
+    if (p.stage === 4) {
+      on('grove-speak', 'click', () => speak(`${p.data.expression}. ${p.data.stage1_discover?.figurativeMeaning || ''}`));
+      root.querySelectorAll('.grove-option[data-index]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          if (p.reviewResult) return;
+          p.reviewSelected = Number(btn.getAttribute('data-index'));
+          renderPlayer();
+        });
+      });
+      on('grove-submit-review', 'click', submitReview);
+      on('grove-retry-review', 'click', () => {
+        p.review = null;
+        p.reviewResult = null;
+        p.reviewSelected = null;
+        loadReview();
+      });
+      on('grove-replay', 'click', () => goStage(1));
+      on('grove-back-grove', 'click', closePlayer);
+    }
+  }
+
+  /* ------------------------------------------------------------------- start */
+  await loadData();
+};

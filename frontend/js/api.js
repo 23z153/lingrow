@@ -139,8 +139,8 @@ const Api = {
     }
   },
 
-  get(path) { return this.request('GET', path); },
-  post(path, body) { return this.request('POST', path, body); },
+  get(path, options) { return this.request('GET', path, undefined, options); },
+  post(path, body, options) { return this.request('POST', path, body, options); },
   put(path, body) { return this.request('PUT', path, body); },
   patch(path, body) { return this.request('PATCH', path, body); },
   del(path) { return this.request('DELETE', path); },
@@ -248,14 +248,20 @@ const Api = {
     if (params.category) q.set('category', params.category);
     if (params.search) q.set('search', params.search);
     if (params.mastery) q.set('mastery', params.mastery);
+    if (params.fields) q.set('fields', params.fields);
     const qs = q.toString();
     return this.getCached('/idioms' + (qs ? `?${qs}` : ''), 120000);
   },
+  getIdiomsSummary(params = {}) { return this.getIdioms({ ...params, fields: 'summary' }); },
   getIdiomsStats() { return this.getCached('/idioms/stats', 60000); },
   getGroupedBaseVerbs() { return this.getCached('/idioms/grouped-verbs', 300000); },
-  getIdiomDetails(id) { return this.get(`/idioms/${id}`); },
+  getIdiomDetails(id, options) { return this.get(`/idioms/${id}`, options); },
   submitIdiomStage2(id, selectedOption) { this.invalidateCache('idioms'); return this.post(`/idioms/${id}/stage2-understand`, { selectedOption }); },
   submitIdiomStage3(id, payload) { this.invalidateCache('idioms'); return this.post(`/idioms/${id}/stage3-use`, payload); },
+  getIdiomReview(id, options) { return this.get(`/idioms/${id}/review`, options); },
+  submitIdiomReview(id, selectedIndex) { this.invalidateCache('idioms'); return this.post(`/idioms/${id}/review`, { selectedIndex }); },
+  getIdiomConversationScenarios(id, options) { return this.get(`/idioms/${id}/conversation/scenarios`, options); },
+  submitIdiomConversationReply(id, payload, options) { return this.post(`/idioms/${id}/conversation/reply`, payload, options); },
 
   // debate
   debateTopics() { return this.get('/debate/topics'); },
