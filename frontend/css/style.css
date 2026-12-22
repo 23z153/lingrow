@@ -1,9 +1,9 @@
 :root {
   color-scheme: light;
   /* ===== FANTASY RPG TYPOGRAPHY TOKENS ===== */
-  --font-display: 'Cinzel', 'Space Grotesk', serif;
-  --font-body: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Nunito Sans', -apple-system, sans-serif;
+  --font-mono: 'Nunito Sans', 'Segoe UI', monospace;
 
   /* ===== STEP 2: DESIGN TOKENS (High-Energy & Playful Palette - Light Mode Default) ===== */
   --color-primary: #7C3AED;          /* Primary buttons, active nav, links, level */
@@ -87,9 +87,9 @@
 
   --card-sub: var(--color-surface-2);
 
-  --font-display: 'Nunito Sans', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-body: 'Inter', 'Manrope', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Space Grotesk', 'JetBrains Mono', monospace;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Nunito Sans', -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Nunito Sans', 'Segoe UI', monospace;
   --radius-sm: 8px;
   --radius-md: 14px;
   --radius-lg: 20px;

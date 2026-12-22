@@ -464,7 +464,7 @@
 }
 
 .ww-syllable-guide-pill {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 16px;
   font-weight: 700;
   color: #FBBF24;
@@ -658,7 +658,7 @@
 }
 
 .ww-phonetic-pill {
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   font-size: 15px;
   color: #818CF8;
   background: rgba(129, 140, 248, 0.12);

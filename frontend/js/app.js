@@ -191,7 +191,8 @@ function renderLogin(){
   });
   $('#auth-form').onsubmit = async (e)=>{
     e.preventDefault();
-    const btn = $('#auth-submit'); btn.disabled = true;
+    const btn = $('#auth-submit');
+    if (window.Loader) Loader.button(btn, true, 'Signing in…'); else btn.disabled = true;
     $('#login-error').innerHTML = '';
     try{
       const res = await Api.login({ email: $('#f-email').value.trim(), password: $('#f-password').value.trim() });
@@ -201,7 +202,7 @@ function renderLogin(){
     initGlobalChatbot();
     } catch(err){
       $('#login-error').innerHTML = `<div class="error-box">${esc(err.message)}</div>`;
-    } finally { btn.disabled = false; }
+    } finally { if (window.Loader) Loader.button(btn, false); else btn.disabled = false; }
   };
 }
 function $all2(sel, root=document){ return [...root.querySelectorAll(sel)]; }
@@ -510,199 +511,92 @@ const VIEW_TITLES = {
   'a-health':['System Health','Service status & platform stats'],
 };
 
-function closeMobileSidebar() {
-  const sidebar = $('#sidebar');
-  const overlay = $('#sidebar-overlay');
-  if (sidebar) sidebar.classList.remove('open');
-  if (overlay) overlay.classList.remove('open');
-  document.body.classList.remove('sidebar-open');
-}
-
-function openMobileSidebar() {
-  const sidebar = $('#sidebar');
-  const overlay = $('#sidebar-overlay');
-  if (sidebar) sidebar.classList.add('open');
-  if (overlay) overlay.classList.add('open');
-  document.body.classList.add('sidebar-open');
-}
+/* Redesign shell: no sidebar drawer. Navigation is a top bar on desktop and
+   a fixed bottom bar on mobile (index.html: #app-nav). */
 
 function renderShell(){
+  if (!S.user) return;
   const role = S.user.role;
-  const userLevel = getStudentLevel(S.user);
-  const unlocked = S.user.unlockedLevels || ['Beginner'];
-  const sidebar = $('#sidebar');
+  const nav = $('#app-nav');
+  if (!nav) return;
 
-  const BIOME_MAP = {
-    'grammar': 'castle',
-    'vocabulary': 'forest',
-    'read-aloud': 'volcano',
-    'listening': 'ocean',
-    'story': 'grimoire',
-    'reading': 'citadel',
-    'simulator': 'workshop',
-    'situational': 'village',
-    'weakwords': 'flame-lab',
-    'idioms': 'grove',
-    'world-stage': 'amphitheater',
-    'debate': 'arena',
-  };
+  // Students get the five primary destinations; staff keep their role tools.
+  const destinations = (window.LinGrowShell && window.LinGrowShell.NAV_DESTINATIONS) || [];
+  const items = role === 'student'
+    ? destinations.map((d) => ({ id: d.id, label: d.label, emoji: d.icon }))
+    : (NAV[role] || []).flatMap((g) => g.items.map((it) => ({ id: it.id, label: it.label, icon: it.icon })));
 
-  // Build realm navigation with biome indicators — hide modules above the student's tier
-  const roleNav = NAV[role]
-    .map(g => {
-      if (role !== 'student') return g;
-      const visibleItems = g.items
-        .map(it => {
-          const minLevel = (S.levelConfig?.modules && S.levelConfig.modules[it.id]) || it.minLevel || 'Beginner';
-          const isLocked = !canAccessLevel(userLevel, minLevel);
-          const biome = BIOME_MAP[it.id] || '';
-          return { ...it, minLevel, isLocked, biome };
-        })
-        .filter(it => !it.isLocked);
-      return { ...g, items: visibleItems };
-    })
-    .filter(g => role !== 'student' || g.items.length > 0);
-
-  sidebar.innerHTML = `
-    <div class="sidebar-header row" style="justify-content:space-between;align-items:center;width:100%;margin-bottom:8px">
-      <div class="brand">
-        <div class="brand-mark" style="background:linear-gradient(135deg,#F59E0B,#EF4444);color:#0F172A;font-size:17px">🐉</div>
-        <div>
-          <div class="brand-name">LinGrow AI</div>
-          <div class="brand-sub">
-            Dragon Academy${role === 'student' ? ` &middot; <span class="pill ${levelColor(userLevel)}" style="font-size:9.5px;padding:1px 5px">${userLevel}</span>` : ` &middot; ${role}`}
-          </div>
-        </div>
-      </div>
-      <button class="sidebar-close-btn icon-btn" id="sidebar-close-btn" aria-label="Close menu">${ICONS.x}</button>
-    </div>
-    ${roleNav.map(g=>`
-      <div class="nav-group-label">${g.group}</div>
-      ${g.items.map(it=> {
-        const isLocked = !!it.isLocked;
-        const biomeClass = it.biome ? `realm-item biome-${it.biome}` : '';
-        return `
-        <div class="nav-item ${biomeClass} ${it.id === S.view ? 'active' : ''} ${isLocked ? 'locked is-locked-nav' : ''}" 
-             data-view="${it.id}" 
-             data-locked="${isLocked ? 'true' : 'false'}"
-             data-minlevel="${it.minLevel || ''}"
-             title="${isLocked ? `Locked Realm: Requires ${it.minLevel} level to unlock` : it.label}">
-          <span>${ICONS[it.icon] || '✨'}</span>
-          <span style="flex:1">${it.label}</span>
-          ${isLocked ? `
-            <span class="rune-lock-shimmer pill" style="font-size:9px;padding:2px 5px;background:rgba(239,68,68,0.15);color:#EF4444;border-color:rgba(239,68,68,0.3)">🔒 ${it.minLevel}</span>
-          ` : (it.minLevel && it.minLevel !== 'Beginner' ? `<span class="pill ${levelColor(it.minLevel)}" style="font-size:9px;padding:2px 5px">${it.minLevel}</span>` : it.badge ? `<span class="pill sprout" style="font-size:9.5px;padding:2px 6px;margin-left:4px">${it.badge}</span>` : '')}
-        </div>
-      `;}).join('')}
-    `).join('')}
-    <div class="sidebar-footer">
-      <div class="user-chip" id="logout-trigger" style="cursor:pointer" title="My Profile / Account">
-        ${avatarHTML(S.user.name)}
-        <div><div class="user-name">${esc(S.user.name)}</div><div class="user-role">Sign out</div></div>
-      </div>
-    </div>
-  `;
-  $all2('.nav-item', sidebar).forEach(item=>{
-    item.onclick = ()=> {
+  nav.innerHTML = items.map((it) => `
+    <button type="button" class="app-nav__item" data-dest="${it.id}" aria-current="${S.view === it.id ? 'page' : 'false'}">
+      <span class="app-nav__icon" aria-hidden="true">${it.emoji || ICONS[it.icon] || '✨'}</span>
+      <span class="app-nav__label">${esc(it.label)}</span>
+    </button>
+  `).join('');
+  nav.querySelectorAll('[data-dest]').forEach((btn) => {
+    btn.addEventListener('click', () => {
       if (S.user && S.user.role === 'student' && !isUserOnboarded(S.user)) {
         toast('Complete the Dragon Egg Trial before exploring academy chambers.', 'coral');
         setView('onboarding');
-        closeMobileSidebar();
         return;
       }
       if (S.user && S.user.role === 'student' && !hasCompletedInterests(S.user)) {
         toast('Pick your realms of interest (or click Skip) first.', 'amber');
         setView('interests-onboarding');
-        closeMobileSidebar();
         return;
       }
-      if (item.dataset.locked === 'true') {
-        const reqLevel = item.dataset.minlevel || 'Intermediate';
-        const label = item.querySelector('span:nth-child(2)')?.textContent || reqLevel;
-        if (typeof window.showLevelLockedModal === 'function') {
-          window.showLevelLockedModal({ requiredLevel: reqLevel, currentLevel: userLevel, moduleName: label });
-        } else {
-          toast(`🔒 ${label} requires ${reqLevel} rank to unlock.`, 'coral');
-        }
-        return;
-      }
-      setView(item.dataset.view);
-      closeMobileSidebar();
-    };
+      setView(btn.getAttribute('data-dest'));
+    });
   });
-  const closeBtn = $('#sidebar-close-btn');
-  if (closeBtn) closeBtn.onclick = closeMobileSidebar;
-  const overlay = $('#sidebar-overlay');
-  if (overlay) overlay.onclick = closeMobileSidebar;
-
-  $('#logout-trigger').onclick = logout;
 }
 
 function renderTopbar(){
-  const [title, sub] = VIEW_TITLES[S.view] || ['',''];
-  const topbar = $('#topbar');
-  let right = '';
+  const strip = $('#app-topstrip');
+  if (!strip || !S.user) return;
+
+  let chips = '';
   if (S.user && S.user.role === 'student'){
     const userLevel = getStudentLevel(S.user);
     const tierTitle = S.levelConfig?.tiers?.[userLevel]?.title || (userLevel === 'Advanced' ? 'Sky Guardian' : userLevel === 'Intermediate' ? 'Flame Keeper' : 'Hatchling');
-    const evo = window.DragonMascot ? window.DragonMascot.getEvolutionByXp(S.user.xp || 0) : { stage: 2, name: 'Dragon Companion', title: 'Curious Fledgling', percentToNext: 40, xpToNext: 150 };
     const streak = S.user.streak || 0;
     const streakScale = Math.min(1.5, 1 + streak * 0.06);
-    right = `
-      <div class="topbar-level-badge pill ${levelColor(userLevel)}" style="font-weight:800;font-size:11.5px;padding:5px 11px;cursor:pointer;display:inline-flex;align-items:center;gap:6px" onclick="setView('progress')" title="Learner Rank: ${esc(tierTitle)} (${esc(userLevel)})">
-        <span>🛡️</span> <span>${esc(tierTitle)} &middot; ${esc(userLevel)}</span>
-      </div>
-      <div class="topbar-dragon-profile" title="Dragon Companion: ${esc(evo.name)} (${esc(evo.title)}) - Click for Progression" onclick="setView('progress')" style="cursor:pointer">
-        <div class="topbar-dragon-avatar">
-          <img src="${window.DragonMascot ? window.DragonMascot.getImage(evo.stage) : '/img/dragon/dragon-stage-2.jpg'}" alt="${esc(evo.name)}" class="topbar-dragon-img" />
-          <span class="topbar-dragon-lvl">${evo.stage}</span>
-        </div>
-        <div class="topbar-dragon-info">
-          <div class="topbar-dragon-name">${esc(evo.name)} <span class="topbar-dragon-title">&bull; ${esc(evo.title)}</span></div>
-          <div class="topbar-dragon-xp-track" title="${evo.percentToNext}% toward next form (${evo.xpToNext} XP needed)">
-            <div class="topbar-dragon-xp-fill" style="width:${evo.percentToNext}%"></div>
-          </div>
-        </div>
-      </div>
-      <div class="streak-chip" title="${streak} day streak! Flame power active">
-        <span class="streak-flame-icon" style="transform:scale(${streakScale});display:inline-block;transform-origin:bottom center">🔥</span>
-        <span>${streak}d</span>
-      </div>
-      <div class="xp-chip" title="${S.user.xp||0} Total XP">⚡<span>${S.user.xp||0} XP</span></div>
-    `;
+    chips = `
+      <button type="button" class="strip-chip strip-chip--streak" title="${streak} day streak" onclick="setView('progress')">
+        <span class="strip-chip__flame" aria-hidden="true" style="transform:scale(${streakScale})">🔥</span>
+        <span class="num">${streak}d</span>
+      </button>
+      <button type="button" class="strip-chip strip-chip--xp" title="${S.user.xp||0} total XP" onclick="setView('progress')">
+        <span class="strip-chip__icon" aria-hidden="true">⚡</span>
+        <span class="num">${S.user.xp||0} XP</span>
+      </button>
+      <button type="button" class="strip-chip strip-chip--level topbar-level-badge" title="Learner rank: ${esc(tierTitle)} (${esc(userLevel)})" onclick="setView('progress')">
+        <span class="strip-chip__icon" aria-hidden="true">🛡️</span>
+        <span>${esc(tierTitle)}</span>
+      </button>`;
   }
+
   const banner = (S.user && !S.user.emailVerified) ? `
-    <div id="verify-banner" style="grid-column:1/-1;width:100%;background:var(--color-streak-soft);color:var(--color-streak-text);border:1px solid var(--color-streak);border-radius:8px;padding:8px 12px;margin-bottom:8px;display:flex;align-items:center;gap:8px;font-size:12px;flex-wrap:wrap">
+    <div id="verify-banner" class="verify-banner">
       <span>Verify your email for full access.</span>
-      <b id="verify-resend-trigger" style="cursor:pointer;text-decoration:underline">Resend</b>
-      <span id="verify-resend-status" style="opacity:.8"></span>
+      <b id="verify-resend-trigger" role="button" tabindex="0">Resend</b>
+      <span id="verify-resend-status"></span>
     </div>` : '';
 
-  topbar.innerHTML = `
+  strip.innerHTML = `
     ${banner}
-    <div class="topbar-content-row" style="display:flex;align-items:center;width:100%;gap:10px">
-      <button class="mobile-menu-btn icon-btn" id="mobile-menu-btn" aria-label="Open Navigation Menu">${ICONS.menu}</button>
-      <div class="topbar-headings" style="min-width:0;flex:1">
-        <div class="topbar-title">${title}</div>
-        <div class="topbar-sub">${sub}</div>
-      </div>
-      <div class="spacer"></div>
-      ${right ? `<div class="topbar-chips row gap-xs">${right}</div>` : ''}
-      <button class="sound-toggle-btn theme-toggle-btn" id="sound-toggle-btn" aria-label="Toggle UI Audio and Chimes" title="Toggle Sound">
-        <span id="sound-toggle-icon" style="display:inline-flex;align-items:center;justify-content:center;font-size:14px">
-          ${window.DragonMascot && window.DragonMascot.isSoundEnabled && window.DragonMascot.isSoundEnabled() ? '🔔' : '🔕'}
-        </span>
-      </button>
-      <button class="theme-toggle-btn" id="theme-toggle-btn" aria-label="Toggle light or dark theme" title="Toggle theme">
-        <span id="theme-toggle-icon" style="display:inline-flex;align-items:center;justify-content:center"></span>
-      </button>
+    <div class="app-topstrip__brand">
+      <span class="app-topstrip__mark" aria-hidden="true">🐉</span>
+      <span class="app-topstrip__name">LinGrow AI</span>
     </div>
+    <div class="app-topstrip__spacer"></div>
+    <div class="app-topstrip__chips">${chips}</div>
+    <button type="button" class="strip-icon-btn" id="sound-toggle-btn" aria-label="Toggle UI audio and chimes" title="Toggle sound">
+      <span id="sound-toggle-icon" aria-hidden="true">${window.DragonMascot && window.DragonMascot.isSoundEnabled && window.DragonMascot.isSoundEnabled() ? '🔔' : '🔕'}</span>
+    </button>
+    <button type="button" class="strip-icon-btn" id="theme-toggle-btn" aria-label="Toggle light or dark theme" title="Toggle theme">
+      <span id="theme-toggle-icon" aria-hidden="true"></span>
+    </button>
+    <button type="button" class="strip-avatar" id="strip-avatar" aria-label="Open profile" title="${esc(S.user.name)}">${initials(S.user.name)}</button>
   `;
-
-  const menuBtn = $('#mobile-menu-btn');
-  if (menuBtn) menuBtn.onclick = openMobileSidebar;
-  const overlay = $('#sidebar-overlay');
-  if (overlay) overlay.onclick = closeMobileSidebar;
 
   const soundBtn = $('#sound-toggle-btn');
   if (soundBtn) {
@@ -720,23 +614,31 @@ function renderTopbar(){
   if (themeBtn) themeBtn.onclick = toggleTheme;
   updateThemeIcons();
 
+  const avatarBtn = $('#strip-avatar');
+  if (avatarBtn) avatarBtn.onclick = () => setView('profile');
+
   const resendTrigger = $('#verify-resend-trigger');
   if (resendTrigger) {
     resendTrigger.onclick = async () => {
       const status = $('#verify-resend-status');
-      status.textContent = 'Sending…';
+      if (status) status.textContent = 'Sending…';
       try {
         const res = await Api.resendVerification();
-        status.textContent = res.devVerifyUrl ? 'Sent (check console).' : 'Sent to inbox.';
+        if (status) status.textContent = res.devVerifyUrl ? 'Sent (check console).' : 'Sent to inbox.';
       } catch (e) {
-        status.textContent = e.message || 'Could not resend.';
+        if (status) status.textContent = e.message || 'Could not resend.';
       }
     };
   }
 }
 
 function markActiveNav(){
-  $all2('.nav-item').forEach(i => i.classList.toggle('active', i.dataset.view === S.view));
+  const destMap = (window.LinGrowShell && window.LinGrowShell.DESTINATION_OF_VIEW) || {};
+  const dest = destMap[S.view] || S.view;
+  document.querySelectorAll('.app-nav__item').forEach((item) => {
+    const isActive = item.dataset.dest === dest || item.dataset.dest === S.view;
+    item.setAttribute('aria-current', isActive ? 'page' : 'false');
+  });
 }
 
 async function setView(view){
@@ -802,28 +704,29 @@ async function setView(view){
   await prevRender;
   if (viewToken !== S._viewSeq) { releaseRender(); return; }
 
-  // Smooth, instant transition:
-  // If the mount already has content, do not aggressively wipe the screen with "Loading...".
-  // Allow fast/cached renderers to paint in <120ms with ZERO loading flicker!
+  // Loaders appear only after 300 ms (Loader.show default) so fast/cached
+  // renders never flash a loading state. The loader never wipes a finished
+  // render: it only clears its own DOM.
   const hasExistingContent = mount && mount.children.length > 0;
-  let loaderTimeout = null;
-  // Snapshot current mount content: if the async renderer paints before the
-  // loader fires, the wipe must not destroy its (still-loading) shell.
   const initialMountHTML = mount ? mount.innerHTML : '';
+  let loaderHandle = null;
 
   if (!hasExistingContent) {
     mount.className = 'view-inner view-enter-wipe';
-    mount.innerHTML = `<div class="empty-state">${wave(6)}<div style="margin-top:14px">Loading…</div></div>`;
+    loaderHandle = window.Loader
+      ? Loader.show(mount, 'skeleton', { label: 'Loading…', onRetry: () => setView(view) })
+      : null;
   } else {
     mount.style.opacity = '0.8';
     mount.style.transition = 'opacity 0.12s ease';
-    loaderTimeout = setTimeout(() => {
-      if (S.view === view && viewToken === S._viewSeq && mount && mount.innerHTML === initialMountHTML) {
-        mount.className = 'view-inner view-enter-wipe';
-        mount.innerHTML = `<div class="empty-state">${wave(6)}<div style="margin-top:14px">Loading…</div></div>`;
+    setTimeout(() => {
+      // The paint token distinguishes "renderer finished" from "content looks
+      // identical" (e.g. navigating to the same view twice).
+      if (S.view === view && viewToken === S._viewSeq && mount && mount.innerHTML === initialMountHTML && mount.dataset.paintedToken !== String(viewToken) && window.Loader) {
+        loaderHandle = Loader.show(mount, 'skeleton', { label: 'Loading…', delay: 0, onRetry: () => setView(view) });
         mount.style.opacity = '1';
       }
-    }, 120);
+    }, 300);
   }
 
   try {
@@ -835,20 +738,22 @@ async function setView(view){
           console.warn(`Chamber '${view}' not found, redirecting to Dragon Kingdom.`);
           view = 'dashboard';
           S.view = 'dashboard';
-          if (loaderTimeout) clearTimeout(loaderTimeout);
+          if (loaderHandle) loaderHandle.hide();
           return await VIEW_RENDERERS['dashboard'](mount);
         }
         throw new Error(`The '${view}' chamber could not be unlocked.`);
       }
     }
     await VIEW_RENDERERS[view](mount);
-    if (loaderTimeout) clearTimeout(loaderTimeout);
+    if (loaderHandle) loaderHandle.hide();
     if (viewToken === S._viewSeq) {
+      mount.dataset.paintedToken = String(viewToken);
       mount.style.opacity = '1';
       mount.className = 'view-inner view-enter-wipe';
     }
   } catch (err) {
-    if (loaderTimeout) clearTimeout(loaderTimeout);
+    if (loaderHandle) loaderHandle.hide();
+    if (mount) mount.dataset.paintedToken = String(viewToken);
     mount.style.opacity = '1';
     console.error(`Error rendering view '${view}':`, err);
     const errMessage = err.message || 'Failed to load view';
@@ -924,11 +829,27 @@ async function handleEmailVerificationLink(){
 window.addEventListener('DOMContentLoaded', async ()=>{
   initGlobalChatbot();
   const hasToken = !!localStorage.getItem('lingrow_token');
+
+  // App-start loader: only shown if boot takes longer than 300 ms.
+  let bootHost = null;
+  let bootLoader = null;
+  if (hasToken && window.Loader) {
+    bootHost = document.createElement('div');
+    bootHost.id = 'boot-loader-host';
+    document.body.appendChild(bootHost);
+    bootLoader = Loader.show(bootHost, 'egg', {
+      label: 'Waking the dragon…',
+      slowLabel: 'Still connecting… check that the backend is running.',
+      onRetry: () => location.reload(),
+    });
+  }
   if (!hasToken) {
     renderLogin();
   }
   await handleEmailVerificationLink();
   const resumed = await tryResumeSession();
+  if (bootLoader) bootLoader.hide();
+  if (bootHost) bootHost.remove();
   if (resumed) {
     enterApp();
   } else {
@@ -1330,14 +1251,11 @@ function initGlobalChatbot() {
     }
 
     if (form && input) {
-      form.onsubmit = async (e) => {
-        e.preventDefault();
-        const text = input.value.trim();
-        if (!text) return;
-        input.value = '';
-
-        chatbotHistory.push({ role: 'user', text });
-        renderChatbotMessages();
+      const sendTutorText = async (text, { pushUser = true } = {}) => {
+        if (pushUser) {
+          chatbotHistory.push({ role: 'user', text });
+          renderChatbotMessages();
+        }
 
         startPipelineAnimation();
         setChatbotMascotMood('thinking');
@@ -1345,14 +1263,24 @@ function initGlobalChatbot() {
         const msgs = $('#chatbot-drawer-messages');
         const typingEl = document.createElement('div');
         typingEl.className = 'msg-wrap ai';
-        typingEl.innerHTML = `<div class="msg ai" style="font-size:13px;color:var(--cream-dim);padding:8px 14px"><i class="bi bi-stars" style="color:#F59E0B"></i> Ignis is analyzing and drafting response…</div>`;
         if (msgs) {
           msgs.appendChild(typingEl);
           msgs.scrollTop = msgs.scrollHeight;
         }
+        const aiLoader = window.Loader
+          ? Loader.show(typingEl, 'flame', {
+              label: 'Draco is thinking…',
+              slowLabel: 'The local model is taking longer than usual. Retry or keep waiting.',
+              onRetry: () => {
+                if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
+                sendTutorText(text, { pushUser: false });
+              },
+            })
+          : null;
 
         try {
           const res = await Api.tutorMessage(text);
+          if (aiLoader) aiLoader.hide();
           if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
           finishPipelineAnimation();
           setChatbotMascotMood('idle');
@@ -1391,12 +1319,21 @@ function initGlobalChatbot() {
           } catch (_) {}
           renderChatbotMessages();
         } catch (err) {
+          if (aiLoader) aiLoader.hide();
           if (typingEl.parentNode) typingEl.parentNode.removeChild(typingEl);
           setPipelineStep('hide');
           setChatbotMascotMood('idle');
           chatbotHistory.push({ role: 'assistant', text: 'Sorry, I encountered an error connecting to the AI Tutor. Please try again.' });
           renderChatbotMessages();
         }
+      };
+
+      form.onsubmit = (e) => {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        input.value = '';
+        sendTutorText(text);
       };
     }
 

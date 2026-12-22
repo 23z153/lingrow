@@ -67,9 +67,9 @@
   --dragon-card-shadow: 0 4px 20px rgba(15, 23, 42, 0.05), 0 0 16px rgba(245, 158, 11, 0.08);
 
   /* ===== 2. TYPOGRAPHY TOKENS ===== */
-  --font-display: 'Cinzel', 'Space Grotesk', serif;
-  --font-body: 'Plus Jakarta Sans', 'Inter', -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', monospace;
+  --font-display: 'Fraunces', Georgia, serif;
+  --font-body: 'Nunito Sans', -apple-system, sans-serif;
+  --font-mono: var(--font-mono);
 
   --text-xs: 0.75rem;     /* 12px */
   --text-sm: 0.844rem;    /* 13.5px */
@@ -1348,7 +1348,7 @@ a:focus-visible {
 }
 
 .dragon-card-name {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 14.5px;
   font-weight: 800;
   color: #FFFFFF;
@@ -1510,7 +1510,7 @@ a:focus-visible {
 }
 
 .celebration-heading {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 26px;
   font-weight: 800;
   color: #0F172A;
@@ -1633,7 +1633,7 @@ a:focus-visible {
   gap: 8px;
   background: linear-gradient(135deg, #F59E0B 0%, #D97706 50%, #EF4444 100%);
   color: #0F172A;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 15px;
   padding: 13px 34px;
@@ -1734,7 +1734,7 @@ a:focus-visible {
 }
 
 .failure-heading {
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-size: 25px;
   font-weight: 800;
   color: #991B1B;
@@ -1848,7 +1848,7 @@ a:focus-visible {
   gap: 8px;
   background: linear-gradient(135deg, #EF4444 0%, #EA580C 50%, #F59E0B 100%);
   color: #FFFFFF;
-  font-family: 'Space Grotesk', sans-serif;
+  font-family: var(--font-display);
   font-weight: 800;
   font-size: 15px;
   padding: 13px 34px;
@@ -3089,7 +3089,7 @@ a:focus-visible {
   gap: 6px;
   color: #38BDF8;
   font-size: 12.5px;
-  font-family: 'JetBrains Mono', monospace;
+  font-family: var(--font-mono);
   margin-bottom: 8px;
 }
 .vocab-speaker-btn {
