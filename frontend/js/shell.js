@@ -1,10 +1,10 @@
 /* ==========================================================================
-   LinGrow AI redesign shell
-   - Five primary destinations (Map, Practise, Speak, Together, Me)
-   - Region hubs listing every module with its plain function
-   - Locked modules stay visible under mist with unlock guidance
-   - Maps fantasy module names onto the existing VIEW_RENDERERS routes
-   Nothing here changes backend access rules; canAccessLevel is display-only.
+   LinGrow AI application shell (Phase 3)
+   - Primary destinations: Map, Practise, Speak, Together, Me
+   - Regions differ by icon, name and position only (no color accents)
+   - Plain function first, fantasy name second
+   - Locked modules stay visible with how to unlock them
+   - Maps modules onto existing VIEW_RENDERERS routes; access rules unchanged
    ========================================================================== */
 
 window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
@@ -13,40 +13,40 @@ const REGIONS = [
   {
     key: 'build',
     name: 'Build',
-    accent: 'build',
-    icon: '🌲',
+    fantasy: 'The Learning Forge',
+    icon: 'leaf',
     plain: 'Grammar, words and expressions',
     modules: ['grammar', 'vocabulary', 'idioms', 'weakwords', 'lessons'],
   },
   {
     key: 'listen',
     name: 'Listen and read',
-    accent: 'listen',
-    icon: '🌊',
+    fantasy: 'The Quiet Caverns',
+    icon: 'headphones',
     plain: 'Understand English you hear and read',
     modules: ['listening', 'reading', 'discover', 'story'],
   },
   {
     key: 'speak',
     name: 'Speak',
-    accent: 'speak',
-    icon: '🌋',
+    fantasy: 'The Speaking Peaks',
+    icon: 'mic',
     plain: 'Say it out loud, in public and under pressure',
     modules: ['read-aloud', 'situational', 'simulator', 'world-stage'],
   },
   {
     key: 'together',
     name: 'Together',
-    accent: 'together',
-    icon: '⚔️',
+    fantasy: 'The Gathering Arena',
+    icon: 'users',
     plain: 'Practise with classmates',
     modules: ['peer-gd', 'peer-1on1', 'debate'],
   },
   {
     key: 'prove',
     name: 'Prove',
-    accent: 'prove',
-    icon: '🏛️',
+    fantasy: 'The Trial Grounds',
+    icon: 'clipboard-check',
     plain: 'Show what you know',
     modules: ['exams', 'adventures'],
   },
@@ -56,47 +56,50 @@ const SPECIAL_MODULES = {
   'peer-gd': {
     route: 'peer',
     tab: 'gd',
-    label: 'Group Discussion',
-    plain: 'Join teacher-led group discussion rooms',
+    plain: 'Group discussion',
+    fantasy: 'Dragon Council',
+    detail: 'Join teacher-led discussion rooms',
     icon: 'users',
   },
   'peer-1on1': {
     route: 'peer',
     tab: '1-on-1',
-    label: 'Peer Practice',
-    plain: '1-on-1 anonymized voice practice',
-    icon: 'users',
+    plain: 'Peer practice',
+    fantasy: 'Duel of Voices',
+    detail: '1-on-1 anonymized voice practice',
+    icon: 'user-round',
   },
 };
 
-const MODULE_PLAIN = {
-  grammar: '243 grammar topics with practice tests',
-  vocabulary: 'Build and revise your word bank',
-  idioms: 'Idioms and phrasal verbs, 4-stage learning',
-  weakwords: 'Drill the words you get wrong',
-  lessons: 'Structured lessons from your syllabus',
-  listening: 'Listening comprehension practice',
-  reading: 'Reading passages matched to your interests',
-  discover: 'Short videos with English booster practice',
-  story: 'Read and continue stories',
-  'read-aloud': 'Read aloud with pronunciation scoring',
-  situational: 'Everyday conversations for real situations',
-  simulator: 'Interviews, pitches and roleplays',
-  'world-stage': 'Public speaking in front of an AI audience',
-  debate: 'Debate against an AI opponent',
-  exams: 'Scheduled MCQ exams and results',
-  adventures: 'Detective cases, escape rooms and quests',
-  tutor: 'Your AI English mentor',
-  progress: 'XP, badges and dragon evolution',
-  profile: 'Your account, class and learning status',
+// plain name + detail; the fantasy name comes from NAV when available.
+const MODULE_TEXT = {
+  grammar: { plain: 'Grammar', detail: '243 topics with practice tests' },
+  vocabulary: { plain: 'Vocabulary', detail: 'Build and revise your word bank' },
+  idioms: { plain: 'Idioms & phrasal verbs', detail: '4-stage learning with review' },
+  weakwords: { plain: 'Weak words', detail: 'Drill the words you get wrong' },
+  lessons: { plain: 'Lessons', detail: 'Structured lessons from your syllabus' },
+  listening: { plain: 'Listening', detail: 'Comprehension practice' },
+  reading: { plain: 'Reading', detail: 'Passages matched to your interests' },
+  discover: { plain: 'Discover', detail: 'Short videos with English practice' },
+  story: { plain: 'Stories', detail: 'Read and continue stories' },
+  'read-aloud': { plain: 'Read aloud', detail: 'Pronunciation scoring' },
+  situational: { plain: 'Everyday conversations', detail: 'Real-life situations' },
+  simulator: { plain: 'Communication simulator', detail: 'Interviews, pitches, roleplays' },
+  'world-stage': { plain: 'Public speaking', detail: 'Speak in front of an AI audience' },
+  debate: { plain: 'Debate', detail: 'Argue against an AI opponent' },
+  exams: { plain: 'Exam Hall', detail: 'Scheduled MCQ exams and results' },
+  adventures: { plain: 'Adventure quests', detail: 'Detective cases and escape rooms' },
+  tutor: { plain: 'AI mentor', detail: 'Ask anything about English' },
+  progress: { plain: 'Progression', detail: 'XP, badges and dragon evolution' },
+  profile: { plain: 'Profile', detail: 'Account, class and learning status' },
 };
 
 const NAV_DESTINATIONS = [
-  { id: 'map', label: 'Map', icon: '🗺️' },
-  { id: 'practise', label: 'Practise', icon: '🌿' },
-  { id: 'speak', label: 'Speak', icon: '🎙️' },
-  { id: 'together', label: 'Together', icon: '⚔️' },
-  { id: 'me', label: 'Me', icon: '👤' },
+  { id: 'map', label: 'Map', icon: 'map' },
+  { id: 'practise', label: 'Practise', icon: 'leaf' },
+  { id: 'speak', label: 'Speak', icon: 'mic' },
+  { id: 'together', label: 'Together', icon: 'swords' },
+  { id: 'me', label: 'Me', icon: 'user' },
 ];
 
 const DESTINATION_OF_VIEW = {
@@ -113,6 +116,10 @@ function shellSafe(value) {
   return typeof esc === 'function' ? esc(value) : String(value == null ? '' : value);
 }
 
+function shellIcon(name, size = 20) {
+  return typeof lucide === 'function' ? lucide(name, size) : '';
+}
+
 function findNavItem(id) {
   const role = (typeof S !== 'undefined' && S.user && S.user.role) || 'student';
   const groups = (typeof NAV !== 'undefined' && NAV[role]) || [];
@@ -124,15 +131,17 @@ function findNavItem(id) {
 }
 
 function moduleMeta(id) {
-  if (SPECIAL_MODULES[id]) return { id, route: SPECIAL_MODULES[id].route, tab: SPECIAL_MODULES[id].tab, label: SPECIAL_MODULES[id].label, plain: SPECIAL_MODULES[id].plain, icon: SPECIAL_MODULES[id].icon };
-  const nav = findNavItem(id);
+  const special = SPECIAL_MODULES[id];
+  const text = MODULE_TEXT[id] || {};
+  const nav = findNavItem(special ? special.route : id);
   return {
     id,
-    route: id,
-    tab: null,
-    label: nav ? nav.label : id,
-    plain: MODULE_PLAIN[id] || '',
-    icon: nav ? nav.icon : 'book',
+    route: special ? special.route : id,
+    tab: special ? special.tab : null,
+    plain: (special && special.plain) || text.plain || (nav && nav.label) || id,
+    fantasy: (special && special.fantasy) || (nav && nav.label) || '',
+    detail: (special && special.detail) || text.detail || '',
+    icon: (special && special.icon) || (nav && nav.icon) || 'book-open',
   };
 }
 
@@ -140,11 +149,6 @@ function moduleMinLevel(id, navItem) {
   const cfgModules = (typeof S !== 'undefined' && S.levelConfig && S.levelConfig.modules) || {};
   const routeId = SPECIAL_MODULES[id] ? SPECIAL_MODULES[id].route : id;
   return cfgModules[routeId] || cfgModules[id] || (navItem && navItem.minLevel) || 'Beginner';
-}
-
-function moduleIconHtml(iconId) {
-  if (typeof ICONS !== 'undefined' && ICONS[iconId]) return ICONS[iconId];
-  return '📘';
 }
 
 function tierTitleFor(level) {
@@ -187,30 +191,40 @@ function moduleCardHtml(id, userLevel) {
   const nav = findNavItem(meta.route);
   const minLevel = moduleMinLevel(id, nav);
   const locked = typeof canAccessLevel === 'function' ? !canAccessLevel(userLevel, minLevel) : false;
+  const fantasy = meta.fantasy && meta.fantasy.toLowerCase() !== meta.plain.toLowerCase() ? meta.fantasy : '';
   return `
-    <button type="button" class="region-module ${locked ? 'is-locked' : ''}" data-module="${shellSafe(id)}" aria-label="${shellSafe(meta.label)}${locked ? ' (locked)' : ''}">
-      <span class="region-module__icon" aria-hidden="true">${moduleIconHtml(meta.icon)}</span>
+    <button type="button" class="region-module ${locked ? 'is-locked' : ''}" data-module="${shellSafe(id)}" aria-label="${shellSafe(meta.plain)}${locked ? ' (locked)' : ''}">
+      <span class="region-module__icon" aria-hidden="true">${shellIcon(meta.icon)}</span>
       <span class="region-module__body">
-        <span class="region-module__name">${shellSafe(meta.label)}</span>
-        <span class="region-module__plain">${shellSafe(meta.plain)}</span>
-        ${locked ? `<span class="region-module__lock">🌫 Locked · ${shellSafe(unlockText(minLevel))}</span>` : ''}
+        <span class="region-module__name">${shellSafe(meta.plain)}</span>
+        <span class="region-module__plain">${shellSafe([fantasy, meta.detail].filter(Boolean).join(' · '))}</span>
+        ${locked ? `<span class="region-module__lock">${shellSafe(unlockText(minLevel))}</span>` : ''}
       </span>
-      <span class="region-module__state ${locked ? 'is-locked' : ''}">
-        ${locked ? '🔒' : '<span aria-hidden="true">→</span>'}
+      <span class="region-module__state ${locked ? 'is-locked' : ''}" aria-hidden="true">
+        ${locked ? shellIcon('lock', 18) : shellIcon('chevron-right', 18)}
       </span>
     </button>`;
+}
+
+function regionOpenCount(region, userLevel) {
+  const open = region.modules.filter((id) => {
+    const nav = findNavItem(SPECIAL_MODULES[id] ? SPECIAL_MODULES[id].route : id);
+    return typeof canAccessLevel === 'function' ? canAccessLevel(userLevel, moduleMinLevel(id, nav)) : true;
+  }).length;
+  return { open, total: region.modules.length };
 }
 
 function regionSectionHtml(regionKey, userLevel) {
   const region = REGIONS.find((r) => r.key === regionKey);
   if (!region) return '';
+  const { open, total } = regionOpenCount(region, userLevel);
   return `
-    <section class="region-block region-accent-${region.accent}" aria-labelledby="region-title-${region.key}">
+    <section class="region-block" aria-labelledby="region-title-${region.key}">
       <div class="region-block__head">
-        <span class="region-block__icon" aria-hidden="true">${region.icon}</span>
+        <span class="region-block__icon" aria-hidden="true">${shellIcon(region.icon, 24)}</span>
         <div class="region-block__titles">
           <h2 class="region-block__title" id="region-title-${region.key}">${shellSafe(region.name)}</h2>
-          <p class="region-block__plain">${shellSafe(region.plain)}</p>
+          <p class="region-block__plain">${shellSafe(region.plain)} · ${open} of ${total} modules open</p>
         </div>
       </div>
       <div class="region-modules">
@@ -228,9 +242,9 @@ function bindRegionModuleClicks(mount) {
       const minLevel = moduleMinLevel(meta.id, nav);
       if (typeof canAccessLevel === 'function' && !canAccessLevel(userLevel, minLevel)) {
         if (typeof window.showLevelLockedModal === 'function') {
-          window.showLevelLockedModal({ requiredLevel: minLevel, currentLevel: userLevel, moduleName: meta.label });
+          window.showLevelLockedModal({ requiredLevel: minLevel, currentLevel: userLevel, moduleName: meta.plain });
         } else {
-          toast(`🔒 ${meta.label} requires ${minLevel} rank to unlock.`, 'coral');
+          toast(`${meta.plain} requires ${minLevel} rank to unlock.`, 'coral');
         }
         return;
       }
@@ -254,12 +268,6 @@ function renderRegionHub(mount, regionKeys, title, subtitle) {
 
 /* ------------------------------ destinations ------------------------------ */
 
-VIEW_RENDERERS['map'] = async (mount) => {
-  // Phase 2: the existing kingdom map until the living map lands in Phase 3.
-  if (typeof VIEW_RENDERERS['kingdoms'] === 'function') return VIEW_RENDERERS['kingdoms'](mount);
-  mount.innerHTML = '<div class="view-page-head"><h1 class="view-page-head__title">Map</h1><p class="view-page-head__sub">The kingdom map is loading.</p></div>';
-};
-
 VIEW_RENDERERS['practise'] = async (mount) => {
   renderRegionHub(mount, ['build', 'listen', 'prove'], 'Practise', 'Build skills, listen and read, and prove what you know.');
 };
@@ -276,35 +284,36 @@ VIEW_RENDERERS['me'] = async (mount) => {
   const user = (typeof S !== 'undefined' && S.user) || {};
   const level = typeof getStudentLevel === 'function' ? getStudentLevel(user) : 'Beginner';
   const links = [
-    { route: 'profile', icon: 'user', label: 'Dragon Rider Profile', plain: 'Your account, class and learning status' },
-    { route: 'progress', icon: 'trophy', label: 'Dragon Progression & Badges', plain: 'XP, badges and dragon evolution' },
-    { route: 'tutor', icon: 'message', label: 'Ignis: Dragon Mentor', plain: 'Ask your AI mentor anything' },
+    { route: 'profile', icon: 'user-round', plain: 'Profile', detail: 'Account, class and status' },
+    { route: 'progress', icon: 'trophy', plain: 'Progression', detail: 'XP, badges and dragon evolution' },
+    { route: 'tutor', icon: 'message-circle', plain: 'AI mentor', detail: 'Ask anything about English' },
   ];
+
   mount.innerHTML = `
     <div class="view-page-head">
       <h1 class="view-page-head__title">Me</h1>
       <p class="view-page-head__sub">${shellSafe(tierTitleFor(level))} · ${shellSafe(level)}</p>
     </div>
-    <div class="region-block region-accent-prove">
+    <div class="region-block">
       <div class="region-modules">
         ${links
           .map(
             (l) => `
           <button type="button" class="region-module" data-route="${l.route}">
-            <span class="region-module__icon" aria-hidden="true">${moduleIconHtml(l.icon)}</span>
+            <span class="region-module__icon" aria-hidden="true">${shellIcon(l.icon)}</span>
             <span class="region-module__body">
-              <span class="region-module__name">${shellSafe(l.label)}</span>
-              <span class="region-module__plain">${shellSafe(l.plain)}</span>
+              <span class="region-module__name">${shellSafe(l.plain)}</span>
+              <span class="region-module__plain">${shellSafe(l.detail)}</span>
             </span>
-            <span class="region-module__state" aria-hidden="true">→</span>
+            <span class="region-module__state" aria-hidden="true">${shellIcon('chevron-right', 18)}</span>
           </button>`
           )
           .join('')}
       </div>
       <div class="me-actions">
-        <button type="button" class="me-action" id="me-theme">🎨 Theme: light / dark</button>
-        <button type="button" class="me-action" id="me-sound">🔔 Sound on / off</button>
-        <button type="button" class="me-action me-action--danger" id="me-signout">Sign out</button>
+        <button type="button" class="me-action" id="me-theme">${shellIcon('palette', 18)} Theme</button>
+        <button type="button" class="me-action" id="me-sound">${shellIcon('volume-2', 18)} Sound</button>
+        <button type="button" class="me-action me-action--danger" id="me-signout">${shellIcon('log-out', 18)} Sign out</button>
       </div>
     </div>`;
 
@@ -318,7 +327,7 @@ VIEW_RENDERERS['me'] = async (mount) => {
     soundBtn.addEventListener('click', () => {
       if (window.DragonMascot && window.DragonMascot.toggleSound) {
         const active = window.DragonMascot.toggleSound();
-        toast(active ? 'Dragon Chimes & Audio: Active 🔔' : 'Sound Muted 🔕', 'voice');
+        toast(active ? 'Sound on' : 'Sound off', 'voice');
         renderTopbar();
       }
     });
@@ -333,4 +342,7 @@ window.LinGrowShell = {
   DESTINATION_OF_VIEW,
   moduleMeta,
   openModule,
+  regionOpenCount,
+  tierTitleFor,
+  unlockText,
 };

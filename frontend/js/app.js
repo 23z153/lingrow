@@ -39,13 +39,13 @@ function toast(msg, kind='sprout'){
   }
 
   const icons = {
-    sprout: '✨',
-    coral: '🔥',
-    amber: '💡',
-    voice: '🐉',
-    info: '📜',
+    sprout: lucide('sparkles', 16),
+    coral: lucide('flame', 16),
+    amber: lucide('sparkles', 16),
+    voice: lucide('message-circle', 16),
+    info: lucide('book-text', 16),
   };
-  const icon = icons[kind] || '✨';
+  const icon = icons[kind] || icons.sprout;
 
   const t = el(`
     <div class="toast toast-${kind}">
@@ -98,7 +98,7 @@ function toggleTheme() {
 
 function updateThemeIcons() {
   const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
-  const iconSvg = isDark ? (ICONS.sun || '') : (ICONS.moon || '');
+  const iconSvg = isDark ? lucide('sun', 18) : lucide('moon', 18);
   const title = isDark ? 'Switch to light mode' : 'Switch to dark mode';
   const topIcon = document.getElementById('theme-toggle-icon');
   if (topIcon) {
@@ -128,8 +128,8 @@ function renderLogin(){
   <div class="login-wrap">
     <div class="login-art">
       <div class="brand">
-        <div class="brand-mark" style="background:linear-gradient(135deg,#F59E0B,#EF4444);color:#0F172A;font-size:18px">🐉</div>
-        <div><div class="brand-name">LinGrow AI</div><div class="brand-sub">Dragon Academy Universe</div></div>
+        <div class="brand-mark" style="font-size:16px">${lucide('graduation-cap', 20)}</div>
+        <div><div class="brand-name">LinGrow AI</div><div class="brand-sub">English Communication Platform</div></div>
       </div>
       <div>
         <div class="login-tagline">Train Your Mind.<br/>Awaken Your Dragon.<br/>Master English.</div>
@@ -140,15 +140,15 @@ function renderLogin(){
       </div>
     </div>
     <div class="login-form-side">
-      <div class="role-tabs" id="role-tabs">
-        ${['student','teacher','admin'].map(r=>`<div class="role-tab ${r===loginRole?'active':''}" data-role="${r}">${r[0].toUpperCase()+r.slice(1)}</div>`).join('')}
+      <div class="role-tabs" id="role-tabs" role="group" aria-label="Account type">
+        ${['student','teacher','admin'].map(r=>`<button type="button" class="role-tab ${r===loginRole?'active':''}" data-role="${r}" aria-pressed="${r===loginRole}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}
       </div>
       <div id="login-error">${verifyNoticeHTML}</div>
       <form id="auth-form" class="col gap-md">
         <div><label class="field-label">Email Address</label><input type="email" id="f-email" placeholder="you@college.edu" required aria-label="you@college.edu"></div>
         <div><label class="field-label">Password</label><input type="password" id="f-password" placeholder="••••••••" required aria-label=""></div>
         <button class="btn btn-primary" type="submit" style="width:100%;margin-top:6px" id="auth-submit">
-          Sign in ${ICONS.arrowRight}
+          Sign in ${lucide('arrow-right', 18)}
         </button>
       </form>
       <div class="form-switch" style="font-size:12px;color:var(--cream-faint);line-height:1.5;text-align:center">
@@ -180,8 +180,7 @@ function renderLogin(){
 
   $all2('#role-tabs .role-tab').forEach(tab=>{
     tab.onclick = ()=>{ loginRole = tab.dataset.role; renderLogin(); };
-  });
-  $all2('.demo-fill-btn').forEach(btn => {
+  });  $all2('.demo-fill-btn').forEach(btn => {
     btn.onclick = () => {
       $('#f-email').value = btn.dataset.email;
       $('#f-password').value = 'password123';
@@ -359,7 +358,7 @@ window.showLevelLockedModal = function(data = {}) {
   modal.innerHTML = `
     <div class="modal level-lock-modal" style="max-width:500px;text-align:center;padding:28px 24px;border:1px solid rgba(239,68,68,0.35);box-shadow:0 12px 40px rgba(0,0,0,0.5), 0 0 24px rgba(239,68,68,0.25);border-radius:18px">
       <div class="level-lock-icon-wrap" style="margin-bottom:14px">
-        <span style="font-size:48px;display:inline-block;filter:drop-shadow(0 0 12px rgba(239,68,68,0.4))">🔒</span>
+        <span style="display:inline-block;color:var(--color-error)">${lucide('lock', 44)}</span>
       </div>
       <div class="pill coral" style="font-size:10.5px;letter-spacing:0.06em;font-weight:800;margin-bottom:8px">ANCIENT RUNE SEALED</div>
       <h2 style="font-size:22px;font-family:var(--font-display);font-weight:800;margin-bottom:8px;color:var(--color-text)">
@@ -384,7 +383,7 @@ window.showLevelLockedModal = function(data = {}) {
       </div>
 
       <div style="font-size:12px;color:var(--cream-dim);background:rgba(245,158,11,0.08);border:1px solid rgba(245,158,11,0.2);padding:10px 14px;border-radius:10px;margin-bottom:24px;text-align:left;line-height:1.45">
-        💡 <b>Promotion Path:</b> Master foundational chambers in your current tier, ask your mentor or teacher to review your proficiency, or complete the Level-Up Trial when eligible.
+        <b>Promotion Path:</b> Master foundational chambers in your current tier, ask your mentor or teacher to review your proficiency, or complete the Level-Up Trial when eligible.
       </div>
 
       <div class="row gap-sm" style="justify-content:center;flex-wrap:wrap">
@@ -523,12 +522,12 @@ function renderShell(){
   // Students get the five primary destinations; staff keep their role tools.
   const destinations = (window.LinGrowShell && window.LinGrowShell.NAV_DESTINATIONS) || [];
   const items = role === 'student'
-    ? destinations.map((d) => ({ id: d.id, label: d.label, emoji: d.icon }))
+    ? destinations.map((d) => ({ id: d.id, label: d.label, lucideIcon: d.icon }))
     : (NAV[role] || []).flatMap((g) => g.items.map((it) => ({ id: it.id, label: it.label, icon: it.icon })));
 
   nav.innerHTML = items.map((it) => `
     <button type="button" class="app-nav__item" data-dest="${it.id}" aria-current="${S.view === it.id ? 'page' : 'false'}">
-      <span class="app-nav__icon" aria-hidden="true">${it.emoji || ICONS[it.icon] || '✨'}</span>
+      <span class="app-nav__icon" aria-hidden="true">${it.lucideIcon ? lucide(it.lucideIcon, 18) : ICONS[it.icon] || lucide('circle', 18)}</span>
       <span class="app-nav__label">${esc(it.label)}</span>
     </button>
   `).join('');
@@ -561,15 +560,15 @@ function renderTopbar(){
     const streakScale = Math.min(1.5, 1 + streak * 0.06);
     chips = `
       <button type="button" class="strip-chip strip-chip--streak" title="${streak} day streak" onclick="setView('progress')">
-        <span class="strip-chip__flame" aria-hidden="true" style="transform:scale(${streakScale})">🔥</span>
+        <span class="strip-chip__icon strip-chip__icon--reward" aria-hidden="true" style="transform:scale(${streakScale})">${lucide('flame', 16)}</span>
         <span class="num">${streak}d</span>
       </button>
       <button type="button" class="strip-chip strip-chip--xp" title="${S.user.xp||0} total XP" onclick="setView('progress')">
-        <span class="strip-chip__icon" aria-hidden="true">⚡</span>
+        <span class="strip-chip__icon strip-chip__icon--reward" aria-hidden="true">${lucide('zap', 16)}</span>
         <span class="num">${S.user.xp||0} XP</span>
       </button>
       <button type="button" class="strip-chip strip-chip--level topbar-level-badge" title="Learner rank: ${esc(tierTitle)} (${esc(userLevel)})" onclick="setView('progress')">
-        <span class="strip-chip__icon" aria-hidden="true">🛡️</span>
+        <span class="strip-chip__icon" aria-hidden="true">${lucide('shield', 16)}</span>
         <span>${esc(tierTitle)}</span>
       </button>`;
   }
@@ -584,13 +583,13 @@ function renderTopbar(){
   strip.innerHTML = `
     ${banner}
     <div class="app-topstrip__brand">
-      <span class="app-topstrip__mark" aria-hidden="true">🐉</span>
+      <span class="app-topstrip__mark" aria-hidden="true">${lucide('graduation-cap', 20)}</span>
       <span class="app-topstrip__name">LinGrow AI</span>
     </div>
     <div class="app-topstrip__spacer"></div>
     <div class="app-topstrip__chips">${chips}</div>
     <button type="button" class="strip-icon-btn" id="sound-toggle-btn" aria-label="Toggle UI audio and chimes" title="Toggle sound">
-      <span id="sound-toggle-icon" aria-hidden="true">${window.DragonMascot && window.DragonMascot.isSoundEnabled && window.DragonMascot.isSoundEnabled() ? '🔔' : '🔕'}</span>
+      <span id="sound-toggle-icon" aria-hidden="true">${window.DragonMascot && window.DragonMascot.isSoundEnabled && window.DragonMascot.isSoundEnabled() ? lucide('volume-2', 18) : lucide('volume-x', 18)}</span>
     </button>
     <button type="button" class="strip-icon-btn" id="theme-toggle-btn" aria-label="Toggle light or dark theme" title="Toggle theme">
       <span id="theme-toggle-icon" aria-hidden="true"></span>
@@ -604,8 +603,8 @@ function renderTopbar(){
       if (window.DragonMascot && window.DragonMascot.toggleSound) {
         const active = window.DragonMascot.toggleSound();
         const icon = $('#sound-toggle-icon');
-        if (icon) icon.textContent = active ? '🔔' : '🔕';
-        toast(active ? 'Dragon Chimes & Audio: Active 🔔' : 'Sound Muted 🔕', 'voice');
+        if (icon) icon.innerHTML = active ? lucide('volume-2', 18) : lucide('volume-x', 18);
+        toast(active ? 'Sound on' : 'Sound off', 'voice');
       }
     };
   }
@@ -643,21 +642,23 @@ function markActiveNav(){
 
 async function setView(view){
   if (typeof window.cleanupExamHallTimers === 'function') window.cleanupExamHallTimers();
+  // The map is the only home. Keep #dashboard working by redirecting it.
+  if (view === 'dashboard') view = 'map';
   // Generation token: only the latest navigation may paint. Incremented on
   // every setView (and on logout) so stale async renderers are dropped.
   const viewToken = (S._viewSeq = (S._viewSeq || 0) + 1);
   if (S.view === 'discover' && view !== 'discover' && window.LinGrowDiscover && typeof window.LinGrowDiscover.cleanup === 'function') {
     window.LinGrowDiscover.cleanup();
   }
-  const defaultHome = S.user?.role === 'student' ? 'dashboard' : S.user?.role === 'teacher' ? 't-dashboard' : 'a-users';
+  const defaultHome = S.user?.role === 'student' ? 'map' : S.user?.role === 'teacher' ? 't-dashboard' : 'a-users';
 
   // Fallback if view is undefined or renderer missing
   if (!view || typeof VIEW_RENDERERS[view] !== 'function') {
     if (view && view !== defaultHome && typeof VIEW_RENDERERS[defaultHome] === 'function') {
       console.warn(`View '${view}' is not registered in VIEW_RENDERERS. Falling back to '${defaultHome}'.`);
       view = defaultHome;
-    } else if (typeof VIEW_RENDERERS['dashboard'] === 'function') {
-      view = 'dashboard';
+    } else if (typeof VIEW_RENDERERS['map'] === 'function') {
+      view = 'map';
     }
   }
 
@@ -676,7 +677,7 @@ async function setView(view){
         if (typeof window.showLevelLockedModal === 'function') {
           window.showLevelLockedModal({ requiredLevel: minLevel, currentLevel: userLevel, moduleName: item.label });
         } else {
-          toast(`🔒 ${item.label} is locked in the ${minLevel} tier!`, 'coral');
+          toast(`${item.label} is locked in the ${minLevel} tier`, 'coral');
         }
         return;
       }
@@ -734,12 +735,12 @@ async function setView(view){
       // Small 150ms retry delay in case script tags are still finalizing
       await new Promise(r => setTimeout(r, 150));
       if (typeof VIEW_RENDERERS[view] !== 'function') {
-        if (typeof VIEW_RENDERERS['dashboard'] === 'function') {
+        if (typeof VIEW_RENDERERS['map'] === 'function') {
           console.warn(`Chamber '${view}' not found, redirecting to Dragon Kingdom.`);
-          view = 'dashboard';
-          S.view = 'dashboard';
+          view = 'map';
+          S.view = 'map';
           if (loaderHandle) loaderHandle.hide();
-          return await VIEW_RENDERERS['dashboard'](mount);
+          return await VIEW_RENDERERS['map'](mount);
         }
         throw new Error(`The '${view}' chamber could not be unlocked.`);
       }
@@ -760,12 +761,12 @@ async function setView(view){
     const isAuthErr = errMessage.toLowerCase().includes('auth') || errMessage.toLowerCase().includes('forbidden') || errMessage.toLowerCase().includes('unauthorized');
     mount.innerHTML = `
       <div class="card card-fantasy empty-state col gap-sm" style="padding:36px 24px;max-width:480px;margin:40px auto;text-align:center;border-radius:18px">
-        <div style="font-size:36px">${isAuthErr ? '🔒' : '🐉'}</div>
+        <div style="margin-bottom:8px;color:var(--color-text-muted)">${lucide('lock', 32)}</div>
         <h3 style="font-size:18px;font-weight:700;font-family:var(--font-display);color:var(--color-text)">${isAuthErr ? 'Access Restricted' : 'Dragon Chamber Sealed'}</h3>
         <p style="font-size:13.5px;color:var(--cream-dim);line-height:1.5;margin:4px 0 16px">${esc(errMessage)}</p>
         <div class="row gap-sm" style="justify-content:center;flex-wrap:wrap">
           <button class="btn btn-primary btn-sm" onclick="setView('${view}')">Retry Chamber</button>
-          <button class="btn btn-secondary btn-sm" onclick="setView('dashboard')">Return to Dragon Kingdom</button>
+          <button class="btn btn-secondary btn-sm" onclick="setView('map')">Return to Dragon Kingdom</button>
           ${isAuthErr ? `<button class="btn btn-ghost btn-sm" onclick="logout()">Sign in as Admin</button>` : ''}
         </div>
       </div>`;
@@ -789,11 +790,10 @@ async function enterApp(){
   }
   $('#app').classList.add('active');
   renderShell();
-  if (onboarded && window.DragonMascot && window.DragonMascot.initFloatingCompanion) {
-    window.DragonMascot.initFloatingCompanion(S.user);
-  }
+  // Ignis now appears only in onboarding, loaders and achievements
+  // (the always-on floating companion was removed in the redesign).
   const home = S.user.role === 'student'
-    ? (!onboarded ? 'onboarding' : !interestsDone ? 'interests-onboarding' : 'dashboard')
+    ? (!onboarded ? 'onboarding' : !interestsDone ? 'interests-onboarding' : 'map')
     : S.user.role === 'teacher' ? 't-dashboard' : 'a-users';
   const hashView = (location.hash || '').replace(/^#/, '').trim();
   const sessionView = sessionStorage.getItem('lingrow_current_view');
@@ -930,11 +930,8 @@ function initGlobalChatbot() {
   function updateChatbotAvatar(mood = 'idle') {
     const avatarEl = $('#chatbot-mascot-avatar');
     if (!avatarEl) return;
-    const user = (typeof currentUser !== 'undefined' ? currentUser : null) || window.currentUser || { xp: 0 };
-    const evo = window.DragonMascot ? window.DragonMascot.getEvolutionByXp(user.xp || 0) : { stage: 2, name: 'Ignis' };
-    const imgUrl = window.DragonMascot ? window.DragonMascot.getImage(evo.stage) : '/img/dragon/dragon-stage-2.jpg';
     avatarEl.className = `chatbot-mascot-avatar ${mood && mood !== 'idle' ? mood : ''}`;
-    avatarEl.innerHTML = `<img src="${imgUrl}" alt="${evo.name}" class="dragon-avatar-photo" />`;
+    avatarEl.innerHTML = typeof lucide === 'function' ? lucide('bot', 20) : '';
   }
 
   function setChatbotMascotMood(mood = 'idle') {
@@ -1001,10 +998,10 @@ function initGlobalChatbot() {
     const chipsContainer = $('#chatbot-quick-chips');
     if (!chipsContainer) return;
     const suggestions = [
-      { label: '🔍 Check my grammar', text: 'Can you please check my sentence for grammar and clarity: ' },
-      { label: '📝 Quiz me on this', text: 'Give me a quick 1-question quiz on what we just discussed.' },
-      { label: '💡 Explain simpler', text: 'Could you explain that more simply with an easy everyday analogy?' },
-      { label: '🎯 Drill weak words', text: 'Give me a practice sentence using one of my weak vocabulary words.' },
+      { label: 'Check my grammar', text: 'Can you please check my sentence for grammar and clarity: ' },
+      { label: 'Quiz me on this', text: 'Give me a quick 1-question quiz on what we just discussed.' },
+      { label: 'Explain simpler', text: 'Could you explain that more simply with an easy everyday analogy?' },
+      { label: 'Drill weak words', text: 'Give me a practice sentence using one of my weak vocabulary words.' },
     ];
 
     chipsContainer.innerHTML = suggestions.map((s) => `
@@ -1547,7 +1544,7 @@ function initGlobalChatbot() {
     if (!chatbotHistory.length) {
       msgs.innerHTML = `
         <div style="text-align:center;padding:28px 12px;color:var(--cream-dim)">
-          <div style="font-size:36px;margin-bottom:8px">🐉</div>
+          <div style="margin-bottom:8px;color:var(--color-primary)">${lucide('message-circle', 34)}</div>
           <div style="font-weight:700;font-size:15px;color:var(--color-text);margin-bottom:4px">Greetings from Ignis!</div>
           <div style="font-size:13px;line-height:1.5;max-width:320px;margin:0 auto">I am your dragon mentor and language coach. Ask me to review grammar, explain vocabulary words, or quiz you on common idioms!</div>
         </div>

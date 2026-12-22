@@ -19,7 +19,7 @@ window.Loader = (function () {
           <div class="lg-egg" aria-hidden="true">
             <div class="lg-egg__body"></div>
             <div class="lg-egg__crack"></div>
-            <div class="lg-egg__peek">🐉</div>
+            <img class="lg-egg__peek" src="/img/dragon/dragon-stage-1.jpg" alt="" />
           </div>`;
       case 'flame':
         return `<div class="lg-flame" aria-hidden="true"><span class="lg-flame__puff"></span><span class="lg-flame__puff"></span><span class="lg-flame__puff"></span></div>`;
