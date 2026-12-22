@@ -10,6 +10,7 @@ if (process.env.NODE_ENV === 'production' && process.env.ALLOW_TEST_REGISTRATION
 
 const createApp = require('./src/app');
 const connectDB = require('./src/config/db');
+const { ensureDatabaseIndexes } = require('./src/config/db');
 const { startExamScheduler } = require('./src/services/examScheduler');
 const { startSpeakingVolcanoScheduler } = require('./src/services/speakingVolcanoScheduler');
 const { preloadWhisperModel } = require('./src/services/localSttService');
@@ -54,7 +55,11 @@ process.on('uncaughtException', (err) => {
   console.error(`[server] uncaughtException (controlled shutdown): ${msg}`);
   gracefulShutdown(1);
 });
-connectDB().then(() => {
+connectDB().then(async () => {
+  // Wait for the unique indexes before accepting any request, so duplicate
+  // inserts cannot slip through during the first seconds after boot.
+  await ensureDatabaseIndexes();
+
   startExamScheduler(10000);
   startSpeakingVolcanoScheduler(60 * 60 * 1000);
   httpServer = app.listen(PORT, '0.0.0.0', () => {

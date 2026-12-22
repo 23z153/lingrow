@@ -41,8 +41,7 @@ function convertSrvToDirectUri(srvUri) {
   }
 }
 
-async function connectDB() {
-  const uri = process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/lingrow_ai';
+async function connectDB() {  const uri = process.env.MONGO_URI || process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/lingrow_ai';
   const connectionOptions = {
     maxPoolSize: 50,
     minPoolSize: 5,
@@ -104,5 +103,40 @@ async function connectDB() {
   }
 }
 
+/**
+ * Build every registered model's indexes before the server accepts requests.
+ *
+ * Uses Model.createIndexes() (not init()) so the unique constraints are
+ * created even when autoIndex is disabled in production.
+ *
+ * - Never drops indexes and never deletes data.
+ * - If an index cannot be built (usually pre-existing duplicates), the error
+ *   is logged for that model and the remaining models are still processed;
+ *   the server then starts (availability) but the problem is loud in the log.
+ *
+ * @returns {Promise<{models:number, failed:Array<{model:string,error:string}>}>}
+ */
+async function ensureDatabaseIndexes() {
+  const names = mongoose.modelNames();
+  const failed = [];
+  for (const name of names) {
+    const model = mongoose.model(name);
+    try {
+      await model.createIndexes();
+    } catch (err) {
+      failed.push({ model: name, error: err.message });
+      console.error(`[db] could not create indexes for ${name}: ${err.message}`);
+    }
+  }
+  if (failed.length) {
+    console.error(
+      `[db] ${failed.length} model(s) still lack an index (likely duplicate documents). ` +
+        'Resolve the duplicates and restart to enforce uniqueness. No data was deleted.'
+    );
+  }
+  return { models: names.length, failed };
+}
+
 module.exports = connectDB;
+module.exports.ensureDatabaseIndexes = ensureDatabaseIndexes;
 

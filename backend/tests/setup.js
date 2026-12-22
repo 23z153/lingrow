@@ -80,7 +80,6 @@ beforeAll(async () => {
     try {
       await mongoose.connect(remoteUri, { serverSelectionTimeoutMS: 5000 });
       connected = true;
-      return;
     } catch (e) {
       if (remoteUri.startsWith('mongodb+srv://')) {
         const directUri = convertSrvToDirectUri(remoteUri);
@@ -88,33 +87,48 @@ beforeAll(async () => {
           try {
             await mongoose.connect(directUri, { serverSelectionTimeoutMS: 5000 });
             connected = true;
-            return;
           } catch (_) {}
         }
       }
     }
   }
   // Try local MongoDB first if running
-  try {
-    await mongoose.connect('mongodb://127.0.0.1:27017/lingrow_test', { serverSelectionTimeoutMS: 1500 });
-    connected = true;
-    return;
-  } catch (e) {}
-
-  for (let attempt = 0; attempt < 2; attempt++) {
+  if (!connected) {
     try {
-      mongod = await MongoMemoryServer.create({
-        instance: {
-          ip: '127.0.0.1',
-          launchTimeout: 12000,
-        },
-      });
-      await mongoose.connect(mongod.getUri(), { serverSelectionTimeoutMS: 5000 });
+      await mongoose.connect('mongodb://127.0.0.1:27017/lingrow_test', { serverSelectionTimeoutMS: 1500 });
       connected = true;
-      break;
-    } catch (err) {
-      if (attempt === 1) {
-        console.warn('[test:setup] MongoMemoryServer failed to start:', err.message);
+    } catch (e) {}
+  }
+
+  if (!connected) {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      try {
+        mongod = await MongoMemoryServer.create({
+          instance: {
+            ip: '127.0.0.1',
+            launchTimeout: 12000,
+          },
+        });
+        await mongoose.connect(mongod.getUri(), { serverSelectionTimeoutMS: 5000 });
+        connected = true;
+        break;
+      } catch (err) {
+        if (attempt === 1) {
+          console.warn('[test:setup] MongoMemoryServer failed to start:', err.message);
+        }
+      }
+    }
+  }
+
+  // Wait for every model's indexes (unique constraints) before the first test
+  // runs. At this point the test file is fully loaded, so all its models are
+  // registered. A failed build is reported, never silently ignored.
+  if (connected) {
+    for (const model of Object.values(mongoose.models)) {
+      try {
+        await model.init();
+      } catch (err) {
+        console.warn(`[test:setup] could not build indexes for ${model.modelName}: ${err.message}`);
       }
     }
   }
