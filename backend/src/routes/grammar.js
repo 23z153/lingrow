@@ -472,6 +472,33 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
         .filter(Boolean);
     }
 
+    // Locked answers always win, even for legacy submits without an attemptId.
+    // Any locked answer in this user's open attempts for the topic overrides
+    // whatever the browser sends for that question.
+    if (!session) {
+      const openSessions = await GrammarTestSession.find({
+        user: req.user._id,
+        topic: topic._id,
+        status: 'in_progress',
+        expiresAt: { $gt: new Date() },
+      })
+        .select('questions')
+        .lean();
+      const lockedByQuestion = new Map();
+      for (const open of openSessions) {
+        for (const sq of open.questions || []) {
+          if (sq.locked) lockedByQuestion.set(toIdString(sq.questionId), sq.selectedOption);
+        }
+      }
+      if (lockedByQuestion.size) {
+        scoringAnswers = targetQuestions.map((q, idx) => {
+          const locked = lockedByQuestion.get(toIdString(q._id));
+          if (locked !== undefined && locked !== null) return locked;
+          return answers[idx] !== undefined ? Number(answers[idx]) : -1;
+        });
+      }
+    }
+
     let correctCount = 0;
     const evaluatedAnswers = targetQuestions.map((q, idx) => {
       const selectedOption = scoringAnswers[idx] !== undefined ? Number(scoringAnswers[idx]) : -1;

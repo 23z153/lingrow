@@ -203,8 +203,7 @@ describe('Grammar instant feedback (server-side attempts)', () => {
     expect(submit.body.score).toBe(100);
   });
 
-  test('a network retried submit does not double-award XP', async () => {
-    const attempt = await startAttempt();
+  test('a network retried submit does not double-award XP', async () => {    const attempt = await startAttempt();
     const payload = { attemptId: attempt.attemptId, answers: attempt.questions.map((q) => originOf(q).correctAnswer) };
     const first = await auth(request(app).post(`/api/grammar/${topic._id}/submit`).send(payload));
     const xpAfterFirst = (await User.findById(student.user._id)).xp;
@@ -217,5 +216,33 @@ describe('Grammar instant feedback (server-side attempts)', () => {
     // The retry must not change XP at all.
     expect(xpAfterRetry).toBe(xpAfterFirst);
     expect(first.body.xpEarned).toBe(25);
+  });
+
+  test('a submit without attemptId cannot bypass a locked answer', async () => {
+    const attempt = await startAttempt();
+    const firstQ = attempt.questions[0];
+    const origin = originOf(firstQ);
+    const check = await auth(request(app).post(`/api/grammar/${topic._id}/check`).send({ attemptId: attempt.attemptId, questionId: firstQ._id, selectedOption: origin.correctAnswer }));
+    expect(check.body.isCorrect).toBe(true);
+
+    // Legacy submit: no attemptId, wrong answers for every question.
+    const wrong = attempt.questions.map((q) => (originOf(q).correctAnswer + 1) % 4);
+    const submit = await auth(request(app).post(`/api/grammar/${topic._id}/submit`).send({ answers: wrong, questionIds: attempt.questions.map((q) => q._id) }));
+    expect(submit.status).toBe(200);
+    expect(submit.body.correctCount).toBe(1); // only the locked question is correct
+  });
+
+  test('an answer selected but never checked is graded from the submission', async () => {
+    const attempt = await startAttempt();
+    const checkedQ = attempt.questions[0];
+    await auth(request(app).post(`/api/grammar/${topic._id}/check`).send({ attemptId: attempt.attemptId, questionId: checkedQ._id, selectedOption: originOf(checkedQ).correctAnswer }));
+
+    const answers = attempt.questions.map((q) => {
+      if (String(q._id) === String(checkedQ._id)) return 3; // ignored: the locked value wins
+      return originOf(q).correctAnswer; // unchecked questions are graded from this
+    });
+    const submit = await auth(request(app).post(`/api/grammar/${topic._id}/submit`).send({ attemptId: attempt.attemptId, answers }));
+    expect(submit.status).toBe(200);
+    expect(submit.body.correctCount).toBe(attempt.questions.length);
   });
 });
