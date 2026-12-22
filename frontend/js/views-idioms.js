@@ -153,7 +153,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         if (shell) {
           shell.innerHTML = `
             <div class="grove-empty">
-              <div class="grove-empty__icon">🌫️</div>
+              <div class="grove-empty__icon">${lucide('book-open', 26)}</div>
               <div class="grove-empty__title">The Grove is quiet right now</div>
               <div class="grove-empty__sub">${escapeHtml(err.message || 'Could not load expressions.')}</div>
               <div style="margin-top:12px"><button class="grove-btn grove-btn--primary grove-btn--sm" id="grove-reload">Try again</button></div>
@@ -181,9 +181,9 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         <h1 class="grove-title">Idioms & Phrasal Verbs</h1>
         <p class="grove-subtitle">Learn expressions. Speak naturally.</p>
         <div class="grove-header__stats">
-          <span class="grove-stat grove-stat--leaf">🌿 <b>${mastered}</b> mastered</span>
-          <span class="grove-stat">📚 <b>${total}</b> expressions</span>
-          ${due ? `<span class="grove-stat grove-stat--gold">⏰ <b>${due}</b> due for review</span>` : ''}
+          <span class="grove-stat grove-stat--leaf">${lucide('leaf', 16)} <b>${mastered}</b> mastered</span>
+          <span class="grove-stat">${lucide('book-open', 16)} <b>${total}</b> expressions</span>
+          ${due ? `<span class="grove-stat">${lucide('clock', 16)} <b>${due}</b> due for review</span>` : ''}
         </div>
       </header>`;
   }
@@ -290,7 +290,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
       ? items.map(cardHtml).join('')
       : `
         <div class="grove-empty" style="grid-column: 1 / -1">
-          <div class="grove-empty__icon">🔍</div>
+          <div class="grove-empty__icon">${lucide('search', 26)}</div>
           <div class="grove-empty__title">No expressions match</div>
           <div class="grove-empty__sub">Try a different search or filter.</div>
           <div style="margin-top:12px"><button class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-reset-filters">Reset filters</button></div>
@@ -460,7 +460,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
       if (slot) {
         slot.innerHTML = `
           <div class="grove-empty" style="margin-top:20px">
-            <div class="grove-empty__icon">🌫️</div>
+            <div class="grove-empty__icon">${lucide('x', 26)}</div>
             <div class="grove-empty__title">Could not open this expression</div>
             <div class="grove-empty__sub">${escapeHtml(err.message || 'Please try again.')}</div>
             <div style="margin-top:12px"><button class="grove-btn grove-btn--primary grove-btn--sm" id="grove-player-error-back">Back to Grove</button></div>
@@ -512,7 +512,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
             ${groveStateBadge(srsState)}
             ${
               p.view === 'stages'
-                ? '<button type="button" class="grove-btn grove-btn--gold grove-btn--sm" id="grove-open-convo">💬 Conversation practice</button>'
+                ? `<button type="button" class="grove-btn grove-btn--gold grove-btn--sm" id="grove-open-convo">${lucide('message-circle', 16)} Conversation practice</button>`
                 : ''
             }
           </div>
@@ -560,12 +560,12 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
           <div class="grove-stage-kicker">Stage 1 · Discover</div>
           <div class="grove-expression">
             <h2>${escapeHtml(d.expression)}</h2>
-            <button type="button" class="grove-icon-btn" id="grove-speak" aria-label="Listen to pronunciation" title="Listen">🔊</button>
+            <button type="button" class="grove-icon-btn" id="grove-speak" aria-label="Listen to pronunciation" title="Listen">${lucide('volume-2', 18)}</button>
           </div>
           <p class="grove-meaning">${escapeHtml(s1.figurativeMeaning || '')}</p>
         </div>
 
-        <p class="grove-scenario">📍 ${escapeHtml(s1.scenarioContext || '')}</p>
+        <p class="grove-scenario">${lucide('map', 16)} ${escapeHtml(s1.scenarioContext || '')}</p>
 
         <div class="grove-dialogue">
           ${(s1.dialogue || [])
@@ -595,7 +595,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
             ? `
           <div class="grove-grammar">
             <div class="grove-grammar__title">
-              <span>${d.isSeparable ? '🔄 Separable' : '🔒 Inseparable'}</span>
+              <span>${d.isSeparable ? `${lucide('activity', 16)} Separable` : `${lucide('lock', 16)} Inseparable`}</span>
               <span class="grove-muted" style="font-weight:600">phrasal verb${d.baseVerb ? ` · base verb “${escapeHtml(d.baseVerb)}”` : ''}</span>
             </div>
             <div>${escapeHtml(d.separableNote || '')}</div>
@@ -616,7 +616,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         }
 
         <div class="grove-note">
-          <span>🎚️</span>
+          <span>${lucide('message-circle', 16)}</span>
           <span><b>${escapeHtml(s1.register || 'Semi-Formal / Professional')}</b>${s1.regionNote ? ` · ${escapeHtml(s1.regionNote)}` : ''}</span>
         </div>
 
@@ -762,7 +762,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
               )
               .join('')}
           </div>
-          ${fill.hint ? `<div class="grove-hint" style="margin-top:6px">💡 ${escapeHtml(fill.hint)}</div>` : ''}
+          ${fill.hint ? `<div class="grove-hint" style="margin-top:6px">${lucide('sparkles', 14)} ${escapeHtml(fill.hint)}</div>` : ''}
         </div>
 
         <div class="grove-part">
@@ -771,7 +771,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
           <div class="grove-part__sentence" style="color:var(--grove-muted);font-style:italic">“${escapeHtml(rewrite.plainSentence || '')}”</div>
           <textarea class="grove-textarea" id="grove-rewrite-input" aria-label="Your rewritten sentence" placeholder="Type your rewritten sentence…">${escapeHtml(p.rewriteDraft)}</textarea>
           <div class="grove-row" style="justify-content:space-between;margin-top:4px">
-            <span class="grove-hint">${rewrite.hint ? `💡 ${escapeHtml(rewrite.hint)}` : ''}</span>
+            <span class="grove-hint">${rewrite.hint ? `${lucide('sparkles', 14)} ${escapeHtml(rewrite.hint)}` : ''}</span>
             <span class="grove-inline-check grove-inline-check--bad" id="grove-rewrite-check">Include “${escapeHtml(rewrite.targetPhrase || d.expression)}” in your sentence</span>
           </div>
         </div>
@@ -781,16 +781,16 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
           <div class="grove-part__sentence">${escapeHtml(spk.prompt || 'Say the sentence aloud.')}</div>
           <div class="grove-part__sentence" style="font-weight:600;border-left:3px solid var(--grove-success);padding-left:10px">“${escapeHtml(spk.referenceText || d.expression)}”</div>
           <div class="grove-mic-row">
-            <button type="button" class="grove-btn ${p.listening ? 'grove-btn--danger' : 'grove-btn--ghost'} grove-btn--sm" id="grove-mic">${p.listening ? '⏹ Stop' : '🎤 Speak'}</button>
+            <button type="button" class="grove-btn ${p.listening ? 'grove-btn--danger' : 'grove-btn--ghost'} grove-btn--sm" id="grove-mic">${p.listening ? lucide('circle', 16) + ' Stop' : lucide('mic', 16) + ' Speak'}</button>
             <span class="grove-mic-status ${p.listening ? 'grove-mic-status--live' : ''}">${p.listening ? 'Listening…' : p.transcript ? 'Captured ✓' : 'Optional — you can also type below.'}</span>
           </div>
           <textarea class="grove-textarea" id="grove-transcript-input" aria-label="Your spoken sentence" placeholder="Your spoken sentence appears here (or type it)…" style="min-height:56px;margin-top:8px">${escapeHtml(p.transcript)}</textarea>
-          ${spk.contextTip ? `<div class="grove-hint" style="margin-top:4px">💡 ${escapeHtml(spk.contextTip)}</div>` : ''}
+          ${spk.contextTip ? `<div class="grove-hint" style="margin-top:4px">${lucide('sparkles', 14)} ${escapeHtml(spk.contextTip)}</div>` : ''}
         </div>
 
         ${
           p.stage3Error
-            ? `<div class="grove-feedback grove-feedback--warn" role="alert"><div class="grove-feedback__title">⚠️ ${escapeHtml(p.stage3Error)}</div></div>`
+            ? `<div class="grove-feedback grove-feedback--warn" role="alert"><div class="grove-feedback__title">${lucide('x', 16)} ${escapeHtml(p.stage3Error)}</div></div>`
             : ''
         }
 
@@ -818,7 +818,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         ${stageHead('Stage 4 · Master', 'Review & retain')}
         <div class="grove-expression">
           <h2 style="font-size:clamp(20px,3vw,26px)">${escapeHtml(d.expression)}</h2>
-          <button type="button" class="grove-icon-btn" id="grove-speak" aria-label="Listen" title="Listen">🔊</button>
+          <button type="button" class="grove-icon-btn" id="grove-speak" aria-label="Listen" title="Listen">${lucide('volume-2', 18)}</button>
         </div>
         <p class="grove-meaning">${escapeHtml(d.stage1_discover?.figurativeMeaning || '')}</p>
         ${example ? `<p class="grove-example" style="margin-top:10px">“${escapeHtml(example)}”</p>` : ''}
@@ -911,7 +911,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
     const errorCard = c.error
       ? `
       <div class="grove-feedback grove-feedback--warn" role="alert" style="margin-top:12px">
-        <div class="grove-feedback__title">⚠️ ${c.error.code === 'CONVERSATION_TIMEOUT' ? 'The coach timed out' : 'The coach is unavailable'}</div>
+        <div class="grove-feedback__title">${lucide('x', 16)} ${c.error.code === 'CONVERSATION_TIMEOUT' ? 'The coach timed out' : 'The coach is unavailable'}</div>
         <div>${escapeHtml(c.error.message || 'Please retry in a moment.')}</div>
         <div class="grove-actions" style="margin-top:10px">
           <button type="button" class="grove-btn grove-btn--ghost grove-btn--sm" id="grove-convo-change">Change situation</button>
