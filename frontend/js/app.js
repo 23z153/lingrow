@@ -8,6 +8,7 @@ var VIEW_RENDERERS = window.VIEW_RENDERERS;
 const S = { user: null, view: 'dashboard', cache: {}, levelConfig: null };
 
 function $(sel, root=document){ return root.querySelector(sel); }
+function $$(sel, root=document){ return Array.from(root.querySelectorAll(sel)); }
 function el(html){
   const trimmed = (html || '').trim();
   if (trimmed.startsWith('<tr') || trimmed.startsWith('<td') || trimmed.startsWith('<th')) {

@@ -12,6 +12,8 @@
     'world-stage': 'World Stage',
     'simulator': 'Communication Simulator',
     'reading': "Scholar's Citadel",
+    'peer': 'Peer Practice Duels',
+    'debate': 'Dragon Debate Arena',
     'manual': 'Manual / Forge',
   };
   function formatWeakWordSource(src) {

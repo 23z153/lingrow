@@ -377,7 +377,12 @@ function openReadAloudPractice(passage){
           const seconds = (Date.now() - startTime) / 1000;
           if (!finalTranscript){ $('#rec-status').textContent = 'No speech captured — tap to try again.'; return; }
           try{
-            const { attempt, xpGain } = await Api.submitReadAloud({ passageId: passage._id, transcript: finalTranscript, seconds });
+            const { attempt, xpGain } = await Api.submitReadAloud({
+              passageId: passage._id,
+              transcript: finalTranscript,
+              seconds,
+              speechMetrics: SpeechInput.lastSpeechMetrics || undefined,
+            });
             renderReadAloudResult(attempt, xpGain);
             $('#rec-status').textContent = 'Tap to record again';
             addStudentXP(xpGain);
@@ -475,6 +480,14 @@ function renderReadAloudResult(attempt, xpGain){
       <div style="font-size:13.5px;color:var(--cream-dim);line-height:1.5;padding-top:8px;border-top:1px solid var(--line)">
         ${esc(shortTip)}
       </div>
+      ${attempt.speechMetrics && (attempt.speechMetrics.activeSpeechSeconds > 0 || attempt.speechMetrics.pauseCount > 0) ? `
+        <div class="row gap-xs" style="align-items:center;flex-wrap:wrap;margin-top:10px;font-size:11.5px;color:var(--cream-dim)">
+          <span class="pill" style="padding:3px 9px">⏸️ ${attempt.speechMetrics.pauseCount} pause${attempt.speechMetrics.pauseCount === 1 ? '' : 's'}${attempt.speechMetrics.longPauseCount ? ` (${attempt.speechMetrics.longPauseCount} long)` : ''}</span>
+          ${attempt.speechMetrics.maxPauseSeconds > 0 ? `<span class="pill" style="padding:3px 9px">Longest: ${attempt.speechMetrics.maxPauseSeconds}s</span>` : ''}
+          ${attempt.speechMetrics.articulationWpm > 0 ? `<span class="pill" style="padding:3px 9px">Active pace: ${attempt.speechMetrics.articulationWpm} wpm</span>` : ''}
+          ${attempt.speechMetrics.model ? `<span class="pill voice" style="padding:3px 9px">${esc(attempt.speechMetrics.model.replace(/^Xenova\//, ''))}</span>` : ''}
+        </div>
+      ` : ''}
     </div>
   `;
 
@@ -1117,6 +1130,7 @@ VIEW_RENDERERS['peer'] = async (mount) => {
   let activeGdRoom = null;
   let pollInterval = null;
   let currentPeerTab = 'gd'; // 'gd' | '1-on-1'
+  let currentGdFilter = 'active'; // 'active' | 'completed'
 
   async function renderPeerMain() {
     if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
@@ -1128,6 +1142,45 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 
     const sessions = Array.isArray(sessionsRes) ? sessionsRes : [];
     const gdRooms = Array.isArray(gdRoomsRes) ? gdRoomsRes : [];
+    const activeGdRooms = gdRooms
+      .filter((r) => r.status !== 'COMPLETED')
+      .sort((a, b) => (a.status === 'IN_PROGRESS' ? -1 : 1) - (b.status === 'IN_PROGRESS' ? -1 : 1));
+    const completedGdRooms = gdRooms.filter((r) => r.status === 'COMPLETED');
+
+    function renderGdRoomCard(r) {
+      const currentCount = r.participants?.length || 0;
+      const isFull = currentCount >= r.maxStudents;
+      const userJoined = (r.participants || []).some((p) => (p._id || p) === (S.user?._id || S.user?.id));
+      let statusPill = `<span class="pill amber">⌛ Lobby Open</span>`;
+      if (r.status === 'IN_PROGRESS') statusPill = `<span class="pill sprout">🔴 Live In-Progress</span>`;
+      else if (r.status === 'COMPLETED') statusPill = `<span class="pill voice">✓ Completed</span>`;
+
+      return `
+        <div class="card card-2" style="background:var(--color-surface);border:1px solid var(--color-border);padding:18px">
+          <div class="row gap-sm" style="margin-bottom:8px">
+            <span class="pill voice">Max: ${r.maxStudents} Students</span>
+            ${statusPill}
+          </div>
+          <h3 style="font-size:18px;margin-bottom:6px;color:var(--color-text);line-height:1.35">${esc(r.topic)}</h3>
+          <div style="font-size:13px;color:var(--color-text-muted);margin-bottom:12px">
+            Host: <b>${esc(r.teacher?.name || 'Teacher')}</b> &middot; Target: ${r.targetDurationMinutes || 5} Mins
+          </div>
+          <div class="row gap-sm" style="align-items:center">
+            <div style="font-size:13.5px;font-weight:700;color:var(--color-text)">👥 ${currentCount} / ${r.maxStudents} Joined</div>
+            <div class="spacer"></div>
+            ${r.status === 'COMPLETED' ? `
+              <button class="btn btn-ghost btn-sm" data-gd-report="${r._id}">📊 View AI Report</button>
+            ` : userJoined ? `
+              <button class="btn btn-primary btn-sm btn-action" data-gd-enter="${r._id}" style="background:var(--color-success);color:var(--color-on-bright);font-weight:700">➡️ Enter Room</button>
+            ` : `
+              <button class="btn btn-primary btn-sm" data-gd-join="${r._id}" ${isFull ? 'disabled' : ''} style="font-weight:700">
+                ${isFull ? 'Room Full' : '🚪 Join Lobby'}
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
 
     mount.innerHTML = `
       <div class="row" style="margin-bottom:18px;align-items:center;flex-wrap:wrap;gap:12px">
@@ -1150,54 +1203,40 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       <!-- Teacher-Led GD Rooms Section -->
       <div id="peer-gd-section" style="${currentPeerTab === 'gd' ? '' : 'display:none;'}">
         <div class="card card-2" style="margin-bottom:24px;border:1px solid var(--color-border);background:var(--color-surface);padding:22px">
-          <div class="row gap-sm" style="margin-bottom:12px;align-items:center">
+          <div class="row gap-sm" style="margin-bottom:14px;align-items:center;flex-wrap:wrap">
             <div>
-              <div style="font-size:17px;font-weight:700;color:var(--color-text)">👥 Teacher-Led Group Discussion (GD) Rooms (${gdRooms.length})</div>
+              <div style="font-size:17px;font-weight:700;color:var(--color-text)">👥 Teacher-Led Group Discussion (GD) Rooms</div>
               <div style="font-size:13.5px;color:var(--color-text-muted);margin-top:2px">
-                Teachers create GD rooms with specified student limits. Enter the lobby, participate in live speech, and receive a comprehensive AI evaluation report.
+                Join live or open GD lobbies, or review AI evaluation reports from completed sessions.
               </div>
             </div>
             <div class="spacer"></div>
-            <button class="btn btn-ghost btn-sm" id="refresh-gd-rooms-btn">🔄 Refresh Rooms</button>
+            <div class="role-tabs" role="tablist" aria-label="GD Status Filter" style="margin-bottom:0;background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:99px;padding:3px;display:inline-flex;gap:3px">
+              <button class="role-tab ${currentGdFilter === 'active' ? 'active' : ''}" id="gd-filter-active" type="button" style="border:none;outline:none;border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer">
+                Active (${activeGdRooms.length})
+              </button>
+              <button class="role-tab ${currentGdFilter === 'completed' ? 'active' : ''}" id="gd-filter-completed" type="button" style="border:none;outline:none;border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer">
+                Completed (${completedGdRooms.length})
+              </button>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="refresh-gd-rooms-btn">🔄 Refresh</button>
           </div>
 
-          <div class="grid grid-2 gap-md" id="gd-rooms-container" style="margin-top:14px">
-            ${gdRooms.map((r) => {
-              const currentCount = r.participants?.length || 0;
-              const isFull = currentCount >= r.maxStudents;
-              const userJoined = (r.participants || []).some(p => (p._id || p) === (S.user?._id || S.user?.id));
-              let statusPill = `<span class="pill amber">⌛ Lobby Open</span>`;
-              if (r.status === 'IN_PROGRESS') statusPill = `<span class="pill sprout">🔴 Live In-Progress</span>`;
-              else if (r.status === 'COMPLETED') statusPill = `<span class="pill voice">✓ Completed</span>`;
-
-              return `
-                <div class="card card-2" style="background:var(--color-surface);border:1px solid var(--color-border);padding:18px">
-                  <div class="row gap-sm" style="margin-bottom:8px">
-                    <span class="pill voice">Max: ${r.maxStudents} Students</span>
-                    ${statusPill}
-                  </div>
-                  <h3 style="font-size:18px;margin-bottom:6px;color:var(--color-text);line-height:1.35">${esc(r.topic)}</h3>
-                  <div style="font-size:13px;color:var(--color-text-muted);margin-bottom:12px">
-                    Host: <b>${esc(r.teacher?.name || 'Teacher')}</b> &middot; Target: ${r.targetDurationMinutes || 5} Mins
-                  </div>
-                  <div class="row gap-sm" style="align-items:center">
-                    <div style="font-size:13.5px;font-weight:700;color:var(--color-text)">👥 ${currentCount} / ${r.maxStudents} Joined</div>
-                    <div class="spacer"></div>
-                    ${r.status === 'COMPLETED' ? `
-                      <button class="btn btn-ghost btn-sm" data-gd-report="${r._id}">📊 View AI Report</button>
-                    ` : userJoined ? `
-                      <button class="btn btn-primary btn-sm" data-gd-enter="${r._id}" class="btn-action" style="background:var(--color-success);color:var(--color-on-bright);font-weight:700">➡️ Enter Room</button>
-                    ` : `
-                      <button class="btn btn-primary btn-sm" data-gd-join="${r._id}" ${isFull ? 'disabled' : ''} style="font-weight:700">
-                        ${isFull ? 'Room Full' : '🚪 Join Lobby'}
-                      </button>
-                    `}
-                  </div>
-                </div>
-              `;
-            }).join('')}
+          <div id="gd-active-pane" style="${currentGdFilter === 'active' ? '' : 'display:none;'}">
+            ${activeGdRooms.length ? `
+              <div class="grid grid-2 gap-md" id="gd-active-rooms-container" style="margin-top:10px">
+                ${activeGdRooms.map(renderGdRoomCard).join('')}
+              </div>
+            ` : `<div class="empty-state" style="padding:28px 16px;text-align:center">No active or open GD rooms right now. Ask your teacher to open a lobby, or check the Completed tab for past reports.</div>`}
           </div>
-          ${!gdRooms.length ? `<div class="empty-state" style="padding:28px 16px;text-align:center">No teacher GD rooms created yet. Ask your teacher to open a GD room lobby!</div>` : ''}
+
+          <div id="gd-completed-pane" style="${currentGdFilter === 'completed' ? '' : 'display:none;'}">
+            ${completedGdRooms.length ? `
+              <div class="grid grid-2 gap-md" id="gd-completed-rooms-container" style="margin-top:10px">
+                ${completedGdRooms.map(renderGdRoomCard).join('')}
+              </div>
+            ` : `<div class="empty-state" style="padding:28px 16px;text-align:center">No completed GD rooms yet.</div>`}
+          </div>
         </div>
       </div>
 
@@ -1216,9 +1255,9 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 
         <div class="grid grid-2 gap-md" id="peer-1on1-grid" style="margin-bottom:20px">
           <div class="card" id="peer-match-card" style="background:var(--color-surface);border:1px solid var(--color-border);padding:22px">
-            <div class="section-title" style="margin-bottom:10px">${ICONS.target} Find Practice Partner</div>
-            <div class="col gap-xs" style="margin-bottom:16px">
-              <label class="field-label" style="font-size:13px;font-weight:600;color:var(--color-text)">Topic for Discussion</label>
+            <div class="section-title" style="margin-bottom:10px">${ICONS.target} Enter 1-on-1 Practice Duel</div>
+            <div class="col gap-xs" style="margin-bottom:14px">
+              <label class="field-label" style="font-size:13px;font-weight:600;color:var(--color-text)">Duel Topic</label>
               <select id="peer-topic-select" class="input-field" style="background:var(--color-surface-2);color:var(--color-text);padding:10px 12px;border-radius:8px;border:1px solid var(--color-border);font-size:14px" aria-label="Peer practice topic">
                 <option value="Everyday Life &amp; Personal Hobbies">Everyday Life &amp; Personal Hobbies</option>
                 <option value="Campus Life &amp; Student Activities">Campus Life &amp; Student Activities</option>
@@ -1226,27 +1265,36 @@ VIEW_RENDERERS['peer'] = async (mount) => {
                 <option value="General Free Speech">General Free Conversation</option>
               </select>
             </div>
-            <button class="btn btn-primary" id="start-peer-btn" style="width:100%;font-weight:700">
-              ${ICONS.users} Find Peer &amp; Start 1-on-1 Call
-            </button>
+            <div class="col gap-xs">
+              <button class="btn btn-primary" id="start-peer-btn" style="width:100%;font-weight:700">
+                ${ICONS.users} Match With Online Classmate
+              </button>
+              <button class="btn btn-outline" id="start-peer-ai-btn" style="width:100%;font-weight:700">
+                🐉 Instant Duel vs Anonymized AI Partner
+              </button>
+            </div>
           </div>
 
           <div class="card" style="background:var(--color-surface);border:1px solid var(--color-border);padding:22px">
-            <div class="section-title" style="margin-bottom:10px">${ICONS.activity} Your Recent Peer Sessions</div>
+            <div class="section-title" style="margin-bottom:10px">${ICONS.activity} Your Recent Peer Duels</div>
             ${sessions && sessions.length ? `
-              <div class="col gap-xs" style="max-height:220px;overflow-y:auto">
+              <div class="col gap-xs" style="max-height:240px;overflow-y:auto">
                 ${sessions.map(s => `
                   <div class="row gap-sm" style="padding:10px 0;border-bottom:1px solid var(--color-border);align-items:center">
-                    <div>
-                      <div style="font-weight:700;font-size:14px;color:var(--color-text)">${esc(s.topic || 'Peer Practice Call')}</div>
-                      <div style="font-size:12px;color:var(--color-text-muted)">Duration: ${s.durationSeconds || 120}s &middot; ${timeAgo(s.createdAt)}</div>
+                    <div style="min-width:0;flex:1">
+                      <div style="font-weight:700;font-size:14px;color:var(--color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.topic || 'Peer Practice Duel')}</div>
+                      <div style="font-size:12px;color:var(--color-text-muted)">
+                        ${s.mode === 'ai_sparring' ? 'AI Partner' : 'Classmate'} &middot; ${(s.turns || []).length} turns &middot; ${s.durationSeconds || 0}s${s.myXpEarned ? ` &middot; +${s.myXpEarned} XP` : ''}
+                      </div>
                     </div>
-                    <div class="spacer"></div>
-                    <span class="pill sprout" style="font-size:11px">Completed</span>
+                    ${s.evaluation && s.evaluation.overall != null
+                      ? `<span class="pill sprout" style="font-size:11.5px;font-weight:700">${s.evaluation.overall}%</span>`
+                      : `<span class="pill voice" style="font-size:11px">${esc(s.status || 'completed')}</span>`
+                    }
                   </div>
                 `).join('')}
               </div>
-            ` : `<div class="empty-state" style="padding:24px 12px;text-align:center">No peer practice calls yet. Tap "Find Peer" to begin!</div>`}
+            ` : `<div class="empty-state" style="padding:24px 12px;text-align:center">No peer duels yet. Match a classmate or launch an AI Duel to begin!</div>`}
           </div>
         </div>
 
@@ -1278,6 +1326,23 @@ VIEW_RENDERERS['peer'] = async (mount) => {
     if (tabGd) tabGd.onclick = () => switchTab('gd');
     if (tab1on1) tab1on1.onclick = () => switchTab('1-on-1');
 
+    // GD Active / Completed filter toggle
+    const gdFilterActive = $('#gd-filter-active');
+    const gdFilterCompleted = $('#gd-filter-completed');
+    const gdActivePane = $('#gd-active-pane');
+    const gdCompletedPane = $('#gd-completed-pane');
+
+    function switchGdFilter(filter) {
+      currentGdFilter = filter;
+      gdFilterActive?.classList.toggle('active', filter === 'active');
+      gdFilterCompleted?.classList.toggle('active', filter === 'completed');
+      if (gdActivePane) gdActivePane.style.display = filter === 'active' ? 'block' : 'none';
+      if (gdCompletedPane) gdCompletedPane.style.display = filter === 'completed' ? 'block' : 'none';
+    }
+
+    if (gdFilterActive) gdFilterActive.onclick = () => switchGdFilter('active');
+    if (gdFilterCompleted) gdFilterCompleted.onclick = () => switchGdFilter('completed');
+
     // Attach Refresh & GD Action Listeners
     const refreshBtn = $('#refresh-gd-rooms-btn');
     if (refreshBtn) refreshBtn.onclick = () => renderPeerMain();
@@ -1306,44 +1371,83 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       };
     });
 
-    // 1-on-1 Match
+    // 1-on-1 Match (Real Classmate Polling + Instant AI Sparring Duel)
     const startBtn = $('#start-peer-btn');
+    const startAiBtn = $('#start-peer-ai-btn');
     const matchCard = $('#peer-match-card');
+
+    if (startAiBtn) {
+      startAiBtn.onclick = async () => {
+        const topic = $('#peer-topic-select').value;
+        startAiBtn.disabled = true;
+        if (startBtn) startBtn.disabled = true;
+        try {
+          const res = await Api.joinPeerQueue(topic, 'ai_sparring');
+          if (res.session) openPeerRoom(res.session, topic);
+        } catch (err) {
+          apiError(err);
+          renderPeerMain();
+        }
+      };
+    }
+
     if (startBtn) {
       startBtn.onclick = async () => {
         const topic = $('#peer-topic-select').value;
         startBtn.disabled = true;
+        if (startAiBtn) startAiBtn.disabled = true;
         matchCard.innerHTML = `
-          <div class="col gap-sm" style="text-align:center;padding:20px 0;align-items:center">
+          <div class="col gap-sm" style="text-align:center;padding:18px 0;align-items:center">
             <div class="badge-ic" style="font-size:32px;animation:pulse 1.5s infinite">${ICONS.users}</div>
-            <h3 style="font-size:18px">Searching for an anonymized peer partner…</h3>
+            <h3 style="font-size:18px">Waiting for an online classmate…</h3>
             <div style="font-size:13.5px;color:var(--cream-dim)">Topic: <b>${esc(topic)}</b></div>
-            <div style="font-size:12.5px;color:var(--purple);margin-top:4px">&#x1F9E0; Applying Sub-Band Voice Anonymization Filter</div>
-            <button class="btn btn-ghost btn-sm" id="cancel-queue-btn" style="margin-top:12px">Cancel Queue</button>
+            <div style="font-size:12.5px;color:var(--purple);margin-top:4px">&#x1F9E0; Voice Anonymization Active · Checking queue every 1.5s</div>
+            <div class="row gap-xs" style="margin-top:12px;flex-wrap:wrap;justify-content:center">
+              <button class="btn btn-primary btn-sm" id="switch-peer-ai-btn">🐉 Duel AI Partner Instead</button>
+              <button class="btn btn-ghost btn-sm" id="cancel-queue-btn">Cancel Queue</button>
+            </div>
           </div>
         `;
         $('#cancel-queue-btn').onclick = async () => {
+          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
           try { await Api.leavePeerQueue(); } catch (e) {}
           renderPeerMain();
         };
+        $('#switch-peer-ai-btn').onclick = async () => {
+          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+          try {
+            const aiRes = await Api.switchPeerQueueToAi(topic);
+            if (aiRes.session) openPeerRoom(aiRes.session, topic);
+          } catch (err) {
+            apiError(err);
+            renderPeerMain();
+          }
+        };
 
         try {
-          const res = await Api.joinPeerQueue(topic);
+          const res = await Api.joinPeerQueue(topic, 'human');
           if (res.matched && res.session) {
             openPeerRoom(res.session, topic);
           } else {
-            setTimeout(async () => {
-              const demoSession = {
-                _id: 'demo_peer_' + Date.now(),
-                topic: topic,
-                roomToken: 'room_' + Math.random().toString(36).slice(2),
-                participants: ['Peer Student', S.user?.name || 'You'],
-                startedAt: new Date(),
-              };
-              openPeerRoom(demoSession, topic);
-            }, 2500);
+            pollInterval = setInterval(async () => {
+              if (!document.getElementById('cancel-queue-btn')) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+                return;
+              }
+              try {
+                const statusRes = await Api.peerQueueStatus();
+                if (statusRes.matched && statusRes.session) {
+                  clearInterval(pollInterval);
+                  pollInterval = null;
+                  toast('Matched with an anonymized classmate!', 'sprout');
+                  openPeerRoom(statusRes.session, statusRes.session.topic || topic);
+                }
+              } catch (_e) {}
+            }, 1500);
           }
         } catch (err) {
+          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
           apiError(err);
           renderPeerMain();
         }
@@ -1815,73 +1919,211 @@ VIEW_RENDERERS['peer'] = async (mount) => {
   }
 
   function openPeerRoom(session, topic) {
+    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
     activeSession = session;
     currentPeerTab = '1-on-1';
     const roomArea = $('#peer-room-area');
     const matchGrid = $('#peer-1on1-grid') || $('#peer-match-card');
     if (matchGrid) matchGrid.style.display = 'none';
 
+    let duelSeconds = 0;
+    let voiceAutoPlay = true;
+    let rtcConnected = false;
+    let rtcStateLabel = activeSession.mode === 'human' ? 'Connecting P2P voice…' : 'AI Voice (TTS)';
+    let turnStartTime = Date.now();
+    let timerHandle = null;
+    let signalFastTimer = null;
+
+    function formatElapsed(s) {
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function stopRoomTimers() {
+      if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+      if (signalFastTimer) { clearInterval(signalFastTimer); signalFastTimer = null; }
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      if (typeof window.PeerWebRTC !== 'undefined') window.PeerWebRTC.disconnect(true);
+      if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
+      if (typeof SpeechOutput !== 'undefined') SpeechOutput.stop();
+    }
+
+    function speakPartnerLine(text) {
+      if (rtcConnected) return; // Real live WebRTC audio is already active
+      if (!voiceAutoPlay || typeof SpeechOutput === 'undefined' || !SpeechOutput.supported || !text) return;
+      SpeechOutput.speak(text, { pitch: 0.88, rate: 1.02 });
+    }
+
+    function renderTurnsHtml(turns) {
+      const feed = document.getElementById('peer-turns-feed');
+      const roundBadge = document.getElementById('peer-round-badge');
+      if (!feed) return;
+      const list = Array.isArray(turns) ? turns : [];
+      if (roundBadge) {
+        roundBadge.textContent = `${list.length} / ${activeSession.roundTarget || 6} Turns`;
+      }
+      if (list.length === 0) {
+        feed.innerHTML = `<div class="empty-state" style="padding:24px;text-align:center">Your anonymized duel is live! Speak into the mic or type below to start.</div>`;
+        return;
+      }
+      feed.innerHTML = list.map((t) => `
+        <div style="display:flex;flex-direction:column;align-items:${t.isMe ? 'flex-end' : 'flex-start'}">
+          <div style="font-size:11px;font-weight:700;color:var(--color-text-muted);margin-bottom:3px">${esc(t.alias || 'Peer')}</div>
+          <div style="max-width:85%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.5;background:${t.isMe ? 'var(--color-primary-soft, rgba(139,92,246,0.16))' : 'var(--color-surface)'};border:1px solid ${t.isMe ? 'var(--color-primary)' : 'var(--color-border)'}">
+            ${esc(t.text)}
+            ${t.isMe && t.grammarCorrection ? `<div style="margin-top:5px;font-size:11.5px;color:var(--amber)">💡 Polish: "${esc(t.grammarCorrection)}"</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    const starterPrompts = (activeSession.promptCards && activeSession.promptCards.length)
+      ? activeSession.promptCards
+      : [
+          `Share your perspective on "${topic}" with a quick example.`,
+          `What challenge or surprise comes up most often in this topic?`,
+        ];
+
     roomArea.innerHTML = `
-      <div style="max-width: 860px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; animation: fadeIn 0.25s ease;">
-        <div class="card card-2" style="border: 2px solid var(--color-primary); background: var(--color-surface); padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-          <div class="row gap-sm" style="align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--color-border); padding-bottom: 12px;">
+      <div style="max-width: 880px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 14px; animation: fadeIn 0.25s ease;">
+        <div class="card card-2" style="border: 2px solid var(--color-primary); background: var(--color-surface); padding: 20px;">
+          <div class="row gap-sm" style="align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--color-border); padding-bottom: 12px; flex-wrap: wrap;">
             <div>
-              <div class="pill voice" style="font-size: 12px; font-weight: 700;">&#x1F507; Voice Anonymization Active</div>
-              <h3 style="font-size: 20px; margin-top: 4px; color: var(--color-text);">Connected: Anonymized Voice Call</h3>
-              <div style="font-size: 13.5px; color: var(--color-text-muted);">Discussion Topic: <b>${esc(topic)}</b></div>
+              <div class="row gap-xs" style="align-items:center;margin-bottom:4px">
+                <span class="pill voice" style="font-size: 11.5px; font-weight: 700;">&#x1F507; Voice Anonymized</span>
+                <span class="pill sprout" id="peer-timer-badge" style="font-size:11.5px;font-weight:700">⏱ 00:00</span>
+                <span class="pill amber" id="peer-round-badge" style="font-size:11.5px;font-weight:700">0 / ${activeSession.roundTarget || 6} Turns</span>
+              </div>
+              <h3 style="font-size: 19px; margin: 2px 0; color: var(--color-text);">${esc(topic || activeSession.topic)}</h3>
             </div>
             <div class="spacer"></div>
-            <button class="btn btn-coral btn-sm" id="end-peer-session-btn" style="font-weight: 700;">${ICONS.x} End Call &amp; Rate</button>
+            ${activeSession.mode === 'human' ? `
+              <button type="button" class="btn btn-ghost btn-sm" id="peer-rtc-mute-btn">🎙️ Mic: ON</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="peer-rtc-mask-btn">🎭 Mask: ON</button>
+            ` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" id="peer-voice-toggle-btn">🔊 Partner Audio: ON</button>
+            <button type="button" class="btn btn-coral btn-sm" id="end-peer-session-btn" style="font-weight: 700;">${ICONS.x} Finish Duel &amp; Score</button>
           </div>
 
-          <div class="grid grid-2 gap-md" style="margin-bottom: 16px;">
-            <div class="card card-2" style="text-align: center; padding: 20px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
-              <div class="avatar" style="width: 54px; height: 54px; margin: 0 auto 8px; background: var(--purple); font-size: 20px; font-weight: 700; color: #fff;">YOU</div>
-              <div style="font-weight: 700; font-size: 15px; color: var(--color-text);">${esc(S.user?.name || 'You')} (Anonymized)</div>
-              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x2714; Mic Connected</div>
+          ${activeSession.mode === 'human' ? `
+            <div id="peer-rtc-banner" class="row gap-xs" style="align-items:center;margin-bottom:12px;padding:8px 12px;border-radius:10px;background:var(--color-surface-2);border:1px solid var(--color-border);font-size:12.5px">
+              <span class="pill voice" id="peer-rtc-status-pill">🔄 Connecting WebRTC…</span>
+              <span id="peer-rtc-status-text" style="color:var(--color-text-muted)">${esc(rtcStateLabel)}</span>
             </div>
-            <div class="card card-2" style="text-align: center; padding: 20px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
-              <div class="avatar" style="width: 54px; height: 54px; margin: 0 auto 8px; background: var(--amber); font-size: 20px; font-weight: 700; color: #fff;">PEER</div>
-              <div style="font-weight: 700; font-size: 15px; color: var(--color-text);">Peer Student (Anonymized)</div>
-              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x26A1; Voice Stream Filtered</div>
+            <div id="peer-rtc-audio-host"></div>
+          ` : ''}
+
+          <div class="grid grid-2 gap-sm" style="margin-bottom: 14px;">
+            <div class="card card-2" style="text-align: center; padding: 14px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
+              <div style="font-weight: 700; font-size: 14.5px; color: var(--color-text);">${esc(activeSession.myAlias || 'You')} (You · Anonymized)</div>
+              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x2714; Identity Masked</div>
+            </div>
+            <div class="card card-2" style="text-align: center; padding: 14px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
+              <div style="font-weight: 700; font-size: 14.5px; color: var(--color-text);">${esc(activeSession.partnerAlias || 'Peer (Anonymized)')}</div>
+              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x26A1; ${activeSession.mode === 'ai_sparring' ? 'AI Sparring Partner' : 'Live Classmate'}</div>
             </div>
           </div>
 
-          <div class="card card-2" style="margin-bottom: 16px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px; padding: 16px;">
-            <div class="section-title" style="font-size: 14px; margin-bottom: 8px;">&#x1F4A1; Conversation Starter Prompts</div>
-            <ul style="padding-left: 20px; margin: 0; font-size: 13.5px; color: var(--color-text); line-height: 1.6;">
-              <li>"What is an exciting project, hobby, or goal you worked on recently?"</li>
-              <li>"How do you prepare for campus placement interviews and group discussions?"</li>
-              <li>"What is your favorite travel destination or memorable life experience?"</li>
-            </ul>
+          <div style="margin-bottom: 12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center">
+            <span style="font-size:11.5px;font-weight:700;color:var(--color-text-muted)">Starters:</span>
+            ${starterPrompts.map((sp) => `<span class="pill" style="font-size:11.5px;background:var(--color-surface-2);border:1px solid var(--color-border)">${esc(sp)}</span>`).join('')}
           </div>
 
-          <div class="card card-2" style="background: var(--color-surface-2); border: 1.5px solid var(--color-primary); border-radius: 12px; padding: 16px 20px;">
-            <div class="row gap-md" style="align-items: center;">
-              <button class="rec-btn" id="peer-mic-btn" style="width: 52px; height: 52px; flex-shrink: 0;">${ICONS.mic}</button>
+          <div id="peer-turns-feed" style="min-height: 220px; max-height: 340px; overflow-y: auto; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px;"></div>
+
+          <div class="card card-2" style="background: var(--color-surface-2); border: 1.5px solid var(--color-primary); border-radius: 12px; padding: 14px;">
+            <div class="row gap-sm" style="align-items: center; margin-bottom: 10px;">
+              <button type="button" class="rec-btn" id="peer-mic-btn" style="width: 48px; height: 48px; flex-shrink: 0;">${ICONS.mic}</button>
               <div class="col" style="flex: 1; min-width: 0;">
-                <div id="peer-status" style="font-weight: 700; font-size: 15px; color: var(--color-text);">Tap mic to speak to your peer</div>
-                <div id="peer-transcript" style="font-size: 13.5px; color: var(--color-primary); margin-top: 3px; min-height: 18px;"></div>
+                <div id="peer-status" style="font-weight: 700; font-size: 14px; color: var(--color-text);">Tap mic to speak your turn (voice pitch anonymized)</div>
+                <div id="peer-transcript" style="font-size: 13px; color: var(--color-primary); margin-top: 2px; min-height: 18px;"></div>
               </div>
+            </div>
+            <div class="row gap-xs">
+              <input type="text" id="peer-typed-input" class="input-field" placeholder="Or type your response and press Enter…" style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);font-size:13.5px" />
+              <button type="button" class="btn btn-primary btn-sm" id="peer-send-turn-btn">Send Turn</button>
             </div>
           </div>
         </div>
       </div>
     `;
 
+    renderTurnsHtml(activeSession.turns || []);
+    if (activeSession.mode === 'ai_sparring' && activeSession.turns && activeSession.turns[0]) {
+      speakPartnerLine(activeSession.turns[0].text);
+    }
+
+    timerHandle = setInterval(() => {
+      const badge = document.getElementById('peer-timer-badge');
+      if (!badge) {
+        stopRoomTimers();
+        return;
+      }
+      duelSeconds += 1;
+      badge.textContent = `⏱ ${formatElapsed(duelSeconds)}`;
+    }, 1000);
+
+    async function dispatchTurn(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      const sendBtn = $('#peer-send-turn-btn');
+      const statusEl = $('#peer-status');
+      const typedInput = $('#peer-typed-input');
+      if (sendBtn) sendBtn.disabled = true;
+      if (statusEl) statusEl.textContent = 'Sending turn…';
+      try {
+        const dur = Math.max(1, Math.round((Date.now() - turnStartTime) / 1000));
+        const res = await Api.submitPeerTurn(activeSession._id, { text: clean, durationSeconds: dur });
+        turnStartTime = Date.now();
+        if (res.session) {
+          activeSession = res.session;
+          renderTurnsHtml(activeSession.turns);
+        }
+        if (typedInput) typedInput.value = '';
+        $('#peer-transcript').textContent = '';
+        if (res.aiReply) speakPartnerLine(res.aiReply);
+        if (statusEl) statusEl.textContent = 'Your turn submitted! Tap mic or reply again.';
+      } catch (err) {
+        apiError(err);
+        if (statusEl) statusEl.textContent = 'Tap mic to speak your turn';
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+      }
+    }
+
+    $('#peer-voice-toggle-btn').onclick = (e) => {
+      voiceAutoPlay = !voiceAutoPlay;
+      e.target.textContent = voiceAutoPlay ? '🔊 Partner Audio: ON' : '🔇 Partner Audio: OFF';
+      if (!voiceAutoPlay && typeof SpeechOutput !== 'undefined') SpeechOutput.stop();
+    };
+
+    $('#peer-send-turn-btn').onclick = () => {
+      dispatchTurn($('#peer-typed-input')?.value || '');
+    };
+    $('#peer-typed-input').onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        dispatchTurn(e.target.value);
+      }
+    };
+
     const micBtn = $('#peer-mic-btn');
     micBtn.onclick = () => {
-      if (!SpeechInput.supported) { toast('Speech recognition not supported in browser.', 'coral'); return; }
+      if (!SpeechInput.supported) { toast('Speech recognition not supported — type your response below.', 'coral'); return; }
       if (!SpeechInput.listening) {
         micBtn.classList.add('on');
-        $('#peer-status').textContent = 'Speaking (Voice anonymized)...';
+        $('#peer-status').textContent = 'Listening (Voice anonymized)… tap mic to send';
         SpeechInput.start({
           onResult: ({ final, interim }) => { $('#peer-transcript').textContent = (final + ' ' + interim).trim(); },
-          onEnd: (finalTranscript) => {
+          onEnd: async (finalTranscript) => {
             micBtn.classList.remove('on');
-            $('#peer-status').textContent = 'Tap mic to speak again';
-            if (finalTranscript) {
-              toast('Spoken audio sent over anonymized channel');
+            const text = (finalTranscript || $('#peer-transcript')?.textContent || '').trim();
+            if (text) {
+              await dispatchTurn(text);
+            } else {
+              $('#peer-status').textContent = 'Tap mic to speak your turn';
             }
           },
           onError: (e) => { micBtn.classList.remove('on'); $('#peer-status').textContent = 'Mic error: ' + e; },
@@ -1891,16 +2133,176 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       }
     };
 
-    $('#end-peer-session-btn').onclick = async () => {
-      try {
-        if (activeSession && activeSession._id && !activeSession._id.startsWith('demo_')) {
-          await Api.endPeerSession(activeSession._id);
-          await Api.ratePeerSession(activeSession._id, { score: 5, comment: 'Great peer practice call!' });
+    if (activeSession.mode === 'human') {
+      const rtcPill = document.getElementById('peer-rtc-status-pill');
+      const rtcText = document.getElementById('peer-rtc-status-text');
+      const muteBtn = document.getElementById('peer-rtc-mute-btn');
+      const maskBtn = document.getElementById('peer-rtc-mask-btn');
+
+      if (muteBtn && typeof window.PeerWebRTC !== 'undefined') {
+        muteBtn.onclick = () => {
+          const next = !window.PeerWebRTC.muted;
+          window.PeerWebRTC.setMuted(next);
+          muteBtn.textContent = next ? '🔇 Mic: MUTED' : '🎙️ Mic: ON';
+        };
+      }
+      if (maskBtn && typeof window.PeerWebRTC !== 'undefined') {
+        maskBtn.onclick = () => {
+          const next = !window.PeerWebRTC.masked;
+          window.PeerWebRTC.setMasked(next);
+          maskBtn.textContent = next ? '🎭 Mask: ON' : '🎭 Mask: OFF';
+        };
+      }
+
+      if (typeof window.PeerWebRTC !== 'undefined') {
+        window.PeerWebRTC.connect({
+          sessionId: activeSession._id,
+          role: activeSession.webrtcRole || 'answerer',
+          iceServers: activeSession.iceServers || [],
+          audioMount: document.getElementById('peer-rtc-audio-host'),
+          sendSignal: (type, payload) => Api.sendPeerSignal(activeSession._id, type, payload),
+          onStatus: (state, msg) => {
+            rtcConnected = state === 'connected';
+            if (rtcPill) {
+              rtcPill.textContent =
+                state === 'connected' ? '🟢 Live P2P Voice' :
+                state === 'connecting' || state === 'reconnecting' ? '🔄 Connecting Voice…' :
+                '💬 Transcript + TTS Mode';
+              rtcPill.className = `pill ${state === 'connected' ? 'sprout' : state === 'fallback' ? 'amber' : 'voice'}`;
+            }
+            if (rtcText) rtcText.textContent = msg || '';
+            if (state === 'connected' && signalFastTimer) {
+              clearInterval(signalFastTimer);
+              signalFastTimer = null;
+            }
+          },
+        });
+      }
+
+      const pollRoomState = async () => {
+        if (!document.getElementById('peer-turns-feed')) {
+          stopRoomTimers();
+          return;
         }
-      } catch (e) {}
-      addStudentXP(25);
-      toast('Peer session completed! +25 XP earned', 'sprout');
-      renderPeerMain();
+        try {
+          const sinceId = typeof window.PeerWebRTC !== 'undefined' ? window.PeerWebRTC.lastSignalId : null;
+          const fresh = await Api.getPeerSession(activeSession._id, sinceId);
+          if (fresh && Array.isArray(fresh.signals) && fresh.signals.length && typeof window.PeerWebRTC !== 'undefined') {
+            await window.PeerWebRTC.handleSignals(fresh.signals);
+          }
+          if (fresh && fresh.session) {
+            const oldLen = (activeSession.turns || []).length;
+            const newTurns = fresh.session.turns || [];
+            if (fresh.session.status === 'ended') {
+              stopRoomTimers();
+              const endOut = await Api.endPeerSession(activeSession._id);
+              renderPeerSummary(endOut);
+              return;
+            }
+            if (newTurns.length !== oldLen) {
+              activeSession = fresh.session;
+              renderTurnsHtml(newTurns);
+              const latest = newTurns[newTurns.length - 1];
+              if (latest && !latest.isMe) speakPartnerLine(latest.text);
+            }
+          }
+        } catch (_e) {}
+      };
+
+      // Fast handshake polling (750ms) until P2P WebRTC connects, plus steady 1.5s turn polling
+      signalFastTimer = setInterval(pollRoomState, 750);
+      pollInterval = setInterval(pollRoomState, 1500);
+    }
+
+    function renderPeerSummary(out) {
+      const ev = out.evaluation || {};
+      const sess = out.session || activeSession;
+      let selectedRating = 5;
+
+      roomArea.innerHTML = `
+        <div style="max-width: 820px; margin: 0 auto; width: 100%; animation: fadeIn 0.25s ease;">
+          <div class="card card-2" style="border: 2px solid var(--color-success); padding: 24px;">
+            <div class="row gap-sm" style="align-items:center;margin-bottom:14px;flex-wrap:wrap">
+              <div>
+                <div class="eyebrow" style="color:var(--emerald)">PEER PRACTICE DUEL COMPLETED</div>
+                <h2 style="margin:4px 0;font-size:22px">${esc(sess.topic || 'Peer Practice Duel')}</h2>
+              </div>
+              <div class="spacer"></div>
+              <span class="pill sprout" style="font-size:15px;font-weight:800">${ev.overall ?? 75}/100</span>
+              <span class="pill amber" style="font-size:13px;font-weight:700">+${out.xpEarned ?? 0} XP</span>
+            </div>
+
+            ${out.badgesUnlocked && out.badgesUnlocked.length ? `
+              <div class="card card-2" style="margin-bottom:14px;border:1.5px solid var(--amber);background:rgba(245,158,11,0.12);padding:12px">
+                <strong>🏅 New Badge Unlocked!</strong>
+                ${out.badgesUnlocked.map((b) => `<div style="font-size:13px;margin-top:3px"><b>${esc(b.name)}</b> (+${b.bonusXp} XP) — ${esc(b.description)}</div>`).join('')}
+              </div>
+            ` : ''}
+
+            <div class="grid grid-4 gap-xs" style="margin-bottom:16px">
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Fluency</div><strong style="font-size:18px;color:${scoreColor(ev.fluency)}">${ev.fluency ?? 75}%</strong></div>
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Vocabulary</div><strong style="font-size:18px;color:${scoreColor(ev.vocabulary)}">${ev.vocabulary ?? 75}%</strong></div>
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Coherence</div><strong style="font-size:18px;color:${scoreColor(ev.coherence)}">${ev.coherence ?? 75}%</strong></div>
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Turn-Taking</div><strong style="font-size:18px;color:${scoreColor(ev.turnTaking)}">${ev.turnTaking ?? 75}%</strong></div>
+            </div>
+
+            <div style="font-size:13.5px;margin-bottom:14px;line-height:1.55">
+              ${(ev.strengths || []).length ? `<div><strong style="color:var(--emerald)">Strengths:</strong> ${(ev.strengths || []).map(esc).join(' ')}</div>` : ''}
+              ${(ev.improvements || []).length ? `<div style="margin-top:6px"><strong style="color:var(--amber)">Coaching Tip:</strong> ${(ev.improvements || []).map(esc).join(' ')}</div>` : ''}
+            </div>
+
+            <div class="card card-2" style="background:var(--color-surface-2);padding:14px;margin-bottom:14px">
+              <div style="font-size:13px;font-weight:700;margin-bottom:8px">Rate Your Anonymized Partner Experience</div>
+              <div class="row gap-xs" id="peer-rating-stars" style="margin-bottom:8px">
+                ${[1, 2, 3, 4, 5].map((st) => `<button type="button" class="btn btn-sm ${st === 5 ? 'btn-primary' : 'btn-ghost'}" data-peer-star="${st}">${st} ★</button>`).join('')}
+              </div>
+              <div class="row gap-xs">
+                <input type="text" id="peer-rating-comment" placeholder="Optional feedback for your partner…" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);font-size:13px" />
+                <button type="button" class="btn btn-primary btn-sm" id="peer-submit-rating-btn">Submit Rating</button>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-ghost" id="peer-back-hub-btn">&larr; Back to Peer Practice Hub</button>
+          </div>
+        </div>
+      `;
+
+      roomArea.querySelectorAll('[data-peer-star]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedRating = Number(btn.dataset.peerStar) || 5;
+          roomArea.querySelectorAll('[data-peer-star]').forEach((b) => {
+            b.className = `btn btn-sm ${Number(b.dataset.peerStar) <= selectedRating ? 'btn-primary' : 'btn-ghost'}`;
+          });
+        };
+      });
+      roomArea.querySelector('#peer-submit-rating-btn').onclick = async (e) => {
+        try {
+          await Api.ratePeerSession(sess._id, selectedRating, $('#peer-rating-comment')?.value || '');
+          e.target.disabled = true;
+          e.target.textContent = '✓ Rated';
+          toast('Rating saved!', 'sprout');
+        } catch (err) { apiError(err); }
+      };
+      roomArea.querySelector('#peer-back-hub-btn').onclick = () => renderPeerMain();
+    }
+
+    $('#end-peer-session-btn').onclick = async () => {
+      stopRoomTimers();
+      const btn = $('#end-peer-session-btn');
+      btn.disabled = true;
+      btn.textContent = 'Scoring Duel…';
+      try {
+        const out = await Api.endPeerSession(activeSession._id);
+        if (S.user && out.totalUserXp != null) {
+          S.user.xp = out.totalUserXp;
+          if (out.streak != null) S.user.streak = out.streak;
+        }
+        toast(`Duel completed! +${out.xpEarned || 0} XP awarded`, 'sprout');
+        renderPeerSummary(out);
+      } catch (err) {
+        apiError(err);
+        renderPeerMain();
+      }
     };
   }
 
@@ -2233,10 +2635,13 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
   // Practice mode: 'manual' (Choose my side) vs 'assigned' (Assign me a side)
   let practiceMode = localStorage.getItem('lingrow_debate_mode') || 'manual';
+  let arenaMode = 'ai'; // 'ai' (vs Veritas-Drake) | 'live' (1v1 Student WebRTC Voice)
 
   // Timers state & intervals
   let prepInterval = null;
   let speakInterval = null;
+  let arenaPollInterval = null;
+  let arenaQueuePoll = null;
   let prepSecondsRemaining = 120; // 2 minutes prep timer
   let targetDurationSeconds = 120; // 60, 120, or 180 seconds
   let speakingStartTime = null;
@@ -2247,6 +2652,41 @@ VIEW_RENDERERS['debate'] = async (mount) => {
   function clearAllTimers() {
     if (prepInterval) { clearInterval(prepInterval); prepInterval = null; }
     if (speakInterval) { clearInterval(speakInterval); speakInterval = null; }
+    if (arenaPollInterval) { clearInterval(arenaPollInterval); arenaPollInterval = null; }
+    if (arenaQueuePoll) { clearInterval(arenaQueuePoll); arenaQueuePoll = null; }
+    if (typeof window !== 'undefined' && window.PeerWebRTC && typeof window.PeerWebRTC.disconnect === 'function') {
+      try { window.PeerWebRTC.disconnect(true); } catch (_) {}
+    }
+  }
+
+  function renderArenaModeSwitcher(active = arenaMode) {
+    return `
+      <div class="debate-segmented" id="arena-mode-switcher" role="tablist" aria-label="Debate Mode">
+        <button type="button" id="btn-arena-ai" class="debate-seg-btn ${active === 'ai' ? 'active' : ''}">🐉 vs Veritas-Drake</button>
+        <button type="button" id="btn-arena-live" class="debate-seg-btn ${active === 'live' ? 'active' : ''}">⚔️ Live Peer Voice</button>
+      </div>
+    `;
+  }
+
+  function bindArenaModeSwitcher() {
+    const btnAi = $('#btn-arena-ai');
+    const btnLive = $('#btn-arena-live');
+    if (btnAi) {
+      btnAi.onclick = () => {
+        if (arenaMode === 'ai') return;
+        arenaMode = 'ai';
+        clearAllTimers();
+        renderDebateView();
+      };
+    }
+    if (btnLive) {
+      btnLive.onclick = () => {
+        if (arenaMode === 'live') return;
+        arenaMode = 'live';
+        clearAllTimers();
+        renderLiveDebateHub();
+      };
+    }
   }
 
   function formatTimer(sec) {
@@ -2478,9 +2918,13 @@ VIEW_RENDERERS['debate'] = async (mount) => {
     }
   }
 
-  window.addEventListener('hashchange', debateCancelSpeechSynthesis);
-  window.addEventListener('popstate', debateCancelSpeechSynthesis);
-  window.addEventListener('beforeunload', debateCancelSpeechSynthesis);
+  function handleDebateLeave() {
+    debateCancelSpeechSynthesis();
+    clearAllTimers();
+  }
+  window.addEventListener('hashchange', handleDebateLeave);
+  window.addEventListener('popstate', handleDebateLeave);
+  window.addEventListener('beforeunload', handleDebateLeave);
 
   renderDebateView();
 
@@ -2583,250 +3027,191 @@ VIEW_RENDERERS['debate'] = async (mount) => {
     // Track input mode: Speech mic vs Typed input
     let isTypedInputMode = !SpeechInput.supported;
 
-    mount.innerHTML = `
-      <div class="col gap-md">
-        <!-- Header & Stats Card -->
-        <div class="card card-white-accent">
-          <div class="row" style="align-items:center;flex-wrap:wrap;gap:10px">
-            <div>
-              <div class="section-title" style="margin:0">${ICONS.mic} Collegiate Debate Practice</div>
-              <div style="font-size:13.5px;color:var(--cream-dim)">Structured reasoning, stance agility, and persuasive speaking with AI rubric evaluation.</div>
-            </div>
-            <div class="spacer"></div>
-            <div class="row gap-xs" style="align-items:center">
-              <span class="pill sprout" id="unseen-pill">⚡ ${topicData.unattemptedRemaining || 0} Topics Need Practice</span>
-              ${topicData.fullyPracticedCount !== undefined ? `<span class="pill voice" title="Topics practiced on both FOR and AGAINST">✨ ${topicData.fullyPracticedCount} Fully Practiced</span>` : ''}
-            </div>
-          </div>
+    const hasContext = Boolean(topic.context);
+    const hasTerms = Array.isArray(topic.keyTerms) && topic.keyTerms.length > 0;
+    const defaultPrepTab = 'arguments';
 
-          <!-- Department Filter Bar (Item 5) -->
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--white-border)">
-            <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
-              <span class="eyebrow" style="margin-right:6px">Department:</span>
-              <div class="row gap-xs" id="dept-pills-row" style="flex-wrap:wrap">
-                ${DEPARTMENTS.map(dept => `
-                  <button class="pill ${dept === activeDept ? 'sprout font-bold' : ''}" data-dept="${dept}" style="cursor:pointer;background:${dept === activeDept ? 'var(--emerald-glow)' : 'transparent'};border:1px solid ${dept === activeDept ? 'var(--emerald)' : 'var(--white-border)'};color:${dept === activeDept ? 'var(--cream-bright)' : 'var(--cream-dim)'};padding:4px 10px;border-radius:20px;font-size:12px">
-                    ${dept}
-                  </button>
-                `).join('')}
-              </div>
+    mount.innerHTML = `
+      <div class="debate-shell">
+        <!-- Unified Top Header Bar -->
+        <div class="debate-topbar">
+          <div class="debate-brand">
+            ${typeof DragonMascot !== 'undefined' && typeof DragonMascot.render === 'function' ? DragonMascot.render({ mood: 'idle', size: 'sm', xp: S.user?.xp || 1500 }) : '<span style="font-size:26px">🐉</span>'}
+            <div>
+              <h2 class="debate-brand-title">Dragon Debate Arena</h2>
+              <div class="debate-brand-sub">Opening &rarr; Counter-Rebuttal &rarr; Closing Verdict</div>
             </div>
+            ${renderArenaModeSwitcher('ai')}
+          </div>
+          <div class="debate-topbar-right">
+            <span class="debate-stats-line" id="unseen-pill">
+              <strong>${topicData.unattemptedRemaining || 0}</strong> left${topicData.fullyPracticedCount !== undefined ? ` &middot; ${topicData.fullyPracticedCount} mastered` : ''}
+            </span>
+            <button class="btn btn-outline btn-sm" id="btn-toggle-debate-history" title="View your debate history and skill trends">📊 Trends</button>
+            <button class="btn btn-outline btn-sm" id="skip-topic-btn" title="Rotate to next available topic">🔄 Next</button>
+          </div>
+        </div>
+
+        <!-- Subtle Department Filter Strip -->
+        <div class="debate-dept-strip">
+          <span class="debate-dept-label">Department</span>
+          <div class="row gap-xs" id="dept-pills-row" style="flex-wrap:nowrap">
+            ${DEPARTMENTS.map(dept => `
+              <button type="button" class="debate-dept-chip ${dept === activeDept ? 'active' : ''}" data-dept="${dept}">${dept}</button>
+            `).join('')}
           </div>
         </div>
 
         <!-- Mastered Pool / Retry Banner (Item 4) -->
         ${topicData.retry ? `
-          <div class="card" style="background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(16,185,129,0.08));border:1.5px solid var(--amber);padding:14px 18px">
+          <div class="card" style="background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(16,185,129,0.08));border:1px solid var(--amber);padding:12px 16px">
             <div class="row gap-sm" style="align-items:center">
-              <span style="font-size:24px">🏆</span>
-              <div>
-                <strong style="color:var(--amber);font-size:15px">Mastered Department Pool!</strong>
-                <div style="font-size:13.5px;color:var(--cream-bright);margin-top:2px">
-                  You have argued both sides of all available topics in this department!
-                  ${topicData.previousBestScore ? `Challenge: <strong>Beat your previous score of ${topicData.previousBestScore}/100</strong> on this topic.` : 'Try this topic again to polish your delivery!'}
-                </div>
+              <span style="font-size:20px">🏆</span>
+              <div style="font-size:13px;color:var(--cream-bright)">
+                <strong style="color:var(--amber)">Mastered ${esc(activeDept)} Pool!</strong>
+                ${topicData.previousBestScore ? ` Beat your previous best of <strong>${topicData.previousBestScore}/100</strong>.` : ' Re-practice to sharpen your delivery.'}
               </div>
             </div>
           </div>
         ` : ''}
 
-        <!-- Active Debate Card -->
-        <div class="card">
-          <div class="row gap-sm" style="margin-bottom:12px;align-items:center;flex-wrap:wrap">
-            <span class="pill voice">Debate Arena</span>
-            <span class="pill ${difficultyClass}">${esc(difficultyLabel)}</span>
-            ${topic.department && topic.department !== 'General' ? `<span class="pill warn">${esc(topic.department)}</span>` : ''}
-            ${topicData.bestScoreOnTopic != null ? `<span class="pill sprout" style="font-weight:700" title="Your best previous score on this topic">🎯 Your Best: ${topicData.bestScoreOnTopic}/100</span>` : ''}
-            ${(topic.tags || []).map(tag => `<span class="pill" style="font-size:11px;border-color:var(--line);color:var(--cream-dim)">#${esc(tag)}</span>`).join('')}
-            <div class="spacer"></div>
-            <button class="btn btn-outline btn-sm" id="btn-toggle-debate-history" title="View your debate history and skill trends">📊 Skill Trends</button>
-            <button class="btn btn-outline btn-sm" id="skip-topic-btn" title="Rotate to next available topic">🔄 Next Topic</button>
-          </div>
-
-          <h3 style="font-size:22px;color:var(--color-text);margin-bottom:12px;line-height:1.35">${esc(topic.topic)}</h3>
-
-          ${topic.context ? `
-            <div style="background:var(--panel-2);padding:14px 16px;border-radius:12px;border:1px solid var(--white-border);margin-bottom:16px">
-              <div class="eyebrow" style="margin-bottom:4px">💡 Debate Background &amp; Context</div>
-              <div style="font-size:14.5px;line-height:1.6;color:var(--color-text)">${esc(topic.context)}</div>
+        <!-- Main 2-Column Workspace -->
+        <div class="debate-workspace">
+          <!-- Left: Action Stage -->
+          <section class="debate-stage">
+            <div>
+              <div class="debate-meta-row" style="margin-bottom:10px">
+                ${topic.department && topic.department !== 'General' ? `<span class="pill warn">${esc(topic.department)}</span>` : ''}
+                <span class="pill ${difficultyClass}">${esc(difficultyLabel)}</span>
+                ${topicData.bestScoreOnTopic != null ? `<span class="pill sprout" title="Your best previous score on this topic">Best ${topicData.bestScoreOnTopic}/100</span>` : ''}
+                ${practiceMode === 'assigned' ? `<span class="pill warn">🎲 Assigned: ${selectedStance.toUpperCase()}</span>` : ''}
+              </div>
+              <h3 class="debate-motion">${esc(topic.topic)}</h3>
             </div>
-          ` : ''}
 
-          <!-- Key Terminology Card -->
-          ${topic.keyTerms && topic.keyTerms.length > 0 ? `
-            <div style="background:rgba(255,255,255,0.02);padding:12px 14px;border-radius:10px;border:1px solid var(--line);margin-bottom:16px">
-              <div class="eyebrow" style="margin-bottom:8px">📚 Recommended Key Vocabulary &amp; Terms</div>
-              <div class="grid grid-2 gap-xs">
+            <!-- Compact Stance + Practice Mode Row -->
+            <div class="debate-controls-row">
+              <div class="debate-stance-group">
+                <span class="debate-control-caption">Stance</span>
+                <button class="btn ${selectedStance === 'for' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-for" data-stance="for" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>👍 Argue FOR</button>
+                <button class="btn ${selectedStance === 'against' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-against" data-stance="against" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>👎 Argue AGAINST</button>
+              </div>
+              <div class="row gap-xs" role="group" aria-label="Practice Mode">
+                <button class="btn btn-sm ${practiceMode === 'manual' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-manual" title="Pick whichever side you want">✋ Choose Side</button>
+                <button class="btn btn-sm ${practiceMode === 'assigned' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-assigned" title="Get randomly assigned FOR or AGAINST">🎲 Assign Side</button>
+              </div>
+            </div>
+
+            <!-- Speaking Controls + Mic Stage -->
+            <div class="debate-speak-panel">
+              <div class="debate-toolbar">
+                <div class="debate-limit-group" id="limit-pills-row">
+                  <span class="debate-control-caption">Limit</span>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 60 ? 'sprout font-bold' : ''}" data-target-sec="60">1m</button>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 120 ? 'sprout font-bold' : ''}" data-target-sec="120">2m</button>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 180 ? 'sprout font-bold' : ''}" data-target-sec="180">3m</button>
+                </div>
+                <div class="row gap-xs" style="align-items:center">
+                  <button class="btn btn-outline btn-sm" id="btn-prep-timer" title="Start 2-minute prep timer to structure your thoughts">⏱️ Prep 2:00</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-skip-prep" style="display:none">⏭️ Skip Prep</button>
+                  ${SpeechInput.supported ? `
+                    <button class="btn btn-ghost btn-sm" id="btn-toggle-input-mode" title="Toggle between Speech Mic and Typed Text input">⌨️ Type</button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Active Countdown Status Bar -->
+              <div id="timer-countdown-bar" style="display:none;padding:8px 12px;background:var(--panel-2);border-radius:10px;border:1px solid var(--cyan);align-items:center;gap:8px">
+                <span id="countdown-icon">⏳</span>
+                <span id="countdown-text" style="font-size:13px;font-weight:700;color:var(--cyan)">Prep Remaining: 02:00</span>
+                <div class="spacer"></div>
+                <span id="countdown-sub" style="font-size:12px;color:var(--cream-dim)">Outline your 3 points</span>
+              </div>
+
+              ${!SpeechInput.supported ? `
+                <div style="background:rgba(239,68,68,0.08);border:1px solid var(--coral);padding:10px 14px;border-radius:10px;font-size:13px;color:var(--cream-bright)">
+                  🎙️ Speech Recognition isn't supported in this browser — type your argument below.
+                </div>
+              ` : ''}
+
+              <!-- Speech Mic Input Section -->
+              <div id="speech-input-section" style="${isTypedInputMode ? 'display:none;' : ''}">
+                <div class="debate-mic-stage">
+                  <button class="rec-btn" id="debate-rec">${ICONS.mic}</button>
+                  <div id="debate-status" class="debate-mic-status">Tap mic to start your opening argument</div>
+                  <div id="debate-live-transcript" class="debate-live-transcript"></div>
+                </div>
+              </div>
+
+              <!-- Typed Text Input Section (Phase 3 Item 2) -->
+              <div id="typed-input-section" style="${!isTypedInputMode ? 'display:none;' : ''}">
+                <div style="margin-bottom:8px;display:flex;align-items:center">
+                  <label class="field-label" style="margin:0;font-size:12.5px">Your Argument</label>
+                  <div class="spacer"></div>
+                  <span id="typed-word-counter" class="pill coral" style="font-size:11.5px">0 / 40 min words</span>
+                </div>
+                <textarea id="debate-typed-text" rows="5" placeholder="Draft your collegiate debate argument here… (minimum 40 words)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:var(--panel-2);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.6;resize:vertical" aria-label="Debate argument draft"></textarea>
+                <div class="row gap-sm" style="margin-top:10px;align-items:center;flex-wrap:wrap">
+                  <button class="btn btn-primary btn-sm" id="btn-submit-typed" disabled>🚀 Submit Argument</button>
+                  ${SpeechInput.supported ? `<button class="btn btn-ghost btn-sm" id="btn-back-to-mic">🎙️ Use Mic</button>` : ''}
+                </div>
+              </div>
+
+              <!-- Transcript Review Mode (Phase 3 Item 3) -->
+              <div id="transcript-review-box" style="display:none;background:var(--panel-2);padding:14px 16px;border-radius:12px;border:1.5px solid var(--cyan)">
+                <div class="row" style="align-items:center;margin-bottom:8px">
+                  <strong style="color:var(--cyan);font-size:13.5px">Review &amp; Edit Transcript</strong>
+                  <div class="spacer"></div>
+                  <span id="review-word-count-badge" class="pill sprout" style="font-size:11.5px">0 words</span>
+                </div>
+                <textarea id="debate-review-textarea" rows="4" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.55;resize:vertical" aria-label="Debate argument review"></textarea>
+                <div id="review-error-box" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(239,68,68,0.12);border:1px solid var(--coral);border-radius:6px;font-size:12.5px;color:var(--coral)"></div>
+                <div class="row gap-sm" style="margin-top:12px;align-items:center;flex-wrap:wrap">
+                  <button class="btn btn-primary btn-sm" id="btn-submit-review">🚀 Submit for Evaluation</button>
+                  <button class="btn btn-outline btn-sm" id="btn-re-record">🔄 Re-record</button>
+                </div>
+              </div>
+
+              <!-- Evaluation Results Section -->
+              <div id="debate-result"></div>
+            </div>
+          </section>
+
+          <!-- Right: Tabbed Prep Brief (no nested box stack) -->
+          <aside class="debate-prep" aria-label="Debate Prep Brief">
+            <div class="debate-prep-tabs" role="tablist">
+              <button type="button" class="debate-prep-tab ${defaultPrepTab === 'arguments' ? 'active' : ''}" data-prep-tab="arguments">Arguments</button>
+              ${hasContext ? `<button type="button" class="debate-prep-tab" data-prep-tab="context">Context</button>` : ''}
+              ${hasTerms ? `<button type="button" class="debate-prep-tab" data-prep-tab="terms">Key Terms (${topic.keyTerms.length})</button>` : ''}
+            </div>
+
+            <div class="debate-prep-pane ${defaultPrepTab === 'arguments' ? 'active' : ''}" data-prep-pane="arguments" id="stance-hints-box">
+              <div class="eyebrow" id="hints-title" style="margin-bottom:4px">
+                ${selectedStance === 'for' ? 'Suggested Key Arguments (FOR)' : 'Suggested Key Arguments (AGAINST)'}
+              </div>
+              <ul id="hints-list" class="debate-prep-list">
+                ${((selectedStance === 'for' ? topic.forKeyPoints : topic.againstKeyPoints) || ['Articulate your points with clear evidence and logical progression.']).map(p => `<li>${esc(p)}</li>`).join('')}
+              </ul>
+            </div>
+
+            ${hasContext ? `
+              <div class="debate-prep-pane" data-prep-pane="context">
+                <div class="eyebrow" style="margin-bottom:6px">Background &amp; Context</div>
+                <p style="margin:0;color:var(--color-text)">${esc(topic.context)}</p>
+              </div>
+            ` : ''}
+
+            ${hasTerms ? `
+              <div class="debate-prep-pane" data-prep-pane="terms">
                 ${topic.keyTerms.map(kt => `
-                  <div style="background:var(--card-sub);padding:8px 10px;border-radius:8px;font-size:13px;border-left:2px solid var(--cyan)">
-                    <strong style="color:var(--cyan)">${esc(kt.term)}:</strong>
-                    <span style="color:var(--cream-dim);margin-left:4px">${esc(kt.meaning)}</span>
+                  <div class="debate-term-item">
+                    <div class="debate-term-word">${esc(kt.term)}</div>
+                    <div class="debate-term-meaning">${esc(kt.meaning)}</div>
                   </div>
                 `).join('')}
               </div>
-            </div>
-          ` : ''}
-
-          <!-- Mode Toggle: Choose side vs Assign side -->
-          <div style="background:var(--panel-2);padding:12px 16px;border-radius:12px;border:1px solid var(--white-border);margin-bottom:16px">
-            <div class="row gap-md" style="align-items:center;flex-wrap:wrap">
-              <div>
-                <label class="field-label" style="margin:0;font-size:13.5px">Practice Mode:</label>
-                <div style="font-size:12px;color:var(--cream-dim)">Choose your preferred stance or test your agility with an assigned stance.</div>
-              </div>
-              <div class="spacer"></div>
-              <div class="row gap-xs">
-                <button class="btn btn-sm ${practiceMode === 'manual' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-manual">
-                  ✋ Choose My Side
-                </button>
-                <button class="btn btn-sm ${practiceMode === 'assigned' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-assigned">
-                  🎲 Assign Me a Side
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Stance Selection & Status -->
-          <div class="col gap-xs" style="margin-bottom:18px">
-            <div class="row" style="align-items:center">
-              <label class="field-label" style="margin-bottom:0">Debate Stance:</label>
-              <div class="spacer"></div>
-              ${practiceMode === 'assigned' ? `
-                <span class="pill warn" style="font-size:12px;font-weight:700">🎲 Randomly Assigned (${selectedStance.toUpperCase()})</span>
-              ` : `
-                <span style="font-size:12px;color:var(--cream-dim)">Select which side you will defend:</span>
-              `}
-            </div>
-
-            <div class="row gap-sm" style="margin-top:6px">
-              <button class="btn ${selectedStance === 'for' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-for" data-stance="for" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>
-                👍 Argue FOR (Support)
-              </button>
-              <button class="btn ${selectedStance === 'against' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-against" data-stance="against" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>
-                👎 Argue AGAINST (Oppose)
-              </button>
-            </div>
-          </div>
-
-          <!-- Suggested Arguments Card -->
-          <div id="stance-hints-box" style="background:var(--card-sub);padding:14px 16px;border-radius:10px;margin-bottom:18px;border-left:3px solid var(--cyan)">
-            <div class="eyebrow" id="hints-title">
-              ${selectedStance === 'for' ? 'Suggested Key Arguments (FOR)' : 'Suggested Key Arguments (AGAINST)'}
-            </div>
-            <ul id="hints-list" style="margin:6px 0 0 18px;padding:0;font-size:13.5px;color:var(--cream-dim);line-height:1.6">
-              ${((selectedStance === 'for' ? topic.forKeyPoints : topic.againstKeyPoints) || ['Articulate your points with clear evidence and logical progression.']).map(p => `<li>${esc(p)}</li>`).join('')}
-            </ul>
-          </div>
-
-          <!-- Timed Format Controls -->
-          <div style="background:rgba(255,255,255,0.02);padding:12px 16px;border-radius:10px;border:1px solid var(--line);margin-bottom:18px">
-            <div class="row gap-md" style="align-items:center;flex-wrap:wrap">
-              <div>
-                <span class="field-label" style="font-size:13px;display:block">Speaking Limit:</span>
-                <div class="row gap-xs" style="margin-top:4px" id="limit-pills-row">
-                  <button class="pill ${targetDurationSeconds === 60 ? 'sprout font-bold' : ''}" data-target-sec="60" style="cursor:pointer">1 Min (60s)</button>
-                  <button class="pill ${targetDurationSeconds === 120 ? 'sprout font-bold' : ''}" data-target-sec="120" style="cursor:pointer">2 Min (120s)</button>
-                  <button class="pill ${targetDurationSeconds === 180 ? 'sprout font-bold' : ''}" data-target-sec="180" style="cursor:pointer">3 Min (180s)</button>
-                </div>
-              </div>
-              <div class="spacer"></div>
-              <!-- Prep Timer Controls -->
-              <div class="row gap-xs" style="align-items:center">
-                <button class="btn btn-outline btn-sm" id="btn-prep-timer" title="Start 2-minute prep timer to structure your thoughts">
-                  ⏱️ Prep Timer (2:00)
-                </button>
-                <button class="btn btn-ghost btn-sm" id="btn-skip-prep" style="display:none">
-                  ⏭️ Skip Prep &amp; Speak
-                </button>
-                ${SpeechInput.supported ? `
-                  <button class="btn btn-ghost btn-sm" id="btn-toggle-input-mode" title="Toggle between Speech Mic and Typed Text input">
-                    ⌨️ Type Input
-                  </button>
-                ` : ''}
-              </div>
-            </div>
-
-            <!-- Active Countdown Status Bar -->
-            <div id="timer-countdown-bar" style="display:none;margin-top:10px;padding:8px 12px;background:var(--panel-2);border-radius:8px;border:1px solid var(--cyan);align-items:center;gap:8px">
-              <span id="countdown-icon">⏳</span>
-              <span id="countdown-text" style="font-size:13.5px;font-weight:700;color:var(--cyan)">Prep Remaining: 02:00</span>
-              <div class="spacer"></div>
-              <span id="countdown-sub" style="font-size:12px;color:var(--cream-dim)">Organize your opening hook and 3 arguments</span>
-            </div>
-          </div>
-
-          <!-- Browser Support Alert (Phase 3 Item 2) -->
-          ${!SpeechInput.supported ? `
-            <div class="card" style="background:rgba(239,68,68,0.08);border:1px solid var(--coral);padding:12px 16px;margin-bottom:16px">
-              <div class="row gap-sm" style="align-items:center">
-                <span style="font-size:20px">🎙️</span>
-                <div style="font-size:13.5px;color:var(--cream-bright)">
-                  <strong>Speech Recognition is unavailable in this browser.</strong> (Chrome or Edge recommended).
-                  You can type your collegiate argument in the text area below.
-                </div>
-              </div>
-            </div>
-          ` : ''}
-
-          <!-- Speech Mic Input Section -->
-          <div id="speech-input-section" style="${isTypedInputMode ? 'display:none;' : ''}">
-            <div class="row gap-md" style="margin-top:10px;align-items:center">
-              <button class="rec-btn" id="debate-rec">${ICONS.mic}</button>
-              <div class="col" style="flex:1">
-                <div id="debate-status" style="font-weight:700;font-size:15px;color:var(--cream-bright)">
-                  Tap mic to record your speech (or use Prep Timer above)
-                </div>
-                <div id="debate-live-transcript" style="font-size:14px;color:var(--cream-dim);margin-top:4px;max-height:80px;overflow-y:auto"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Typed Text Input Section (Phase 3 Item 2) -->
-          <div id="typed-input-section" style="${!isTypedInputMode ? 'display:none;' : ''}margin-top:12px">
-            <div style="margin-bottom:8px;display:flex;align-items:center">
-              <label class="field-label" style="margin:0;font-size:13.5px">Type Your Debate Argument:</label>
-              <div class="spacer"></div>
-              <span id="typed-word-counter" class="pill coral" style="font-size:12px">0 / 40 min words</span>
-            </div>
-            <textarea id="debate-typed-text" rows="5" placeholder="Draft your collegiate debate argument here... (minimum 40 words required for scoring)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:var(--panel-2);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical" aria-label="Debate argument draft"></textarea>
-            <div class="row gap-sm" style="margin-top:10px;align-items:center">
-              <button class="btn btn-primary btn-sm" id="btn-submit-typed" disabled>
-                🚀 Submit Argument for Scoring
-              </button>
-              ${SpeechInput.supported ? `
-                <button class="btn btn-ghost btn-sm" id="btn-back-to-mic">
-                  🎙️ Switch to Microphone
-                </button>
-              ` : ''}
-              <div class="spacer"></div>
-              <span style="font-size:12px;color:var(--cream-dim)">Timer defaults to 120s standard when typing</span>
-            </div>
-          </div>
-
-          <!-- Transcript Review Mode (Phase 3 Item 3) -->
-          <div id="transcript-review-box" style="display:none;margin-top:16px;background:var(--panel-2);padding:14px 18px;border-radius:12px;border:1.5px solid var(--cyan)">
-            <div class="row" style="align-items:center;margin-bottom:8px">
-              <strong style="color:var(--cyan);font-size:14.5px">📝 Review &amp; Edit Your Speech Transcript</strong>
-              <div class="spacer"></div>
-              <span id="review-word-count-badge" class="pill sprout" style="font-size:12px">0 words</span>
-            </div>
-            <div style="font-size:13px;color:var(--cream-dim);margin-bottom:10px">
-              Review and correct any misrecognitions before submitting for collegiate AI scoring.
-            </div>
-            <textarea id="debate-review-textarea" rows="4" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical" aria-label="Debate argument review"></textarea>
-            <div id="review-error-box" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(239,68,68,0.12);border:1px solid var(--coral);border-radius:6px;font-size:13px;color:var(--coral)"></div>
-            <div class="row gap-sm" style="margin-top:14px;align-items:center;flex-wrap:wrap">
-              <button class="btn btn-primary btn-sm" id="btn-submit-review">
-                🚀 Submit for Collegiate AI Evaluation
-              </button>
-              <button class="btn btn-outline btn-sm" id="btn-re-record">
-                🔄 Discard &amp; Record Again
-              </button>
-            </div>
-          </div>
-
-          <!-- Evaluation Results Section -->
-          <div id="debate-result" style="margin-top:20px"></div>
+            ` : ''}
+          </aside>
         </div>
       </div>
     `;
@@ -2846,7 +3231,15 @@ VIEW_RENDERERS['debate'] = async (mount) => {
       };
     });
 
-    // 2. Next / Skip Topic Handler
+    // 2. Next / Skip Topic Handler + Prep Brief Tabs
+    bindArenaModeSwitcher();
+    $$('[data-prep-tab]').forEach((tabBtn) => {
+      tabBtn.onclick = () => {
+        const target = tabBtn.dataset.prepTab;
+        $$('[data-prep-tab]').forEach((b) => b.classList.toggle('active', b === tabBtn));
+        $$('[data-prep-pane]').forEach((pane) => pane.classList.toggle('active', pane.dataset.prepPane === target));
+      };
+    });
     $('#skip-topic-btn').onclick = () => {
       toast('Loading next unattempted topic…', 'sprout');
       previousAttemptReport = null;
@@ -3775,8 +4168,89 @@ VIEW_RENDERERS['debate'] = async (mount) => {
                 </div>
               ` : ''}
             </div>
+
+            <!-- Round 3: Closing Statement & Arena Match Verdict -->
+            <div id="debate-closing-stage" style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)">
+              <div class="row" style="align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+                <strong style="font-size:14.5px;color:var(--amber)">🔥 Round 3: Final Closing Statement (Up to +15 XP Bonus)</strong>
+                <span class="pill voice" style="font-size:11px">Optional Arena Finale</span>
+              </div>
+              <p style="font-size:12.5px;color:var(--cream-dim);margin:0 0 10px">
+                Summarize in 12+ words why your case outweighs Veritas-Drake's counter-argument to seal the match verdict.
+              </p>
+              <textarea id="debate-closing-input" rows="3" placeholder="Speak or write your closing statement (e.g. 'Ultimately, the evidence proves that...')"></textarea>
+              <div class="row gap-xs" style="margin-top:8px;flex-wrap:wrap">
+                ${SpeechInput.supported ? `<button type="button" class="btn btn-outline btn-sm" id="btn-closing-mic">${ICONS.mic} Dictate Closing</button>` : ''}
+                <button type="button" class="btn btn-primary btn-sm" id="btn-submit-closing">⚔️ Deliver Closing &amp; Seal Verdict</button>
+              </div>
+              <div id="debate-closing-result" style="margin-top:12px"></div>
+            </div>
           </div>
         `;
+
+        const closingMic = targetEl.querySelector('#btn-closing-mic');
+        const closingInput = targetEl.querySelector('#debate-closing-input');
+        const submitClosingBtn = targetEl.querySelector('#btn-submit-closing');
+        const closingResultEl = targetEl.querySelector('#debate-closing-result');
+        const closingStart = Date.now();
+
+        if (closingMic && closingInput) {
+          closingMic.onclick = () => {
+            if (!SpeechInput.listening) {
+              closingMic.textContent = '⏹ Stop Mic';
+              SpeechInput.start({
+                onResult: ({ final, interim }) => { closingInput.value = (final + ' ' + interim).trim(); },
+                onEnd: (finalT) => {
+                  closingMic.textContent = '🎙️ Dictate Closing';
+                  if (finalT) closingInput.value = finalT;
+                },
+                onError: () => { closingMic.textContent = '🎙️ Dictate Closing'; },
+              });
+            } else {
+              SpeechInput.stop();
+            }
+          };
+        }
+
+        if (submitClosingBtn) {
+          submitClosingBtn.onclick = async () => {
+            const text = (closingInput?.value || '').trim();
+            submitClosingBtn.disabled = true;
+            submitClosingBtn.textContent = 'Judging Match Verdict…';
+            try {
+              const res = await Api.submitDebateClosing({
+                rebuttalId: reb._id,
+                transcript: text,
+                durationSeconds: Math.round((Date.now() - closingStart) / 1000),
+                mode: closingMic ? 'timed' : 'typed',
+              });
+              if (S.user && res.totalUserXp != null) S.user.xp = res.totalUserXp;
+              const mr = res.matchResult || {};
+              const winnerLabel = mr.winner === 'user' ? '🏆 VICTORY OVER VERITAS-DRAKE' : mr.winner === 'ai' ? '🐉 VERITAS-DRAKE EDGED THIS MATCH' : '⚖️ ARENA DRAW';
+              closingResultEl.innerHTML = `
+                <div class="card card-2" style="background:linear-gradient(135deg, rgba(16,185,129,0.14), rgba(245,158,11,0.10));border:1.5px solid ${mr.winner === 'user' ? 'var(--emerald)' : 'var(--amber)'};padding:14px">
+                  <div class="row gap-sm" style="align-items:center;flex-wrap:wrap;margin-bottom:8px">
+                    <strong style="font-size:15px">${winnerLabel}</strong>
+                    <div class="spacer"></div>
+                    <span class="pill sprout">Closing: ${res.closingScore}%</span>
+                    <span class="pill amber">+${res.closingXpAwarded || 0} XP</span>
+                  </div>
+                  <div style="font-size:13.5px;margin-bottom:6px">
+                    Final Match Score — <strong>You: ${mr.userScore ?? '-'}/100</strong> vs <strong>Veritas-Drake: ${mr.aiScore ?? '-'}/100</strong>
+                  </div>
+                  <div style="font-size:13px;color:var(--cream-dim)">${esc(res.closingFeedback?.verdictNote || '')}</div>
+                </div>
+              `;
+              submitClosingBtn.style.display = 'none';
+              if (closingMic) closingMic.style.display = 'none';
+              toast(`Arena verdict sealed! +${res.closingXpAwarded || 0} XP`, 'sprout');
+            } catch (err) {
+              apiError(err);
+              submitClosingBtn.disabled = false;
+              submitClosingBtn.textContent = '⚔️ Deliver Closing & Seal Verdict';
+            }
+          };
+        }
       }
 
       // Handler: Try Again with These Fixes (Phase 3 Item 5)
@@ -3817,6 +4291,612 @@ VIEW_RENDERERS['debate'] = async (mount) => {
         $('#debate-status').textContent = `Ready to argue ${oppositeStance.toUpperCase()}! Review suggested arguments above and begin.`;
         toast(`Flipped to ${oppositeStance.toUpperCase()}! Defend the counter-perspective.`, 'sprout');
       };
+    }
+  }
+
+  /* ------------------- LIVE 1v1 PEER DEBATE ARENA (WEBRTC VOICE) ------------------- */
+  async function renderLiveDebateHub() {
+    clearAllTimers();
+    debateCancelSpeechSynthesis();
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) {
+      SpeechInput.stop();
+    }
+
+    mount.innerHTML = `
+      <div class="col gap-md">
+        ${renderArenaModeSwitcher('live')}
+        <div class="card">${wave(5)}</div>
+      </div>
+    `;
+    bindArenaModeSwitcher();
+
+    let matches = [];
+    let queueStatus = { queued: false, matched: false };
+    try {
+      const [mRes, qRes] = await Promise.all([
+        Api.myLiveDebateMatches().catch(() => []),
+        Api.liveDebateQueueStatus().catch(() => ({ queued: false, matched: false })),
+      ]);
+      matches = Array.isArray(mRes) ? mRes : [];
+      queueStatus = qRes || { queued: false, matched: false };
+    } catch (err) {
+      toast(err.message || 'Could not load Live Debate lobby', 'coral');
+    }
+
+    if (queueStatus.matched && queueStatus.match && queueStatus.match.status === 'active') {
+      openLiveDebateMatch(queueStatus.match);
+      return;
+    }
+
+    mount.innerHTML = `
+      <div class="debate-shell">
+        <div class="debate-topbar">
+          <div class="debate-brand">
+            ${typeof DragonMascot !== 'undefined' && typeof DragonMascot.render === 'function' ? DragonMascot.render({ mood: 'encouraging', size: 'sm', xp: S.user?.xp || 1500 }) : '<span style="font-size:26px">⚔️</span>'}
+            <div>
+              <h2 class="debate-brand-title">Dragon Debate Arena</h2>
+              <div class="debate-brand-sub">Live 1v1 WebRTC Voice &bull; Masked Audio &bull; AI Judge</div>
+            </div>
+            ${renderArenaModeSwitcher('live')}
+          </div>
+          <div class="debate-topbar-right">
+            <span class="pill sprout">🎭 Voice Mask Ready</span>
+          </div>
+        </div>
+
+        <div class="debate-dept-strip">
+          <span class="debate-dept-label">Department</span>
+          <div class="row gap-xs" id="live-dept-pills" style="flex-wrap:nowrap">
+            ${DEPARTMENTS.map((dept) => `
+              <button type="button" class="debate-dept-chip ${dept === activeDept ? 'active' : ''}" data-live-dept="${dept}">${dept}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="debate-stage" style="gap:14px">
+          <div class="row" style="align-items:center;flex-wrap:wrap;gap:12px">
+            <div style="flex:1;min-width:220px">
+              <div style="font-size:15px;font-weight:800;color:var(--color-text)">Match with a Fellow Student</div>
+              <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px">Paired opposite stances (FOR vs AGAINST) across 3 timed rounds with pitch-masked P2P audio.</div>
+            </div>
+            <div id="live-queue-box">
+              ${queueStatus.queued ? `
+                <div class="row gap-sm" style="align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid var(--emerald)">
+                  <strong style="color:var(--emerald);font-size:13px">🔍 Queue #${queueStatus.position || 1} — finding opponent…</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-live-cancel-queue">Cancel</button>
+                </div>
+              ` : `
+                <button type="button" class="btn btn-primary" id="btn-live-find-match">🎙️ Find Live Opponent</button>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title" style="font-family:'Plus Jakarta Sans','Inter',sans-serif;text-transform:none;font-size:15px">Recent Live Matches</div>
+          ${matches.length === 0 ? `
+            <p class="text-sm" style="color:var(--cream-dim);margin:6px 0 0">No live peer debates yet. Click Find Live Opponent above to start your first clash!</p>
+          ` : `
+            <div class="col gap-xs" style="margin-top:8px">
+              ${matches.map((m) => `
+                <div class="row" style="padding:10px 12px;border:1px solid var(--white-border);border-radius:10px;align-items:center;flex-wrap:wrap;gap:10px">
+                  <div style="flex:1;min-width:200px">
+                    <div style="font-weight:700;color:var(--cream-bright)">${esc(m.topicTitle || 'Debate Match')}</div>
+                    <div style="font-size:12px;color:var(--cream-dim);margin-top:2px">
+                      Your Side: <strong style="color:${m.myStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">${esc((m.myStance || 'for').toUpperCase())}</strong>
+                      &bull; Opponent: ${esc(m.opponentAlias || 'Opponent')}
+                      &bull; ${(m.turns || []).length}/6 turns
+                      ${m.verdict?.winnerStance ? `&bull; Winner: <strong>${esc(m.verdict.winnerStance.toUpperCase())}</strong>` : ''}
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-sm ${m.status === 'active' ? 'btn-primary' : 'btn-ghost'}" data-open-live-match="${m._id}">
+                    ${m.status === 'active' ? 'Resume Live Match →' : 'View Verdict'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+
+    bindArenaModeSwitcher();
+
+    $$('#live-dept-pills button').forEach((b) => {
+      b.onclick = () => {
+        activeDept = b.dataset.liveDept;
+        localStorage.setItem('lingrow_debate_dept', activeDept);
+        renderLiveDebateHub();
+      };
+    });
+
+    $$('[data-open-live-match]').forEach((b) => {
+      b.onclick = async () => {
+        const id = b.dataset.openLiveMatch;
+        const found = matches.find((m) => String(m._id) === String(id));
+        if (found) openLiveDebateMatch(found);
+      };
+    });
+
+    function startQueuePolling() {
+      if (arenaQueuePoll) clearInterval(arenaQueuePoll);
+      arenaQueuePoll = setInterval(async () => {
+        try {
+          const st = await Api.liveDebateQueueStatus();
+          if (st.matched && st.match) {
+            clearInterval(arenaQueuePoll);
+            arenaQueuePoll = null;
+            toast('Opponent found! Entering Live Debate Arena…', 'sprout');
+            openLiveDebateMatch(st.match);
+          }
+        } catch (_) {}
+      }, 1500);
+    }
+
+    if (queueStatus.queued) startQueuePolling();
+
+    const btnCancel = $('#btn-live-cancel-queue');
+    if (btnCancel) {
+      btnCancel.onclick = async () => {
+        try {
+          await Api.leaveLiveDebateQueue();
+          clearAllTimers();
+          renderLiveDebateHub();
+        } catch (err) {
+          toast(err.message || 'Could not cancel queue', 'coral');
+        }
+      };
+    }
+
+    const btnFind = $('#btn-live-find-match');
+    if (btnFind) {
+      btnFind.onclick = async () => {
+        btnFind.disabled = true;
+        btnFind.textContent = 'Joining matchmaking…';
+        try {
+          const res = await Api.joinLiveDebateQueue({ department: activeDept });
+          if (res.matched && res.match) {
+            toast('Matched! Entering Live Debate Arena…', 'sprout');
+            openLiveDebateMatch(res.match);
+            return;
+          }
+          renderLiveDebateHub();
+        } catch (err) {
+          btnFind.disabled = false;
+          btnFind.textContent = '🎙️ Find Live 1v1 Debate Opponent';
+          toast(err.message || 'Failed to enter live debate queue', 'coral');
+        }
+      };
+    }
+  }
+
+  async function openLiveDebateMatch(initialMatch) {
+    clearAllTimers();
+    debateCancelSpeechSynthesis();
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) {
+      SpeechInput.stop();
+    }
+
+    mount.innerHTML = `<div class="card">${wave(5)}</div>`;
+
+    let match = initialMatch;
+    let initSignals = [];
+    try {
+      const detail = await Api.getLiveDebateMatch(initialMatch._id, 0);
+      if (detail && detail.match) match = detail.match;
+      if (detail && Array.isArray(detail.signals)) initSignals = detail.signals;
+    } catch (err) {
+      toast(err.message || 'Failed to load live debate match', 'coral');
+      renderLiveDebateHub();
+      return;
+    }
+
+    let lastSignalId = initSignals.length ? initSignals[initSignals.length - 1].id : null;
+    let rtcClient = null;
+    let rtcConnected = false;
+    let rtcMuted = false;
+    let rtcMasked = match.voiceAnonymized !== false;
+    let isRecordingTurn = false;
+    let turnStartTime = null;
+    let xpResultCache = null;
+
+    const spokenTurnIds = new Set(
+      (match.turns || []).map((t, idx) => `${t.isMe ? 'me' : 'opp'}:${t.round}:${idx}`)
+    );
+
+    const ROUND_LABELS = {
+      1: 'Round 1 · Opening Statement',
+      2: 'Round 2 · Counter-Rebuttal',
+      3: 'Round 3 · Closing Statement',
+    };
+
+    function getMyNextRound(m) {
+      const mine = new Set(
+        (m.turns || []).filter((t) => t.isMe).map((t) => Number(t.round))
+      );
+      if (!mine.has(1)) return 1;
+      if (!mine.has(2)) return 2;
+      if (!mine.has(3)) return 3;
+      return null;
+    }
+
+    function renderTurnsHtml(m) {
+      const turns = m.turns || [];
+      if (!turns.length) {
+        return `<div class="text-sm" style="color:var(--cream-dim);padding:12px 0">No rounds submitted yet. Speak live over WebRTC voice and submit your Round 1 Opening argument below for the AI Judge record!</div>`;
+      }
+      return turns.map((t) => {
+        const isMine = Boolean(t.isMe);
+        const stanceColor = t.stance === 'for' ? 'var(--emerald)' : 'var(--coral)';
+        const roundName = ROUND_LABELS[t.round] || `Round ${t.round}`;
+        return `
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid ${isMine ? 'var(--purple)' : 'var(--white-border)'};background:${isMine ? 'rgba(139,92,246,0.08)' : 'rgba(255,255,255,0.03)'}">
+            <div class="row" style="align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+              <strong style="font-size:12.5px;color:${isMine ? 'var(--purple-light, #c4b5fd)' : 'var(--cream-bright)'}">
+                ${isMine ? `YOU (${esc(m.myAlias)})` : esc(t.alias || m.opponentAlias)}
+              </strong>
+              <span class="pill" style="font-size:11px;padding:2px 7px;color:${stanceColor};border:1px solid ${stanceColor}">${esc((t.stance || '').toUpperCase())}</span>
+              <span class="pill" style="font-size:11px;padding:2px 7px">${esc(roundName)}</span>
+              ${t.durationSeconds ? `<span style="font-size:11px;color:var(--cream-dim);margin-left:auto">${Number(t.durationSeconds)}s</span>` : ''}
+            </div>
+            <div style="font-size:13.5px;line-height:1.5;color:var(--cream-bright)">${esc(t.text || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderVerdictHtml(m, extraXp = null) {
+      if (m.status !== 'ended' || !m.verdict) return '';
+      const v = m.verdict;
+      const myWon = v.winnerStance === m.myStance;
+      const winnerLabel = v.winnerStance === 'tie'
+        ? '🤝 Match Draw!'
+        : myWon
+          ? `🏆 Victory! ${m.myStance.toUpperCase()} Wins!`
+          : `⚖️ ${(v.winnerStance || '').toUpperCase()} Wins This Clash`;
+      const xpEarned = extraXp?.xpEarned ?? m.myXpEarned ?? 0;
+      return `
+        <div class="card" style="border:1.5px solid ${myWon ? 'var(--emerald)' : 'var(--amber)'};background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(139,92,246,0.08))">
+          <div class="row" style="align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+            <div class="section-title" style="margin:0">${winnerLabel}</div>
+            <div class="spacer"></div>
+            ${xpEarned ? `<span class="pill sprout font-bold">+${xpEarned} XP Awarded</span>` : ''}
+          </div>
+          <div class="grid-2 gap-sm" style="margin-bottom:12px">
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--white-border)">
+              <div style="font-size:12px;color:var(--emerald);font-weight:700">FOR Score</div>
+              <div style="font-size:24px;font-weight:800;color:var(--cream-bright)">${Number(v.forScore || 0)}/100</div>
+              ${v.forSummary ? `<div style="font-size:12px;color:var(--cream-dim);margin-top:4px">${esc(v.forSummary)}</div>` : ''}
+            </div>
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--white-border)">
+              <div style="font-size:12px;color:var(--coral);font-weight:700">AGAINST Score</div>
+              <div style="font-size:24px;font-weight:800;color:var(--cream-bright)">${Number(v.againstScore || 0)}/100</div>
+              ${v.againstSummary ? `<div style="font-size:12px;color:var(--cream-dim);margin-top:4px">${esc(v.againstSummary)}</div>` : ''}
+            </div>
+          </div>
+          <div style="font-size:13.5px;line-height:1.5;color:var(--cream-bright);margin-bottom:8px">
+            <strong>AI Judge Ruling:</strong> ${esc(v.judgeReason || '')}
+          </div>
+          ${extraXp?.badgesUnlocked?.length ? `
+            <div style="margin-top:10px;font-size:13px;color:var(--amber);font-weight:700">
+              🏅 Unlocked Badge: ${extraXp.badgesUnlocked.map((b) => esc(b.name || b.id)).join(', ')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function updateDynamicPanels(nextMatch) {
+      match = nextMatch;
+      const turnsFeed = $('#live-turns-feed');
+      if (turnsFeed) turnsFeed.innerHTML = renderTurnsHtml(match);
+
+      const controls = $('#live-turn-controls');
+      const roundBadge = $('#live-next-round-label');
+      const btnSubmitTurn = $('#btn-live-send-turn');
+      const btnEnd = $('#btn-live-end');
+      const inputWrap = $('#live-input-area');
+      const myNext = getMyNextRound(match);
+
+      if (match.status === 'ended') {
+        if (controls) controls.style.display = 'none';
+      } else if (controls) {
+        controls.style.display = 'block';
+        if (myNext === null) {
+          if (roundBadge) roundBadge.textContent = 'All 3 rounds submitted — ready for final AI Judge Verdict!';
+          if (inputWrap) inputWrap.style.display = 'none';
+          if (btnSubmitTurn) btnSubmitTurn.style.display = 'none';
+        } else {
+          if (roundBadge) roundBadge.textContent = ROUND_LABELS[myNext];
+          if (inputWrap) inputWrap.style.display = 'block';
+          if (btnSubmitTurn) {
+            btnSubmitTurn.style.display = 'inline-flex';
+            btnSubmitTurn.textContent = `📤 Submit Round ${myNext}`;
+          }
+        }
+        if (btnEnd) btnEnd.disabled = (match.turns || []).length === 0;
+      }
+
+      const verdictBox = $('#live-verdict-box');
+      if (verdictBox) verdictBox.innerHTML = renderVerdictHtml(match, xpResultCache);
+    }
+
+    const keyTermsHtml = Array.isArray(match.keyTerms) && match.keyTerms.length
+      ? `<div class="row gap-xs" style="margin-top:10px;flex-wrap:wrap"><span class="eyebrow">Key Terms:</span>${match.keyTerms.map((k) => {
+          const termLabel = (k && typeof k === 'object') ? (k.term || '') : String(k || '');
+          const termTip = (k && typeof k === 'object' && k.meaning) ? ` title="${esc(k.meaning)}"` : '';
+          return termLabel ? `<span class="pill" style="font-size:11.5px"${termTip}>${esc(termLabel)}</span>` : '';
+        }).join('')}</div>`
+      : '';
+
+    mount.innerHTML = `
+      <div class="col gap-md">
+        <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-live-back">&larr; Back to Live Debate Lobby</button>
+          <span class="pill">${esc(match.department || 'General')}</span>
+          <div class="spacer"></div>
+          <span class="pill" id="live-rtc-status">🟡 Connecting P2P Audio…</span>
+        </div>
+
+        <div class="card card-white-accent">
+          <div class="eyebrow" style="color:var(--cyan)">LIVE 1V1 DEBATE MOTION</div>
+          <h2 style="margin:6px 0 8px 0;font-size:20px;color:var(--cream-bright)">${esc(match.topicTitle || 'Debate Topic')}</h2>
+          ${match.topicContext ? `<p style="font-size:13.5px;color:var(--cream-dim);margin:0">${esc(match.topicContext)}</p>` : ''}
+          ${keyTermsHtml}
+
+          <div class="grid-2 gap-sm" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--white-border)">
+            <div style="padding:10px;border-radius:10px;border:1px solid ${match.myStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+              <div style="font-size:11.5px;color:var(--cream-dim)">YOU · ${esc(match.myAlias)}</div>
+              <div style="font-size:16px;font-weight:800;color:${match.myStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+                ${esc((match.myStance || 'for').toUpperCase())} SIDE
+              </div>
+            </div>
+            <div style="padding:10px;border-radius:10px;border:1px solid ${match.opponentStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+              <div style="font-size:11.5px;color:var(--cream-dim)">OPPONENT · ${esc(match.opponentAlias)}</div>
+              <div style="font-size:16px;font-weight:800;color:${match.opponentStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+                ${esc((match.opponentStance || 'against').toUpperCase())} SIDE
+              </div>
+            </div>
+          </div>
+
+          <div class="row gap-xs" style="margin-top:12px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-live-mic">🎙️ Mic ON</button>
+            <button type="button" class="btn btn-sm ${rtcMasked ? 'btn-primary' : 'btn-ghost'}" id="btn-live-mask">
+              ${rtcMasked ? '🎭 Voice Mask ON' : '🗣️ Mask OFF'}
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-live-retry-rtc" style="display:none">🔄 Retry P2P Voice</button>
+            <span style="font-size:12px;color:var(--cream-dim)">Web Audio pitch/formant shifting protects speaker identity.</span>
+          </div>
+          <div id="live-rtc-audio" style="display:none"></div>
+        </div>
+
+        <div id="live-verdict-box"></div>
+
+        <div class="card">
+          <div class="section-title">3-Round Clash Argument Record</div>
+          <div id="live-turns-feed" class="col gap-xs" style="margin-top:8px"></div>
+        </div>
+
+        <div class="card" id="live-turn-controls">
+          <div class="row" style="align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <strong id="live-next-round-label" style="color:var(--cyan)">Round 1 · Opening Statement</strong>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-live-end">⚖️ Finish &amp; Judge Match</button>
+          </div>
+          <div id="live-input-area">
+            <textarea id="live-turn-input" rows="4" placeholder="Speak with the mic or type your argument for the current round (saved to the AI Judge record)…" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--white-border);background:rgba(0,0,0,0.22);color:var(--cream-bright);font-family:inherit;font-size:13.5px;resize:vertical"></textarea>
+            <div class="row gap-xs" style="margin-top:10px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-live-record">🎙️ Speak Argument (STT)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-live-send-turn">📤 Submit Round 1</button>
+              <span id="live-turn-status" style="font-size:12px;color:var(--cream-dim)"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    updateDynamicPanels(match);
+
+    function setRtcStatusBadge(state, detail = '') {
+      const el = $('#live-rtc-status');
+      if (!el) return;
+      const retryBtn = $('#btn-live-retry-rtc');
+      if (state === 'connected') {
+        rtcConnected = true;
+        el.textContent = '🟢 P2P Voice Live';
+        el.className = 'pill sprout';
+        if (retryBtn) retryBtn.style.display = 'none';
+      } else if (state === 'connecting') {
+        el.textContent = '🟡 Connecting P2P Audio…';
+        el.className = 'pill';
+        if (retryBtn) retryBtn.style.display = 'none';
+      } else {
+        rtcConnected = false;
+        el.textContent = detail ? `💬 Transcript + TTS (${detail})` : '💬 Transcript + TTS Mode';
+        el.className = 'pill';
+        if (retryBtn && match.status === 'active') retryBtn.style.display = 'inline-flex';
+      }
+    }
+
+    async function startWebRtc() {
+      if (match.status !== 'active') {
+        setRtcStatusBadge('fallback', 'Match Ended');
+        return;
+      }
+      if (typeof window.PeerWebRTC !== 'object' || typeof window.PeerWebRTC.connect !== 'function') {
+        setRtcStatusBadge('fallback', 'No WebRTC Client');
+        return;
+      }
+      try {
+        rtcClient = window.PeerWebRTC;
+        rtcClient.setMasked(rtcMasked);
+        rtcClient.setMuted(rtcMuted);
+        await rtcClient.connect({
+          sessionId: match._id,
+          role: match.webrtcRole || 'offerer',
+          iceServers: match.iceServers || [],
+          audioMount: $('#live-rtc-audio'),
+          sendSignal: (type, payload) => Api.sendLiveDebateSignal(match._id, type, payload),
+          onStatus: (st, msg) => setRtcStatusBadge(st, msg),
+        });
+        if (initSignals.length) await rtcClient.handleSignals(initSignals);
+      } catch (err) {
+        setRtcStatusBadge('fallback', err?.message || 'Mic unavailable');
+      }
+    }
+
+    startWebRtc();
+
+    $('#btn-live-back').onclick = () => {
+      clearAllTimers();
+      renderLiveDebateHub();
+    };
+
+    $('#btn-live-mic').onclick = () => {
+      rtcMuted = !rtcMuted;
+      if (rtcClient && typeof rtcClient.setMuted === 'function') rtcClient.setMuted(rtcMuted);
+      const b = $('#btn-live-mic');
+      if (b) b.textContent = rtcMuted ? '🔇 Mic MUTED' : '🎙️ Mic ON';
+    };
+
+    $('#btn-live-mask').onclick = () => {
+      rtcMasked = !rtcMasked;
+      if (rtcClient && typeof rtcClient.setMasked === 'function') rtcClient.setMasked(rtcMasked);
+      const b = $('#btn-live-mask');
+      if (b) {
+        b.textContent = rtcMasked ? '🎭 Voice Mask ON' : '🗣️ Mask OFF';
+        b.className = `btn btn-sm ${rtcMasked ? 'btn-primary' : 'btn-ghost'}`;
+      }
+    };
+
+    $('#btn-live-retry-rtc').onclick = () => startWebRtc();
+
+    $('#btn-live-record').onclick = () => {
+      const btn = $('#btn-live-record');
+      const textarea = $('#live-turn-input');
+      const stEl = $('#live-turn-status');
+      if (typeof SpeechInput === 'undefined' || !SpeechInput.supported) {
+        toast('Browser Speech Recognition is unavailable — please type your argument.', 'coral');
+        return;
+      }
+      if (isRecordingTurn) {
+        isRecordingTurn = false;
+        SpeechInput.stop();
+        btn.textContent = '🎙️ Speak Argument (STT)';
+        if (stEl) stEl.textContent = 'Speech captured. Review and submit.';
+        return;
+      }
+      isRecordingTurn = true;
+      turnStartTime = Date.now();
+      const baseText = textarea.value ? `${textarea.value.trim()} ` : '';
+      btn.textContent = '⏹ Stop Recording';
+      if (stEl) stEl.textContent = 'Listening…';
+      SpeechInput.start({
+        continuous: true,
+        interimResults: true,
+        onResult: (finalTxt, interimTxt) => {
+          textarea.value = `${baseText}${finalTxt || ''}${interimTxt ? ` ${interimTxt}` : ''}`.trim();
+        },
+        onError: () => {
+          isRecordingTurn = false;
+          btn.textContent = '🎙️ Speak Argument (STT)';
+        },
+        onEnd: () => {
+          isRecordingTurn = false;
+          btn.textContent = '🎙️ Speak Argument (STT)';
+        },
+      });
+    };
+
+    $('#btn-live-send-turn').onclick = async () => {
+      const round = getMyNextRound(match);
+      if (!round) return;
+      const textarea = $('#live-turn-input');
+      const text = (textarea?.value || '').trim();
+      if (text.length < 15) {
+        toast('Please provide at least a couple of sentences (15+ characters) for this round.', 'coral');
+        return;
+      }
+      if (isRecordingTurn && typeof SpeechInput !== 'undefined') {
+        isRecordingTurn = false;
+        SpeechInput.stop();
+        $('#btn-live-record').textContent = '🎙️ Speak Argument (STT)';
+      }
+      const btn = $('#btn-live-send-turn');
+      btn.disabled = true;
+      const durationSeconds = turnStartTime ? Math.max(1, Math.round((Date.now() - turnStartTime) / 1000)) : 20;
+      try {
+        const res = await Api.submitLiveDebateTurn(match._id, { text, round, durationSeconds });
+        textarea.value = '';
+        turnStartTime = null;
+        if (res && res.match) {
+          (res.match.turns || []).forEach((t, idx) => spokenTurnIds.add(`${t.isMe ? 'me' : 'opp'}:${t.round}:${idx}`));
+          updateDynamicPanels(res.match);
+        }
+        toast(`Round ${round} submitted!`, 'sprout');
+      } catch (err) {
+        toast(err.message || 'Could not submit round', 'coral');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    $('#btn-live-end').onclick = async () => {
+      const btn = $('#btn-live-end');
+      btn.disabled = true;
+      btn.textContent = '⚖️ Judging Match…';
+      try {
+        const res = await Api.endLiveDebateMatch(match._id);
+        xpResultCache = res;
+        if (arenaPollInterval) { clearInterval(arenaPollInterval); arenaPollInterval = null; }
+        if (rtcClient && typeof rtcClient.disconnect === 'function') rtcClient.disconnect(true);
+        if (res && res.match) updateDynamicPanels(res.match);
+        if (res && res.xpEarned) addStudentXP(res.xpEarned);
+        toast('AI Judge Verdict finalized!', 'sprout');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '⚖️ Finish & Judge Match';
+        toast(err.message || 'Could not finalize verdict', 'coral');
+      }
+    };
+
+    if (match.status === 'active') {
+      arenaPollInterval = setInterval(async () => {
+        try {
+          const pollRes = await Api.getLiveDebateMatch(match._id, lastSignalId);
+          if (!pollRes) return;
+          if (Array.isArray(pollRes.signals) && pollRes.signals.length) {
+            pollRes.signals.forEach((s) => {
+              if (s && s.id) lastSignalId = s.id;
+            });
+            if (rtcClient) await rtcClient.handleSignals(pollRes.signals);
+          }
+          if (pollRes.match) {
+            const prevLen = (match.turns || []).length;
+            const prevStatus = match.status;
+            const nextTurns = pollRes.match.turns || [];
+            if (!rtcConnected && typeof SpeechOutput !== 'undefined' && SpeechOutput.supported) {
+              nextTurns.forEach((t, idx) => {
+                const tid = `${t.isMe ? 'me' : 'opp'}:${t.round}:${idx}`;
+                if (!spokenTurnIds.has(tid)) {
+                  spokenTurnIds.add(tid);
+                  if (!t.isMe && t.text) {
+                    try { SpeechOutput.speak(t.text); } catch (_) {}
+                  }
+                }
+              });
+            }
+            if (nextTurns.length !== prevLen || pollRes.match.status !== prevStatus) {
+              updateDynamicPanels(pollRes.match);
+            }
+            if (pollRes.match.status === 'ended') {
+              clearInterval(arenaPollInterval);
+              arenaPollInterval = null;
+              if (rtcClient && typeof rtcClient.disconnect === 'function') rtcClient.disconnect(true);
+            }
+          }
+        } catch (_) {}
+      }, 1500);
     }
   }
 };

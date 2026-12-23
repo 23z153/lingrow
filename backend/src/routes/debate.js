@@ -7,6 +7,18 @@ const { requireOnboarded, requireModuleAccess, requireMinXP } = require('../midd
 const DebateTopic = require('../models/DebateTopic');
 const DebateAttempt = require('../models/DebateAttempt');
 const DebateRebuttal = require('../models/DebateRebuttal');
+const LiveDebateMatch = require('../models/LiveDebateMatch');
+const {
+  assertLiveDebateParticipant,
+  serializeLiveDebateForUser,
+  joinLiveDebateQueue,
+  getLiveDebateQueueStatus,
+  leaveLiveDebateQueue,
+  extractLiveDebateSignals,
+  pushLiveDebateSignal,
+  recordLiveDebateTurn,
+  endAndJudgeLiveDebate,
+} = require('../services/liveDebateService');
 const {
   scoreDebate,
   generateDebateCounter,
@@ -15,6 +27,8 @@ const {
 } = require('../services/llmService');
 const { awardXP, maybeAwardBadge } = require('../services/progressService');
 const { canUserAccessLevel, recordActivityCompletion } = require('../services/progressionEngine');
+const { addStudentMemory } = require('../services/memoryService');
+const WeakWord = require('../models/WeakWord');
 
 // Rate limiter for debate attempts (max 25 attempts per 10 minutes, keyed by User ID with IP fallback)
 const debateAttemptLimiter = rateLimit({
@@ -1237,6 +1251,305 @@ router.post('/rebuttal/submit', requireAuth, debateAttemptLimiter, async (req, r
       },
       newBadges,
     });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/debate/rebuttal/closing — Round 3: Closing Statement & Dragon Arena Match Verdict
+router.post('/rebuttal/closing', requireAuth, debateAttemptLimiter, async (req, res) => {
+  try {
+    const { rebuttalId, transcript, durationSeconds, mode } = req.body || {};
+    if (!rebuttalId || !mongoose.Types.ObjectId.isValid(String(rebuttalId))) {
+      return res.status(400).json({ error: 'Valid rebuttalId is required.' });
+    }
+
+    const rebuttal = await DebateRebuttal.findById(rebuttalId).populate('topic openingAttempt');
+    if (!rebuttal) return res.status(404).json({ error: 'Rebuttal round not found.' });
+    if (String(rebuttal.user) !== String(req.user._id)) {
+      return res.status(403).json({ error: 'Access denied to this debate match.' });
+    }
+    if (rebuttal.status !== 'completed') {
+      return res.status(400).json({ error: 'Complete Round 2 (Rebuttal) before delivering your closing statement.' });
+    }
+    if (rebuttal.closingCompleted) {
+      return res.status(409).json({
+        error: 'Closing statement already completed for this match.',
+        code: 'CLOSING_ALREADY_COMPLETED',
+        rebuttal,
+      });
+    }
+
+    const sanitized = stripTranscriptTags(String(transcript || '')).trim().slice(0, 3500);
+    const words = sanitized.split(/\s+/).filter(Boolean);
+    if (words.length < 12) {
+      return res.status(400).json({
+        error: `Closing statement too short (${words.length} words). Speak or write at least 12 words.`,
+        code: 'CLOSING_TOO_SHORT',
+      });
+    }
+
+    // Score closing synthesis & persuasion deterministically (plus 3-gram copy guard vs counter)
+    const lowerWords = words.map((w) => w.toLowerCase().replace(/[^a-z0-9]/g, '')).filter(Boolean);
+    const uniqueWords = new Set(lowerWords);
+    const connectors = ['therefore', 'conclude', 'summary', 'ultimately', 'clearly', 'weigh', 'outweigh', 'because', 'evidence', 'overall'];
+    const usedConnectors = connectors.filter((c) => sanitized.toLowerCase().includes(c)).length;
+
+    const counterWords = String(rebuttal.counterArgument || '').toLowerCase().split(/\s+/).filter(Boolean);
+    let overlapMatches = 0;
+    if (lowerWords.length >= 6 && counterWords.length >= 6) {
+      const counterTrigrams = new Set();
+      for (let i = 0; i <= counterWords.length - 3; i += 1) {
+        counterTrigrams.add(`${counterWords[i]} ${counterWords[i + 1]} ${counterWords[i + 2]}`);
+      }
+      for (let i = 0; i <= lowerWords.length - 3; i += 1) {
+        if (counterTrigrams.has(`${lowerWords[i]} ${lowerWords[i + 1]} ${lowerWords[i + 2]}`)) {
+          overlapMatches += 1;
+        }
+      }
+    }
+    const highCopy = overlapMatches >= Math.max(4, Math.floor(lowerWords.length * 0.4));
+
+    const lenScore = Math.min(25, words.length * 0.55);
+    const diversityScore = Math.min(20, (uniqueWords.size / Math.max(1, lowerWords.length)) * 28);
+    const synthScore = Math.min(18, usedConnectors * 6);
+    let closingScore = Math.round(Math.max(35, Math.min(98, 42 + lenScore + diversityScore + synthScore)));
+    if (highCopy) closingScore = Math.min(42, closingScore);
+
+    const openScore = Number(rebuttal.openingAttempt?.scores?.overall) || 70;
+    const rebScore = Number(rebuttal.scores?.overall) || 70;
+    const userScore = Math.round(openScore * 0.45 + rebScore * 0.35 + closingScore * 0.20);
+    // AI Drake challenger strength scales around 68-78 based on counter length/complexity
+    const aiScore = Math.min(82, Math.max(66, Math.round(70 + (100 - rebScore) * 0.14)));
+    const winner = userScore > aiScore ? 'user' : userScore < aiScore ? 'ai' : 'tie';
+
+    // Respect daily 150 XP cap in user timezone (IST default)
+    let closingXpAwarded = 0;
+    if (closingScore >= 40) {
+      const rawBonus = Math.round((closingScore / 100) * 15);
+      const userTz = req.user.timezone || 'Asia/Kolkata';
+      const todayStr = getDateInTimezone(new Date(), userTz);
+      const recentAttempts = await DebateAttempt.find({
+        user: req.user._id,
+        createdAt: { $gte: new Date(Date.now() - 36 * 3600 * 1000) },
+      }).select('createdAt xpAwarded');
+      const dailyAttemptXp = recentAttempts
+        .filter((a) => getDateInTimezone(a.createdAt, userTz) === todayStr)
+        .reduce((sum, a) => sum + (a.xpAwarded || 0), 0);
+
+      const recentRebuttals = await DebateRebuttal.find({
+        user: req.user._id,
+        createdAt: { $gte: new Date(Date.now() - 36 * 3600 * 1000) },
+      }).select('createdAt xpAwarded closingXpAwarded');
+      const dailyRebuttalXp = recentRebuttals
+        .filter((r) => getDateInTimezone(r.createdAt, userTz) === todayStr)
+        .reduce((sum, r) => sum + (r.xpAwarded || 0) + (r.closingXpAwarded || 0), 0);
+
+      const remainingCap = Math.max(0, 150 - (dailyAttemptXp + dailyRebuttalXp));
+      closingXpAwarded = Math.min(rawBonus, remainingCap);
+    }
+
+    const closingFeedback = {
+      verdictNote: winner === 'user'
+        ? 'Victory! Your closing synthesis outweighed Veritas-Drake on logic and refutation.'
+        : winner === 'ai'
+          ? 'Close clash — Veritas-Drake edged ahead on counter-pressure. Sharpen your rebuttal weigh-in next round!'
+          : 'Deadlocked Clash — both debaters held balanced persuasion across the 3 rounds.',
+      strengths: [
+        words.length >= 25 ? 'Delivered a decisive, well-paced closing summary.' : 'Captured a clear final stance takeaway.',
+        usedConnectors >= 1 ? 'Used comparative framing signals to weigh the round.' : 'Maintained consistent side alignment cleanly.',
+      ],
+      improvements: [
+        highCopy ? 'Avoid repeating Veritas-Drake phrasing verbatim; frame impacts in your own words.' : null,
+        usedConnectors === 0 ? 'Add weighing phrases like "Therefore" or "Ultimately" to crystallize why your case wins.' : null,
+      ].filter(Boolean),
+    };
+
+    rebuttal.closingTranscript = sanitized;
+    rebuttal.closingScore = closingScore;
+    rebuttal.closingFeedback = closingFeedback;
+    rebuttal.closingXpAwarded = closingXpAwarded;
+    rebuttal.closingCompleted = true;
+    rebuttal.closingCompletedAt = new Date();
+    rebuttal.matchResult = { userScore, aiScore, winner };
+    await rebuttal.save();
+
+    if (closingXpAwarded > 0) {
+      await awardXP(req.user, closingXpAwarded, {
+        activityType: 'speaking',
+        title: `Dragon Debate Arena Verdict: ${rebuttal.topic?.topic || 'Match'}`,
+      });
+    }
+
+    // Log low rebuttal/debate focus note for Ignis tutor context
+    if (userScore < 65 && rebuttal.topic?.topic) {
+      try {
+        await addStudentMemory({
+          userId: req.user._id,
+          fact: `Practicing Dragon Debate Arena closing weigh-ins (${userScore}% vs AI Drake on "${rebuttal.topic.topic.slice(0, 60)}")`,
+          category: 'goal',
+          source: 'auto_extracted',
+        });
+      } catch (_e) {}
+    }
+
+    // If topic had keyTerms unused in student's debate, save 1 unpracticed term cleanly as source='debate'
+    if (Array.isArray(rebuttal.topic?.keyTerms) && rebuttal.topic.keyTerms.length > 0) {
+      const joinedText = `${rebuttal.openingAttempt?.transcript || ''} ${rebuttal.rebuttalTranscript || ''} ${sanitized}`.toLowerCase();
+      const missedTerm = rebuttal.topic.keyTerms.find(
+        (kt) => kt && kt.term && !joinedText.includes(String(kt.term).toLowerCase())
+      );
+      if (missedTerm && String(missedTerm.term).length <= 40) {
+        const cleanTerm = String(missedTerm.term).trim().toLowerCase();
+        try {
+          await WeakWord.findOneAndUpdate(
+            { userId: req.user._id, word: cleanTerm },
+            {
+              $inc: { missCount: 1 },
+              $set: { source: 'debate', exampleSentence: missedTerm.meaning || '', nextReviewAt: new Date() },
+              $setOnInsert: { stage: 'new', correctStreak: 0, phonetic: `/${cleanTerm}/` },
+            },
+            { upsert: true }
+          );
+        } catch (_e) {}
+      }
+    }
+
+    res.json({
+      rebuttal,
+      closingScore,
+      closingFeedback,
+      closingXpAwarded,
+      matchResult: rebuttal.matchResult,
+      totalUserXp: req.user.xp,
+      mode: mode || 'timed',
+      durationSeconds: Math.max(0, Number(durationSeconds) || 0),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// =========================================================================
+// LIVE 1v1 STUDENT-VS-STUDENT WEBRTC DEBATE ARENA (/api/debate/live/*)
+// =========================================================================
+
+// POST /api/debate/live/queue — Match two Advanced debaters & assign FOR / AGAINST
+router.post('/live/queue', async (req, res) => {
+  try {
+    const { department, topicId } = req.body || {};
+    const result = await joinLiveDebateQueue({ user: req.user, department, topicId });
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/debate/live/queue/status — Poll queue while waiting for an opponent
+router.get('/live/queue/status', async (req, res) => {
+  try {
+    const status = await getLiveDebateQueueStatus({ user: req.user });
+    res.json(status);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/debate/live/queue/leave — Cancel waiting queue
+router.post('/live/queue/leave', (req, res) => {
+  res.json(leaveLiveDebateQueue({ user: req.user }));
+});
+
+// GET /api/debate/live/matches/me — Recent 1v1 live peer debate matches
+router.get('/live/matches/me', async (req, res) => {
+  try {
+    const matches = await LiveDebateMatch.find({ participants: req.user._id })
+      .sort({ createdAt: -1 })
+      .limit(20);
+    res.json(matches.map((m) => serializeLiveDebateForUser(m, req.user._id)));
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// GET /api/debate/live/matches/:id — Poll active match turns, status & incoming WebRTC signals
+router.get('/live/matches/:id', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(String(req.params.id || ''))) {
+      return res.status(400).json({ error: 'Invalid match ID.' });
+    }
+    const match = await LiveDebateMatch.findById(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Live debate match not found.' });
+    if (!assertLiveDebateParticipant(match, req.user._id)) {
+      return res.status(403).json({ error: 'Access denied to this debate match.' });
+    }
+    const sinceSignalId = req.query.sinceSignalId ? String(req.query.sinceSignalId).trim() : null;
+    res.json({
+      match: serializeLiveDebateForUser(match, req.user._id),
+      signals: extractLiveDebateSignals(match, req.user._id, sinceSignalId),
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/debate/live/matches/:id/signal — Relay WebRTC SDP offer/answer & ICE candidates
+router.post('/live/matches/:id/signal', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(String(req.params.id || ''))) {
+      return res.status(400).json({ error: 'Invalid match ID.' });
+    }
+    const match = await LiveDebateMatch.findById(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Live debate match not found.' });
+    if (!assertLiveDebateParticipant(match, req.user._id)) {
+      return res.status(403).json({ error: 'Access denied to this debate match.' });
+    }
+    const { type, payload } = req.body || {};
+    const out = await pushLiveDebateSignal({ match, user: req.user, type, payload });
+    res.status(201).json(out);
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
+// POST /api/debate/live/matches/:id/turn — Deliver Opening (1), Rebuttal (2), or Closing (3) argument
+router.post('/live/matches/:id/turn', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(String(req.params.id || ''))) {
+      return res.status(400).json({ error: 'Invalid match ID.' });
+    }
+    const match = await LiveDebateMatch.findById(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Live debate match not found.' });
+    if (!assertLiveDebateParticipant(match, req.user._id)) {
+      return res.status(403).json({ error: 'Access denied to this debate match.' });
+    }
+    const { text, round, durationSeconds } = req.body || {};
+    const out = await recordLiveDebateTurn({
+      match,
+      user: req.user,
+      text,
+      round,
+      durationSeconds,
+    });
+    res.status(201).json(out);
+  } catch (err) {
+    res.status(err.status || 400).json({ error: err.message });
+  }
+});
+
+// POST /api/debate/live/matches/:id/end — AI Judge scores FOR & AGAINST, declares winner & awards XP
+router.post('/live/matches/:id/end', async (req, res) => {
+  try {
+    if (!mongoose.Types.ObjectId.isValid(String(req.params.id || ''))) {
+      return res.status(400).json({ error: 'Invalid match ID.' });
+    }
+    const match = await LiveDebateMatch.findById(req.params.id);
+    if (!match) return res.status(404).json({ error: 'Live debate match not found.' });
+    if (!assertLiveDebateParticipant(match, req.user._id)) {
+      return res.status(403).json({ error: 'Access denied to this debate match.' });
+    }
+    const out = await endAndJudgeLiveDebate({ match, user: req.user });
+    res.json(out);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

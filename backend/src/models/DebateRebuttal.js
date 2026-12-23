@@ -42,6 +42,17 @@ const debateRebuttalSchema = new mongoose.Schema(
     startedAt: { type: Date, default: Date.now },
     counterShownAt: { type: Date, default: Date.now },
     idempotencyKey: { type: String },
+    closingTranscript: { type: String, default: '' },
+    closingScore: { type: Number, default: null },
+    closingFeedback: { type: mongoose.Schema.Types.Mixed, default: null },
+    closingXpAwarded: { type: Number, default: 0 },
+    closingCompleted: { type: Boolean, default: false },
+    closingCompletedAt: { type: Date, default: null },
+    matchResult: {
+      userScore: { type: Number, default: null },
+      aiScore: { type: Number, default: null },
+      winner: { type: String, enum: ['user', 'ai', 'tie', null], default: null },
+    },
   },
   { timestamps: true }
 );

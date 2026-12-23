@@ -57,6 +57,18 @@ function getActiveGenerationLocks() {
   return inFlightGenerationLocks;
 }
 
+function pruneGenerationMaps(now = Date.now()) {
+  for (const [k, exp] of generationKeyCooldowns.entries()) {
+    if (exp <= now) generationKeyCooldowns.delete(k);
+  }
+  const todayStr = new Date(now).toISOString().slice(0, 10);
+  for (const [uid, entry] of userGenerationTracker.entries()) {
+    if (!entry || (entry.dayStr !== todayStr && now - (entry.lastTriggeredAt || 0) > USER_BG_COOLDOWN_MS)) {
+      userGenerationTracker.delete(uid);
+    }
+  }
+}
+
 function clearGenerationState() {
   inFlightGenerationLocks.clear();
   generationKeyCooldowns.clear();
@@ -304,7 +316,8 @@ async function generateAndVerifyPassage({
   const chosenSubtopic = subtopic || (category.subtopics && category.subtopics[0]) || category.label;
 
   let previousIssues = [];
-  const maxAttempts = 3; // initial + up to 2 retries
+  const envMax = parseInt(process.env.READING_GEN_MAX_ATTEMPTS, 10);
+  const maxAttempts = Number.isFinite(envMax) ? Math.min(3, Math.max(1, envMax)) : 3; // initial + up to 2 retries
 
   for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
     let draftRes = null;
@@ -428,6 +441,7 @@ function ensurePassagesWithLock({
   const safeTier = clampTier(tier);
   const lockKey = getGenerationLockKey(interestKey, safeTier);
   const now = Date.now();
+  pruneGenerationMaps(now);
 
   if (inFlightGenerationLocks.has(lockKey)) {
     return Promise.resolve({
@@ -560,6 +574,38 @@ function serializePassageForStudent(passageDoc) {
       type: q.type,
       prompt: q.prompt,
       options: q.options,
+      targetWord: q.targetWord || '',
+    })),
+    source: p.source || 'curated',
+    verified: Boolean(p.verified),
+    qualityStats: p.qualityStats || { timesRead: 0, averageScore: 0, thumbsUp: 0, thumbsDown: 0 },
+  };
+}
+
+/**
+ * Lightweight feed summary serializer: sends only card fields + snippet + slim questions array
+ * (no full body, no glossary, no prompt/options/correctIndex/explanation).
+ */
+function serializePassageSummaryForFeed(passageDoc) {
+  if (!passageDoc) return null;
+  const p = passageDoc.toObject ? passageDoc.toObject() : passageDoc;
+  const rawBody = typeof p.body === 'string' ? p.body : '';
+  return {
+    id: String(p._id),
+    slug: p.slug || '',
+    title: p.title,
+    body: rawBody.length > 160 ? rawBody.slice(0, 160) : rawBody,
+    interestKeys: Array.isArray(p.interestKeys) ? p.interestKeys : [],
+    subtopic: p.subtopic || '',
+    tier: p.tier,
+    cefr: p.cefr,
+    linGrowLevel: tierToLinGrowLevel(p.tier),
+    wordCount: p.wordCount,
+    readability: p.readability || { fleschKincaid: 0, avgSentenceLength: 0 },
+    questionCount: Array.isArray(p.questions) ? p.questions.length : 0,
+    questions: (p.questions || []).map((q, idx) => ({
+      index: idx,
+      type: q.type,
       targetWord: q.targetWord || '',
     })),
     source: p.source || 'curated',
@@ -1267,6 +1313,7 @@ module.exports = {
   generateAndVerifyPassage,
   ensurePassagesWithLock,
   serializePassageForStudent,
+  serializePassageSummaryForFeed,
   startPassageAttempt,
   abandonPassageAttempt,
   lookupWord,

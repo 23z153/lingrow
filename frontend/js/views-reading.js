@@ -108,7 +108,7 @@
     });
   }
 
-  async function renderFeed(mount) {
+  async function renderFeed(mount, forceRefresh = false) {
     mount.innerHTML = `<div class="reading-shell">${renderTabs(mount)}<div class="card"><p style="color:var(--color-text-muted)">Summoning passages tailored to your realms of interest…</p></div></div>`;
     bindTabs(mount);
 
@@ -118,6 +118,7 @@
         interest: readingState.filterInterest,
         mode: readingState.feedMode,
         lastInterestKey: readingState.lastInterestKey,
+        refresh: forceRefresh,
       });
       readingState.feedData = data;
 
@@ -196,16 +197,16 @@
       });
       mount.querySelector('#reading-refresh-feed-btn')?.addEventListener('click', () => {
         readingState.feedMode = 'default';
-        renderFeed(mount);
+        renderFeed(mount, true);
       });
       mount.querySelector('#reading-reset-filters-btn')?.addEventListener('click', () => {
         readingState.filterInterest = '';
         readingState.feedMode = 'default';
-        renderFeed(mount);
+        renderFeed(mount, true);
       });
       mount.querySelector('#reading-edit-interests-btn')?.addEventListener('click', () => {
         if (typeof window.openEditInterestsModal === 'function') {
-          window.openEditInterestsModal(() => renderFeed(mount));
+          window.openEditInterestsModal(() => renderFeed(mount, true));
         }
       });
       mount.querySelectorAll('[data-open-passage]').forEach((btn) => {

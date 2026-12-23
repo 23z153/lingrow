@@ -86,7 +86,7 @@ router.post('/bulk', requireAuth, async (req, res) => {
 
     // Limit array to 50 items
     const rawWords = words.slice(0, 50);
-    const validSources = ['read-aloud', 'world-stage', 'simulator', 'manual', 'reading'];
+    const validSources = ['read-aloud', 'world-stage', 'simulator', 'manual', 'reading', 'peer', 'debate'];
     const safeSource = validSources.includes(source) ? source : 'manual';
 
     const processedWords = [];

@@ -163,6 +163,14 @@ const DEFAULT_INTEREST_TAXONOMY = [
 ];
 
 let taxonomySeeded = false;
+let taxonomyCache = null;
+let taxonomyCacheExpiresAt = 0;
+const TAXONOMY_CACHE_TTL_MS = 5 * 60 * 1000;
+
+function invalidateTaxonomyCache() {
+  taxonomyCache = null;
+  taxonomyCacheExpiresAt = 0;
+}
 
 /**
  * Strips HTML tags, scripts, control chars, and extra whitespace from free-text inputs.
@@ -196,11 +204,27 @@ async function ensureSeededTaxonomy() {
  * Forces a check/upsert of default taxonomy categories (useful after test afterEach resets).
  */
 async function getActiveTaxonomy() {
+  const useCache = process.env.NODE_ENV !== 'test';
+  const now = Date.now();
+  if (useCache && taxonomyCache && now < taxonomyCacheExpiresAt) {
+    return taxonomyCache;
+  }
   const existing = await InterestCategory.find({ active: true }).sort({ order: 1, label: 1 }).lean();
-  if (existing.length > 0) return existing;
+  if (existing.length > 0) {
+    if (useCache) {
+      taxonomyCache = existing;
+      taxonomyCacheExpiresAt = now + TAXONOMY_CACHE_TTL_MS;
+    }
+    return existing;
+  }
   // Re-seed if DB was wiped (e.g. Jest test suite)
   taxonomySeeded = false;
-  return ensureSeededTaxonomy();
+  const seeded = await ensureSeededTaxonomy();
+  if (useCache && seeded.length > 0) {
+    taxonomyCache = seeded;
+    taxonomyCacheExpiresAt = Date.now() + TAXONOMY_CACHE_TTL_MS;
+  }
+  return seeded;
 }
 
 /**
@@ -309,6 +333,7 @@ module.exports = {
   sanitizeText,
   ensureSeededTaxonomy,
   getActiveTaxonomy,
+  invalidateTaxonomyCache,
   fallbackKeywordMap,
   mapFreeTextToInterests,
 };

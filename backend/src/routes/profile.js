@@ -7,6 +7,7 @@ const {
   DEFAULT_SKIP_INTERESTS,
   sanitizeText,
   getActiveTaxonomy,
+  invalidateTaxonomyCache,
   mapFreeTextToInterests,
 } = require('../services/interestTaxonomyService');
 
@@ -178,6 +179,7 @@ router.post('/interests/taxonomy', requireAuth, requireRole('teacher', 'admin'),
       active: true,
     });
 
+    if (typeof invalidateTaxonomyCache === 'function') invalidateTaxonomyCache();
     res.status(201).json({ category });
   } catch (err) {
     res.status(500).json({ error: err.message });

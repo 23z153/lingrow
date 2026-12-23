@@ -20,7 +20,8 @@ router.post(
   async (req, res) => {
     try {
       const buf = Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0);
-      const result = await transcribePcm16(buf);
+      const isPreview = String(req.query.mode || '').toLowerCase() === 'preview';
+      const result = await transcribePcm16(buf, { includeTimestamps: !isPreview });
       res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message || 'Local transcription failed' });
@@ -156,7 +157,7 @@ router.get('/passages', requireAuth, requireMinXP(0, 'Read Aloud'), async (req, 
 
 router.post('/attempts', requireAuth, async (req, res) => {
   try {
-    const { passageId, transcript, seconds } = req.body;
+    const { passageId, transcript, seconds, speechMetrics } = req.body;
     if (!passageId || !transcript) return res.status(400).json({ error: 'passageId and transcript are required' });
 
     const passage = await Passage.findById(passageId);
@@ -172,7 +173,12 @@ router.post('/attempts', requireAuth, async (req, res) => {
       });
     }
 
-    const result = await scorePronunciation({ referenceText: passage.text, transcript, seconds: Number(seconds) || 0 });
+    const result = await scorePronunciation({
+      referenceText: passage.text,
+      transcript,
+      seconds: Number(seconds) || 0,
+      speechMetrics: speechMetrics || null,
+    });
 
     const attempt = await ReadAloudAttempt.create({
       user: req.user._id,
@@ -192,6 +198,7 @@ router.post('/attempts', requireAuth, async (req, res) => {
       improvements: result.improvements,
       accentTraining: result.accentTraining,
       accentDrills: result.accentDrills,
+      ...(result.speechMetrics ? { speechMetrics: result.speechMetrics } : {}),
     });
 
     const xpGain = Math.round(10 + result.accuracy / 5);

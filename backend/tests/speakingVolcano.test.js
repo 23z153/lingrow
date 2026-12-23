@@ -282,7 +282,12 @@ describe('Speaking Volcano — Interest-Personalized Copyright-Free Passage Scra
   test('local STT service cleans silence tags and handles /api/practice/transcribe safely', async () => {
     expect(cleanWhisperTranscript('Hello [BLANK_AUDIO] world (silence)')).toBe('Hello world');
     const emptyRes = await transcribePcm16(Buffer.alloc(16000));
-    expect(emptyRes).toEqual({ text: '', engine: 'whisper-local' });
+    expect(emptyRes).toEqual({
+      text: '',
+      engine: 'whisper-local',
+      model: 'Xenova/whisper-base.en',
+      speechMetrics: null,
+    });
 
     const student = await createTestUser({
       name: 'STT Tester',
@@ -303,6 +308,11 @@ describe('Speaking Volcano — Interest-Personalized Copyright-Free Passage Scra
       .set('Content-Type', 'application/octet-stream')
       .send(Buffer.alloc(8000));
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ text: '', engine: 'whisper-local' });
+    expect(res.body).toEqual({
+      text: '',
+      engine: 'whisper-local',
+      model: 'Xenova/whisper-base.en',
+      speechMetrics: null,
+    });
   });
 });
