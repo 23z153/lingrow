@@ -28,12 +28,12 @@ Notes: preview verified at 360/768/1440 in light and dark (no horizontal
 scroll, no console errors). Lowest text contrast on the design-system pairs:
 4.56:1 light, 4.81:1 dark.
 
-## Phase 2 — Shell, Home, map
-- [ ] Navigation: Home, Learn, Speak, Progress, Profile (bottom bar / side menu)
-- [ ] Home screen (hero, goal ring, streak, XP/level, today's quest, module cards, recent result, empty state)
-- [ ] Home approved
-- [ ] Academy map (winding path, region art, states, lock explanations, list view, scroll restore)
-- [ ] Shell complete
+## Phase 2 — Shell, Map, Kingdoms, Login
+- [x] Shell: top strip, five destinations, active indicator, safe areas, scroll restore, title focus, session expiry, staff menus
+- [x] Map: Continue, daily goal, exams, five regions, search, Path/List memory, lock sheet, per-widget loading/error
+- [x] Kingdoms: region title, real progress, ordered modules, plain name first, state, locks visible
+- [ ] Login: centered form, labels, autocomplete, show password, caps lock, inline errors
+- [ ] Approval received
 
 ## Phase 3 — Existing modules
 ### Speak

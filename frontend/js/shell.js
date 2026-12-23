@@ -152,9 +152,8 @@ function moduleMinLevel(id, navItem) {
 }
 
 function tierTitleFor(level) {
-  if (typeof S !== 'undefined' && S.levelConfig && S.levelConfig.tiers && S.levelConfig.tiers[level]) {
-    return S.levelConfig.tiers[level].title;
-  }
+  const tier = typeof S !== 'undefined' && S.levelConfig && S.levelConfig.tiers && S.levelConfig.tiers[level];
+  if (tier && (tier.displayName || tier.title)) return tier.displayName || tier.title;
   return level === 'Advanced' ? 'Sky Guardian' : level === 'Intermediate' ? 'Flame Keeper' : 'Hatchling';
 }
 
@@ -186,6 +185,89 @@ function clickPeerTab(tab) {
   attempt();
 }
 
+/* Shared sheet/dialog: bottom sheet on phones, dialog on desktop.
+   Traps focus, closes on Escape, returns focus to the opener. */
+function openSheet({ title, body = '', actions = [] } = {}) {
+  const lastFocus = document.activeElement;
+  const overlay = document.createElement('div');
+  overlay.className = 'ui-overlay';
+  overlay.innerHTML = `
+    <div class="ui-sheet" role="dialog" aria-modal="true" aria-labelledby="lg-sheet-title" tabindex="-1">
+      <div class="ui-sheet__handle" aria-hidden="true"></div>
+      <h2 class="ui-sheet__title" id="lg-sheet-title"></h2>
+      <div class="ui-sheet__body"></div>
+      <div class="ui-sheet__actions"></div>
+    </div>`;
+  const sheet = overlay.querySelector('.ui-sheet');
+  sheet.querySelector('.ui-sheet__title').textContent = title || '';
+  sheet.querySelector('.ui-sheet__body').innerHTML = body;
+  const actionsWrap = sheet.querySelector('.ui-sheet__actions');
+  let closed = false;
+
+  const focusables = () =>
+    [...sheet.querySelectorAll('button, [href], input, select, textarea, [tabindex]:not([tabindex="-1"])')]
+      .filter((el) => !el.disabled);
+
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      close();
+      return;
+    }
+    if (e.key !== 'Tab') return;
+    const list = focusables();
+    if (!list.length) {
+      e.preventDefault();
+      sheet.focus();
+      return;
+    }
+    const first = list[0];
+    const last = list[list.length - 1];
+    if (e.shiftKey && (document.activeElement === first || document.activeElement === sheet)) {
+      e.preventDefault();
+      last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault();
+      first.focus();
+    }
+  };
+
+  const close = () => {
+    if (closed) return;
+    closed = true;
+    document.removeEventListener('keydown', onKey, true);
+    overlay.classList.add('is-closing');
+    sheet.classList.add('is-closing');
+    setTimeout(() => {
+      overlay.remove();
+      document.body.style.overflow = '';
+      if (lastFocus && lastFocus.isConnected) lastFocus.focus();
+    }, 240);
+  };
+
+  actions.forEach((action) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = `ui-btn ${action.class || ''}`.trim();
+    btn.textContent = action.label;
+    btn.addEventListener('click', () => {
+      if (action.onClick) action.onClick();
+      if (action.close !== false) close();
+    });
+    actionsWrap.appendChild(btn);
+  });
+
+  overlay.addEventListener('click', (e) => {
+    if (e.target === overlay) close();
+  });
+  document.addEventListener('keydown', onKey, true);
+  document.body.appendChild(overlay);
+  document.body.style.overflow = 'hidden';
+  const firstAction = actionsWrap.querySelector('.ui-btn');
+  (firstAction || sheet).focus();
+  return { close, element: overlay };
+}
+
 function moduleCardHtml(id, userLevel) {
   const meta = moduleMeta(id);
   const nav = findNavItem(meta.route);
@@ -201,7 +283,7 @@ function moduleCardHtml(id, userLevel) {
         ${locked ? `<span class="region-module__lock">${shellSafe(unlockText(minLevel))}</span>` : ''}
       </span>
       <span class="region-module__state ${locked ? 'is-locked' : ''}" aria-hidden="true">
-        ${locked ? shellIcon('lock', 18) : shellIcon('chevron-right', 18)}
+        ${locked ? `${shellIcon('lock', 16)} Locked` : `${shellIcon('chevron-right', 16)} Open`}
       </span>
     </button>`;
 }
@@ -253,10 +335,11 @@ function bindRegionModuleClicks(mount) {
   });
 }
 
-function renderRegionHub(mount, regionKeys, title, subtitle) {
+function renderRegionHub(mount, regionKeys, title, subtitle, backTo) {
   const userLevel = getStudentLevel(S.user);
   mount.innerHTML = `
     <div class="view-page-head">
+      ${backTo ? `<button type="button" class="practice-back" data-hub-back="${shellSafe(backTo)}">${shellIcon('chevron-right', 16)} Back to map</button>` : ''}
       <h1 class="view-page-head__title">${shellSafe(title)}</h1>
       <p class="view-page-head__sub">${shellSafe(subtitle || '')}</p>
     </div>
@@ -264,6 +347,8 @@ function renderRegionHub(mount, regionKeys, title, subtitle) {
       ${regionKeys.map((key) => regionSectionHtml(key, userLevel)).join('')}
     </div>`;
   bindRegionModuleClicks(mount);
+  const back = mount.querySelector('[data-hub-back]');
+  if (back) back.addEventListener('click', () => setView(back.getAttribute('data-hub-back')));
 }
 
 /* ------------------------------ destinations ------------------------------ */
@@ -342,6 +427,7 @@ window.LinGrowShell = {
   DESTINATION_OF_VIEW,
   moduleMeta,
   openModule,
+  openSheet,
   regionOpenCount,
   tierTitleFor,
   unlockText,

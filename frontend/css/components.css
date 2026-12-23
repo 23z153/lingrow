@@ -480,6 +480,9 @@
 }
 .ui-sheet__handle { width: 44px; height: 4px; border-radius: var(--radius-pill); background: var(--color-border); margin: 0 auto var(--space-3); }
 .ui-sheet__title { font-family: var(--font-body); font-size: var(--text-18); font-weight: 800; margin: 0 0 var(--space-2); }
+.ui-sheet__body { font-size: var(--text-16); color: var(--color-text); }
+.ui-sheet__body p { margin: 0 0 var(--space-2); }
+.ui-sheet__body p:last-child { margin-bottom: 0; }
 .ui-sheet__actions { display: flex; gap: var(--space-2); justify-content: flex-end; margin-top: var(--space-4); flex-wrap: wrap; }
 .ui-sheet.is-closing { animation: ui-sheet-down var(--dur-panel) var(--ease-grove) both; }
 @media (min-width: 768px) {

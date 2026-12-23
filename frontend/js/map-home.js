@@ -9,6 +9,15 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
 (function () {
   const LAST_VIEW_KEY = 'lingrow_current_view';
+  const MODE_KEY = 'lingrow_map_mode';
+
+  function savedMode() {
+    try {
+      return localStorage.getItem(MODE_KEY) === 'list' ? 'list' : 'path';
+    } catch (_) {
+      return 'path';
+    }
+  }
 
   const MODULE_VIEWS = [
     'grammar', 'vocabulary', 'idioms', 'weakwords', 'lessons',
@@ -82,14 +91,18 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
   VIEW_RENDERERS['map'] = async (mount) => {
     const state = {
-      mode: 'path',
+      mode: savedMode(),
       search: '',
       overview: null,
       activity: null,
       daily: null,
       weak: null,
       exams: [],
-      loaded: false,
+      errors: {},
+      goalLoaded: false,
+      examsLoaded: false,
+      dailyLoaded: false,
+      scrolledToCurrent: false,
       dc: { assignment: null, mode: 'closed', wordIdx: 0, answers: [], result: null, busy: false },
     };
 
@@ -106,8 +119,8 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             <input class="grove-input" id="map-search-input" type="search" placeholder="Search modules…" aria-label="Search modules" autocomplete="off">
           </div>
           <div class="grove-seg" role="group" aria-label="View mode">
-            <button type="button" data-map-mode="path" aria-pressed="true">Path</button>
-            <button type="button" data-map-mode="list" aria-pressed="false">List</button>
+            <button type="button" data-map-mode="path" aria-pressed="${state.mode === 'path'}">Path</button>
+            <button type="button" data-map-mode="list" aria-pressed="${state.mode === 'list'}">List</button>
           </div>
         </div>
         <div id="map-content"></div>
@@ -115,26 +128,60 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
     const top = mount.querySelector('#map-top');
     const content = mount.querySelector('#map-content');
+    // Bind to the map root (recreated each render), not the persistent mount,
+    // so listeners never stack when the map is opened again.
+    const root = mount.querySelector('.map-home');
 
     /* ------------------------------ data ------------------------------ */
     const load = async () => {
-      top.innerHTML = `<div class="map-widget map-widget--loading">${icon('activity', 18)} Loading your day…</div>`;
-      const [overview, activity, daily, weak, examsRes] = await Promise.all([
-        Api.dashboardOverview().catch(() => null),
-        Api.dashboardActivity().catch(() => null),
-        Api.dailyChallengeToday().catch(() => null),
-        Api.getWeakWordsDaily().catch(() => null),
-        Api.myExams().catch(() => ({ exams: [] })),
-      ]);
-      state.overview = overview;
-      state.activity = activity;
-      state.daily = daily;
-      state.weak = weak;
-      state.exams = Array.isArray(examsRes?.exams) ? examsRes.exams : [];
-      state.dc.assignment = daily?.assignment || null;
-      state.loaded = true;
+      state.errors = {};
+      state.goalLoaded = false;
+      state.examsLoaded = false;
+      state.dailyLoaded = false;
+      renderTop();
+
+      const overviewP = Api.dashboardOverview()
+        .then((r) => { state.overview = r; })
+        .catch(() => { state.errors.overview = true; });
+      const activityP = Api.dashboardActivity()
+        .then((r) => { state.activity = r; })
+        .catch(() => { state.errors.activity = true; });
+      const dailyP = Api.dailyChallengeToday()
+        .then((r) => { state.daily = r; state.dc.assignment = r?.assignment || null; })
+        .catch(() => { state.errors.daily = true; });
+      const weakP = Api.getWeakWordsDaily()
+        .then((r) => { state.weak = r; })
+        .catch(() => { state.errors.weak = true; });
+      const examsP = Api.myExams()
+        .then((r) => { state.exams = Array.isArray(r?.exams) ? r.exams : []; })
+        .catch(() => { state.errors.exams = true; });
+
+      // Each widget paints as soon as its own data is ready.
+      await dailyP;
+      state.dailyLoaded = true;
+      renderTop();
+
+      await Promise.allSettled([overviewP, activityP, weakP]);
+      state.goalLoaded = true;
+      state.errors.goal = Boolean(state.errors.overview && state.errors.weak && state.errors.daily);
+      renderTop();
+
+      await examsP;
+      state.examsLoaded = true;
       renderTop();
     };
+
+    function widgetLoadingHtml(label) {
+      return `<div class="map-widget map-widget--loading">${icon('activity', 18)} ${safe(label)}</div>`;
+    }
+
+    function widgetErrorHtml(label) {
+      return `
+        <div class="map-widget map-widget--error" role="alert">
+          <span>${icon('activity', 18)} ${safe(label)}</span>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-map-retry>Retry</button>
+        </div>`;
+    }
 
     /* ----------------------------- widgets ---------------------------- */
     function continueCard() {
@@ -156,37 +203,43 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       const assignment = state.dc.assignment;
       const prog = assignment?.progress || {};
       const weakDone = Number(state.weak?.wordsLearntToday || 0) >= Number(state.weak?.dailyGoal || 5);
-      const steps = [
-        {
+      const steps = [];
+      if (assignment) {
+        steps.push({
           id: 'daily-challenge',
           label: 'Vocabulary challenge',
-          detail: assignment ? `${prog.completedCount || 0}/${prog.totalWords || 5} words` : 'Not assigned',
-          done: assignment?.status === 'completed',
+          detail: `${prog.completedCount || 0}/${prog.totalWords || 5} words`,
+          done: assignment.status === 'completed',
           icon: 'book-open',
-        },
-        {
+        });
+      }
+      if (state.weak && !state.errors.weak) {
+        steps.push({
           id: 'weak-words',
           label: 'Weak words',
-          detail: `${state.weak?.wordsLearntToday || 0}/${state.weak?.dailyGoal || 5} today`,
+          detail: `${state.weak.wordsLearntToday || 0}/${state.weak.dailyGoal || 5} today`,
           done: weakDone,
           icon: 'target',
-        },
-        {
+        });
+      }
+      if (state.overview && !state.errors.overview) {
+        steps.push({
           id: 'streak',
           label: 'Keep your streak',
           detail: state.overview?.streaks?.activeToday ? 'Active today' : 'Do one activity',
           done: Boolean(state.overview?.streaks?.activeToday),
           icon: 'flame',
-        },
-      ];
+        });
+      }
+      const doneCount = steps.filter((s) => s.done).length;
 
       return `
         <section class="map-widget" aria-labelledby="map-goal-title">
           <div class="map-widget__head">
             <h2 class="map-widget__title" id="map-goal-title">${icon('activity', 18)} Today's goal</h2>
-            <span class="map-widget__meta">${steps.filter((s) => s.done).length} of 3 done</span>
+            ${steps.length ? `<span class="map-widget__meta">${doneCount} of ${steps.length} done</span>` : ''}
           </div>
-          <ol class="map-goal">
+          ${steps.length ? `<ol class="map-goal">
             ${steps
               .map(
                 (s, i) => `
@@ -202,7 +255,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
               </li>`
               )
               .join('')}
-          </ol>
+          </ol>` : '<div class="map-widget__empty">Nothing due today. Pick a region below to keep going.</div>'}
         </section>`;
     }
 
@@ -267,7 +320,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
           </div>`;
       } else if (dc.result) {
         body = `
-          <div class="grove-feedback grove-feedback--ok" style="margin-top:10px">
+          <div class="grove-feedback grove-feedback--ok map-daily__feedback">
             <div class="grove-feedback__title">${icon('check', 16)} Challenge complete</div>
             <div>Score: ${dc.result.correctCount ?? '-'}/${quizQuestions.length || 5} (${dc.result.score ?? '-'}%). Your streak and activity were updated.</div>
             <div class="grove-actions"><button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-dc-close>Close</button></div>
@@ -303,7 +356,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
               )
               .join('')}
           </div>
-          <div class="map-widget__meta" style="margin-top:8px">${isCompleted ? 'Completed today ✓' : prog.quizUnlocked ? 'All words seen — quiz unlocked.' : 'Open each word to unlock the quiz.'}</div>
+          <div class="map-widget__meta map-daily__hint">${isCompleted ? 'Completed today' : prog.quizUnlocked ? 'All words seen — quiz unlocked.' : 'Open each word to unlock the quiz.'}</div>
           <div class="grove-actions">
             ${isCompleted ? '' : `<button type="button" class="ui-btn ui-btn--sm" data-dc-start ${prog.quizUnlocked ? '' : 'disabled'}>${prog.quizUnlocked ? 'Start quiz' : 'Quiz locked'}</button>`}
           </div>`;
@@ -321,14 +374,31 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
     function renderTop() {
       if (!top) return;
-      top.innerHTML = `
-        ${continueCard()}
-        ${dailyGoalHtml()}
-        ${examsBannerHtml()}
-        ${dailyChallengeHtml()}`;
+      const goal = state.errors.goal
+        ? widgetErrorHtml('We could not load your daily goal.')
+        : state.goalLoaded ? dailyGoalHtml() : widgetLoadingHtml('Loading your daily goal…');
+      const exams = state.errors.exams
+        ? widgetErrorHtml('We could not load your exams.')
+        : state.examsLoaded ? examsBannerHtml() : '';
+      const daily = state.errors.daily
+        ? widgetErrorHtml('We could not load the vocabulary challenge.')
+        : state.dailyLoaded ? dailyChallengeHtml() : widgetLoadingHtml('Loading the vocabulary challenge…');
+      top.innerHTML = `${continueCard()}${goal}${exams}${daily}`;
     }
 
     /* ------------------------------ path ------------------------------ */
+    function regionMinLevel(region) {
+      const ranks = { Beginner: 1, Intermediate: 2, Advanced: 3 };
+      let easiest = null;
+      region.modules.forEach((id) => {
+        const meta = LinGrowShell.moduleMeta(id);
+        const nav = typeof findNavItem === 'function' ? findNavItem(meta.route) : null;
+        const level = moduleMinLevel(id, nav);
+        if (!easiest || (ranks[level] || 1) < (ranks[easiest] || 3)) easiest = level;
+      });
+      return easiest || 'Beginner';
+    }
+
     function regionsPathHtml() {
       const userLevel = getStudentLevel(S.user);
       const contRegion = moduleRegionKey(continueTarget());
@@ -337,19 +407,23 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
           ${REGIONS.map((r) => {
             const { open, total } = LinGrowShell.regionOpenCount(r, userLevel);
             const pct = total ? Math.round((open / total) * 100) : 0;
-            const current = r.key === contRegion;
+            const locked = open === 0;
+            const current = r.key === contRegion && !locked;
+            const complete = open === total;
+            const requiredLevel = locked ? regionMinLevel(r) : '';
+            const stateClass = current ? 'is-current' : locked ? 'is-locked' : complete ? 'is-complete' : 'is-available';
             return `
-              <li class="grove-path__region ${current ? 'is-current' : ''} ${open === total ? 'is-complete' : ''}">
-                <button type="button" class="grove-path__node" data-region="${r.key}">
-                  <span class="grove-path__icon" aria-hidden="true">${icon(r.icon, 22)}</span>
+              <li class="grove-path__region ${stateClass}">
+                <button type="button" class="grove-path__node" data-region="${r.key}" ${locked ? `data-locked-level="${safe(requiredLevel)}"` : ''} aria-label="${safe(r.name)}${locked ? ` (locked, reach ${safe(requiredLevel)})` : ''}">
+                  <span class="grove-path__icon" aria-hidden="true">${icon(locked ? 'lock' : r.icon, 22)}</span>
                   <span class="grove-path__body">
-                    <span class="grove-path__name">${safe(r.name)}${current ? ' <span class="grove-path__current">You are here</span>' : ''}</span>
+                    <span class="grove-path__name">${safe(r.name)}${current ? ' <span class="grove-path__current">You are here</span>' : ''}${locked ? ' <span class="grove-path__current">Locked</span>' : ''}</span>
                     <span class="grove-path__plain">${safe(r.plain)}</span>
                   </span>
-                  <span class="grove-path__meta">${open} of ${total} open</span>
+                  <span class="grove-path__meta">${locked ? safe(`Reach ${requiredLevel}`) : `${open} of ${total} open`}</span>
                 </button>
                 <div class="grove-path__bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${safe(r.name)} modules open">
-                  <span style="width:${pct}%"></span>
+                  <span style="--pct:${pct}"></span>
                 </div>
               </li>`;
           }).join('')}
@@ -403,7 +477,11 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
         `${m.plain} ${m.fantasy} ${m.detail} ${m.region}`.toLowerCase().includes(q)
       );
       if (!matches.length) {
-        return `<div class="grove-empty"><div class="grove-empty__title">No modules match “${safe(query)}”</div><div class="grove-empty__sub">Try another word, or clear the search.</div></div>`;
+        return `<div class="grove-empty">
+          <div class="grove-empty__title">No modules match “${safe(query)}”</div>
+          <div class="grove-empty__sub">Try another word, or clear the search.</div>
+          <div class="grove-actions"><button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-map-clear>Clear search</button></div>
+        </div>`;
       }
       return `
         <div class="map-list">
@@ -436,7 +514,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     }
 
     /* ------------------------------ events ----------------------------- */
-    mount.addEventListener('click', async (e) => {
+    root.addEventListener('click', async (e) => {
       const continueBtn = e.target.closest('[data-map-continue]');
       if (continueBtn) {
         openModuleById(continueBtn.getAttribute('data-map-continue'));
@@ -461,9 +539,26 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
         return;
       }
 
+      if (e.target.closest('[data-map-retry]')) {
+        load();
+        return;
+      }
+
+      if (e.target.closest('[data-map-clear]')) {
+        state.search = '';
+        const input = mount.querySelector('#map-search-input');
+        if (input) {
+          input.value = '';
+          input.focus();
+        }
+        renderContent();
+        return;
+      }
+
       const modeBtn = e.target.closest('[data-map-mode]');
       if (modeBtn) {
         state.mode = modeBtn.getAttribute('data-map-mode');
+        try { localStorage.setItem(MODE_KEY, state.mode); } catch (_) {}
         mount.querySelectorAll('[data-map-mode]').forEach((b) => b.setAttribute('aria-pressed', String(b === modeBtn)));
         renderContent();
         return;
@@ -471,7 +566,21 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
       const regionBtn = e.target.closest('[data-region]');
       if (regionBtn) {
-        openRegion(regionBtn.getAttribute('data-region'));
+        const lockedLevel = regionBtn.getAttribute('data-locked-level');
+        const regionKey = regionBtn.getAttribute('data-region');
+        if (lockedLevel) {
+          const region = REGIONS.find((r) => r.key === regionKey) || { name: 'This region' };
+          LinGrowShell.openSheet({
+            title: `${region.name} is locked`,
+            body: `<p>${safe(LinGrowShell.unlockText(lockedLevel))}</p>`,
+            actions: [
+              { label: 'See my level', class: 'ui-btn--secondary', onClick: () => setView('progress') },
+              { label: 'Close', class: 'ui-btn--ghost' },
+            ],
+          });
+        } else {
+          openRegion(regionKey);
+        }
         return;
       }
 
@@ -579,7 +688,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       }
     });
 
-    mount.addEventListener('input', (e) => {
+    root.addEventListener('input', (e) => {
       if (e.target.id === 'map-search-input') {
         state.search = e.target.value;
         renderContent();
@@ -587,7 +696,22 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     });
 
     /* ------------------------------- start ----------------------------- */
+    function scrollToCurrent() {
+      if (state.scrolledToCurrent || state.search.trim() || state.mode !== 'path') return;
+      state.scrolledToCurrent = true;
+      const current = content.querySelector('.grove-path__region.is-current');
+      const scroller = document.getElementById('view');
+      if (!current || !scroller) return;
+      const rect = current.getBoundingClientRect();
+      const viewRect = scroller.getBoundingClientRect();
+      // Only move when the current step is actually out of view; never focus it.
+      if (rect.top < viewRect.top || rect.bottom > viewRect.bottom) {
+        current.scrollIntoView({ block: 'center' });
+      }
+    }
+
     renderContent();
     await load();
+    scrollToCurrent();
   };
 })();
