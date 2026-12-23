@@ -83,7 +83,7 @@ window.TurnUI = (function () {
       </div>
       <form id="${formId}" class="sim-text-form" ${isVoice ? 'hidden' : ''}>
         <label class="sr-only" for="${inputId}">Type your response</label>
-        <textarea id="${inputId}" class="field-input" rows="2" aria-label="Your response" placeholder="${safe(placeholder)}"></textarea>
+        <textarea id="${inputId}" class="ui-input" rows="2" aria-label="Your response" placeholder="${safe(placeholder)}"></textarea>
         <button type="submit" class="ui-btn" id="${sendId}">Send ${lucide('arrow-right', 16)}</button>
       </form>`;
   }

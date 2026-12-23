@@ -275,10 +275,10 @@ VIEW_RENDERERS['read-aloud'] = async (mount, opts = {}) => {
       backView: 'speak',
     })}
     <div class="practice-toolbar">
-      <button class="btn btn-ghost btn-sm" id="edit-volcano-interests-btn">${lucide('target', 16)} Customize interests</button>
-      <button class="btn btn-ghost btn-sm" id="refresh-passages-btn">${lucide('activity', 16)} Show different passages</button>
+      <button class="ui-btn ui-btn--ghost ui-btn--sm" id="edit-volcano-interests-btn">${lucide('target', 16)} Customize interests</button>
+      <button class="ui-btn ui-btn--ghost ui-btn--sm" id="refresh-passages-btn">${lucide('activity', 16)} Show different passages</button>
     </div>
-    <div class="grid grid-3" id="passage-grid"></div>
+    <div class="passage-grid" id="passage-grid"></div>
     <div id="practice-area" class="practice-area"></div>
   `;
   PracticeUI.bindBack(mount);
@@ -288,7 +288,7 @@ VIEW_RENDERERS['read-aloud'] = async (mount, opts = {}) => {
     grid.innerHTML = PracticeUI.empty({
       title: 'No passages yet',
       body: 'Load a fresh set of passages to start reading aloud.',
-      action: '<button class="btn btn-primary btn-sm" id="empty-refresh">Load passages</button>',
+      action: '<button class="ui-btn ui-btn--sm" id="empty-refresh">Load passages</button>',
     });
     $('#empty-refresh')?.addEventListener('click', () => VIEW_RENDERERS['read-aloud'](mount, { refresh: true }));
   }
@@ -360,7 +360,7 @@ function openReadAloudPractice(passage) {
           <h2 class="practice-panel__title">${esc(passage.title)}</h2>
           ${sourceLine}
         </div>
-        <button class="btn btn-ghost btn-sm" id="listen-ref">${lucide('volume-2', 16)} Listen</button>
+        <button class="ui-btn ui-btn--ghost ui-btn--sm" id="listen-ref">${lucide('volume-2', 16)} Listen</button>
       </div>
       <div class="passage-box practice-passage" id="passage-text">${esc(passage.text)}</div>
       <div id="mic-mount" class="mic-mount"></div>
@@ -484,7 +484,7 @@ function openReadAloudPractice(passage) {
         host.innerHTML = PracticeUI.error({
           title: 'Could not score your reading',
           body: err.message || 'The scoring service did not respond.',
-          retry: '<button class="btn btn-primary btn-sm" id="retry-read-submit">Retry scoring</button>',
+          retry: '<button class="ui-btn ui-btn--sm" id="retry-read-submit">Retry scoring</button>',
         });
         $('#retry-read-submit')?.addEventListener('click', () => submitAttempt(transcript, seconds));
       }
@@ -509,13 +509,13 @@ function openReadAloudPractice(passage) {
         title: pScore >= 80 ? 'Strong reading' : pScore >= 60 ? 'Good attempt' : 'Needs another pass',
         subtitle: `Fluency ${fluency}%${pace ? ` · ${pace} wpm` : ''} · +${xpGain || 0} XP`,
         bars: [
-          { label: 'Pronunciation', value: pScore },
+          { label: 'Reading accuracy', value: pScore },
           { label: 'Fluency', value: fluency },
         ],
         tip: tip || 'Read in short phrases and keep a steady pace.',
         actions: `
-          <button class="btn btn-primary btn-sm" id="read-again">Read again</button>
-          <button class="btn btn-ghost btn-sm" id="read-other">Choose another passage</button>`,
+          <button class="ui-btn ui-btn--sm" id="read-again">Read again</button>
+          <button class="ui-btn ui-btn--ghost ui-btn--sm" id="read-other">Choose another passage</button>`,
       })}
       ${
         scores.length
