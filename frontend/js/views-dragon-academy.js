@@ -1380,68 +1380,13 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
    VIEW 2: THE 7 DRAGON KINGDOMS (WORLD MAP)
    -------------------------------------------------------------------------- */
 VIEW_RENDERERS['kingdoms'] = async (mount) => {
-  const userLevel = (S.user && typeof getStudentLevel === 'function') ? getStudentLevel(S.user) : 'Beginner';
-  const cfg = S.levelConfig || {};
-  const modules = cfg.modules || {};
-
-  mount.innerHTML = `
-    <div style="margin-bottom:24px">
-      <div class="row gap-sm" style="align-items:center;margin-bottom:6px">
-        <button class="btn btn-ghost btn-sm" onclick="setView('dashboard')">&larr; Back to Dashboard</button>
-        <span class="pill sprout" style="font-size:11px">WORLD MAP</span>
-      </div>
-      <h1 style="font-size:28px;font-weight:800;margin:0 0 6px">The 7 Dragon Kingdoms</h1>
-      <p style="font-size:14.5px;color:var(--color-text-muted);margin:0">
-        Each kingdom hones a fundamental pillar of English mastery. Journey across realms to conquer quests and awaken your dragon.
-      </p>
-    </div>
-
-    <div class="dragon-kingdoms-grid" style="grid-template-columns:repeat(auto-fit, minmax(320px, 1fr))">
-      ${DRAGON_KINGDOMS.filter((k) => {
-        const reqLevel = modules[k.destination] || (k.destination === 'read-aloud' || k.destination === 'simulator' || k.destination === 'idioms' || k.destination === 'peer' ? 'Intermediate' : k.destination === 'world-stage' || k.destination === 'debate' ? 'Advanced' : 'Beginner');
-        return S.user?.role !== 'student' || typeof canAccessLevel !== 'function' || canAccessLevel(userLevel, reqLevel);
-      }).map((k) => {
-        const reqLevel = modules[k.destination] || (k.destination === 'read-aloud' || k.destination === 'simulator' || k.destination === 'idioms' || k.destination === 'peer' ? 'Intermediate' : k.destination === 'world-stage' || k.destination === 'debate' ? 'Advanced' : 'Beginner');
-
-        return `
-        <div class="kingdom-portal-card" data-nav="${k.destination}" data-locked="false" data-minlevel="${reqLevel}" data-name="${esc(k.name)}" style="--kingdom-color:${k.color}; --kingdom-soft:${k.soft}; --kingdom-glow:${k.glow}; padding:26px; position:relative;">
-          <div>
-            <div class="kingdom-header" style="margin-bottom:16px">
-              <div class="kingdom-icon-crest" style="width:54px;height:54px;font-size:30px">${k.icon}</div>
-              <div>
-                <h3 class="kingdom-name" style="font-size:19px">${k.name}</h3>
-                <div class="kingdom-theme-tag" style="font-size:13px">${k.theme}</div>
-              </div>
-            </div>
-            <div class="kingdom-desc" style="font-size:14px;line-height:1.6">${k.desc}</div>
-            <div style="font-weight:700;font-size:12px;text-transform:uppercase;letter-spacing:0.04em;color:var(--color-text-muted);margin-bottom:8px">Curriculum Activities</div>
-            <div class="kingdom-activities" style="margin-bottom:20px">
-              ${k.activities.map((act) => `<span class="kingdom-activity-pill" style="padding:4px 10px;font-size:12px">${act}</span>`).join('')}
-            </div>
-          </div>
-          <button class="kingdom-btn" style="padding:12px 18px;font-size:14px;">
-            ${k.actionText} <span>&rarr;</span>
-          </button>
-        </div>
-      `;}).join('')}
-    </div>
-  `;
-
-  mount.querySelectorAll('.kingdom-portal-card').forEach((card) => {
-    card.onclick = () => {
-      if (card.dataset.locked === 'true') {
-        const reqLevel = card.dataset.minlevel;
-        const name = card.dataset.name;
-        if (typeof window.showLevelLockedModal === 'function') {
-          window.showLevelLockedModal({ requiredLevel: reqLevel, currentLevel: userLevel, moduleName: name });
-        } else {
-          toast(`🔒 ${name} requires ${reqLevel} rank to unlock.`, 'coral');
-        }
-        return;
-      }
-      setView(card.dataset.nav);
-    };
-  });
+  renderRegionHub(
+    mount,
+    REGIONS.map((r) => r.key),
+    'Kingdoms',
+    'Every region in order. Locked modules stay visible with how to unlock them.',
+    'map'
+  );
 };
 
 /* --------------------------------------------------------------------------
