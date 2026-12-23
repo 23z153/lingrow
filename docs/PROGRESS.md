@@ -17,12 +17,16 @@ Legend: `[ ]` todo · `[~]` in progress · `[x]` done (all acceptance checks pas
 - [ ] Approval received
 
 ## Phase 1 — Design system
-- [ ] Tokens (light + dark) from the approved palette
-- [ ] Typography and spacing scale
-- [ ] Component library (buttons, cards, progress, feedback, forms, nav, overlays, loaders, MicUI)
-- [ ] Preview page in both themes
-- [ ] Contrast measured for every pair
+- [x] Tokens (light + dark) from the approved palette
+- [x] Typography and spacing scale
+- [x] Component library (buttons, cards, progress, feedback, forms, nav, overlays, loaders, MicUI)
+- [x] Preview page in both themes
+- [x] Contrast measured for every pair
 - [ ] Approval received
+
+Notes: preview verified at 360/768/1440 in light and dark (no horizontal
+scroll, no console errors). Lowest text contrast on the design-system pairs:
+4.56:1 light, 4.81:1 dark.
 
 ## Phase 2 — Shell, Home, map
 - [ ] Navigation: Home, Learn, Speak, Progress, Profile (bottom bar / side menu)

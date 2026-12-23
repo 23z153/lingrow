@@ -16,6 +16,8 @@
   --color-primary: #5B45E0;
   --color-primary-hover: #4A36C4;
   --color-primary-soft: #ECE9FC;
+  /* Primary text keeps 4.5:1 on both surface and primary-soft. */
+  --color-primary-text: var(--color-primary);
   --color-on-primary: #FFFFFF;
   --color-btn: #5B45E0;
   --color-btn-edge: #3F2DB0;
@@ -27,8 +29,19 @@
   --color-success-soft: #DCFCE7;
   --color-error: #D62F4B;
   --color-error-soft: #FDE7EB;
+  /* Error text that must stay readable on the soft error background. */
+  --color-error-text: color-mix(in srgb, var(--color-error) 80%, var(--color-text));
   --color-info: #0E7490;
   --color-info-soft: #D9F3F8;
+
+  /* Status button fills keep the approved light values in both themes,
+     like --color-btn, so their white labels stay readable. */
+  --color-success-btn: #15803D;
+  --color-success-edge: #0E5A2B;
+  --color-error-btn: #D62F4B;
+  --color-error-edge: #A32138;
+  --color-reward-btn: #FFB020;
+  --color-reward-edge: #C9850F;
 
   /* Legacy aliases used across existing views */
   --color-streak: var(--color-reward);
@@ -52,17 +65,36 @@
   --text-36: 36px;
   --font-numeric: 'Nunito Sans', sans-serif;
 
-  /* Spacing (8px system) & shape */
-  --space-1: 8px;
-  --space-2: 16px;
-  --space-3: 24px;
-  --space-4: 32px;
+  /* Spacing scale: 4/8/12/16/24/32/48 */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+
+  /* Shape */
   --radius: 12px;
+  --radius-chip: 8px;
+  --radius-input: 12px;
+  --radius-card: 16px;
+  --radius-button: 16px;
+  --radius-sheet: 24px;
+  --radius-pill: 999px;
+
+  /* Focus, overlay, shadows (two levels only) */
+  --focus-ring-color: var(--color-info);
+  --focus-ring: 3px solid var(--focus-ring-color);
+  --overlay-bg: rgba(27, 27, 58, 0.55);
+  --shadow-1: 0 1px 2px rgba(27, 27, 58, 0.06);
+  --shadow-2: 0 10px 30px rgba(27, 27, 58, 0.14);
 
   /* Motion */
   --dur-tap: 120ms;
   --dur-panel: 240ms;
-  --dur-zoom: 450ms;
+  --dur-page: 450ms;
+  --dur-zoom: var(--dur-page); /* map region zoom is a page transition */
   --dur-reward: 900ms;
   --ease-grove: cubic-bezier(.22, 1, .36, 1);
 
@@ -82,6 +114,7 @@
   --color-primary: #8B7BF0;
   --color-primary-hover: #A79BF5;
   --color-primary-soft: rgba(139, 123, 240, 0.18);
+  --color-primary-text: var(--color-primary-hover);
   --color-on-primary: #12121F;
   /* Button fills stay dark enough for white labels in both themes. */
   --color-btn: #5B45E0;
@@ -94,6 +127,7 @@
   --color-success-soft: rgba(74, 222, 128, 0.16);
   --color-error: #FB7185;
   --color-error-soft: rgba(251, 113, 133, 0.16);
+  --color-error-text: var(--color-error);
   --color-info: #22D3EE;
   --color-info-soft: rgba(34, 211, 238, 0.14);
 
@@ -105,6 +139,10 @@
   --color-gem-text: var(--color-primary);
   --color-xp: var(--color-reward);
   --color-xp-soft: var(--color-reward-soft);
+
+  --overlay-bg: rgba(0, 0, 0, 0.62);
+  --shadow-1: 0 1px 2px rgba(0, 0, 0, 0.35);
+  --shadow-2: 0 10px 30px rgba(0, 0, 0, 0.55);
 }
 
 /* ------------------------------ typography -------------------------------- */
@@ -120,18 +158,18 @@ body {
   background-color: var(--color-bg);
   color: var(--color-text);
 }
-h1, h2, h3, h4, .brand-name {
+h1, h2, h3, h4 {
   font-family: var(--font-body);
   font-weight: 700;
 }
 h1, .view-page-head__title, .topbar-title {
   font-family: var(--font-display);
-  font-weight: 700;
 }
-h1 { font-size: var(--text-36); font-weight: 700; }
+h1 { font-size: var(--text-36); }
 h2 { font-size: var(--text-28); }
 h3 { font-size: var(--text-22); }
 h4 { font-size: var(--text-18); }
+.brand-name { font-family: var(--font-body); font-weight: 700; }
 .num, .topbar-chips, .xp-chip, .streak-chip, .lg-num {
   font-family: var(--font-numeric);
   font-variant-numeric: tabular-nums;
@@ -221,11 +259,10 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .strip-chip--streak { background: var(--color-reward-soft); border-color: transparent; }
 .strip-chip--xp { background: var(--color-reward-soft); border-color: transparent; }
 .strip-chip--level { color: var(--color-primary); background: var(--color-primary-soft); border-color: transparent; }
-.strip-chip__icon { display: inline-flex; align-items: center; }
+.strip-chip__icon { display: inline-flex; align-items: center; font-size: 14px; line-height: 1; }
 .strip-chip__icon--reward { color: var(--color-reward); }
 [data-theme="dark"] .strip-chip__icon--reward { color: var(--color-reward); }
 .strip-chip__flame { display: inline-block; transform-origin: bottom center; }
-.strip-chip__icon { font-size: 14px; line-height: 1; }
 
 .strip-icon-btn {
   width: 36px; height: 36px;
@@ -286,11 +323,11 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   min-height: 40px;
   transition: background var(--dur-tap) var(--ease-grove), color var(--dur-tap) var(--ease-grove), transform var(--dur-tap) var(--ease-grove);
 }
-.app-nav__item:hover { background: var(--color-surface-2); color: var(--color-text); }
-.app-nav__item:active { transform: scale(0.97); }
+.app-nav__item:is(:hover, .is-hover) { background: var(--color-surface-2); color: var(--color-text); }
+.app-nav__item:is(:active, .is-pressed) { transform: scale(0.97); }
 .app-nav__item[aria-current="page"] {
   background: var(--color-primary-soft);
-  color: var(--color-primary);
+  color: var(--color-primary-text);
 }
 .app-nav__icon { font-size: 16px; line-height: 1; }
 .app-nav__label { line-height: 1; }
@@ -308,7 +345,6 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 /* Header inside views (page title) */
 .view-page-head { margin-bottom: 18px; }
 .view-page-head__title {
-  font-family: var(--font-display);
   font-size: var(--text-28);
   font-weight: 700;
   line-height: 1.2;
@@ -742,20 +778,6 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 /* ============================ mic control ================================= */
 .mic-control { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); padding: 14px 16px; }
 .mic-control__row { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
-.mic-btn {
-  width: 56px; height: 56px; border-radius: 50%;
-  border: 1px solid var(--color-border);
-  background: var(--color-primary-soft);
-  color: var(--color-primary);
-  display: inline-flex; align-items: center; justify-content: center;
-  cursor: pointer; flex-shrink: 0;
-  transition: transform var(--dur-tap) var(--ease-grove), background var(--dur-panel) var(--ease-grove), color var(--dur-panel) var(--ease-grove);
-}
-.mic-btn:hover { transform: scale(1.03); }
-.mic-btn:active { transform: scale(0.97); }
-.mic-btn.is-recording { background: var(--color-error-soft); color: var(--color-error); animation: mic-pulse 1.6s var(--ease-grove) infinite; }
-.mic-btn.is-blocked { background: var(--color-surface-2); color: var(--color-text-muted); }
-.mic-btn:disabled { opacity: 0.6; cursor: progress; }
 .mic-control__text { flex: 1; min-width: 160px; }
 .mic-control__label { font-weight: 700; font-size: 14px; }
 .mic-control__recovery { font-size: 12.5px; color: var(--color-text-muted); margin-top: 2px; }
@@ -763,7 +785,6 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .mic-wave { display: inline-flex; align-items: center; gap: 3px; height: 34px; min-width: 90px; }
 .mic-wave__bar { width: 4px; height: 30px; border-radius: 3px; background: var(--color-primary); transform: scaleY(0.12); transform-origin: center; transition: transform 80ms linear; }
 [data-mic-state="recording"] .mic-wave__bar { background: var(--color-error); }
-@keyframes mic-pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(190,18,60,0.25); } 50% { box-shadow: 0 0 0 10px rgba(190,18,60,0); } }
 
 /* ============================ practice UI ================================= */
 .practice-head { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
@@ -813,7 +834,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .practice-empty__action { margin-top: 12px; }
 
 .practice-error { border: 1px solid color-mix(in srgb, var(--color-error) 40%, transparent); background: var(--color-error-soft); border-radius: var(--radius); padding: 14px 16px; }
-.practice-error__title { display: flex; align-items: center; gap: 6px; font-weight: 800; color: var(--color-error); }
+.practice-error__title { display: flex; align-items: center; gap: 6px; font-weight: 800; color: var(--color-error-text); }
 .practice-error__body { font-size: 13.5px; margin-top: 4px; }
 .practice-error__action { margin-top: 10px; }
 
