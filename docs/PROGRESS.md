@@ -1,0 +1,96 @@
+# PROGRESS
+
+Living checklist for the redesign programme. Update it as tasks complete.
+Legend: `[ ]` todo · `[~]` in progress · `[x]` done (all acceptance checks passed)
+
+## Phase 0 — Audit
+- [x] `git status` and confirm the last commit
+- [x] List the files in the last commit; flag secrets/temp files
+- [x] Run the full test suite and record the numbers (52 files / 499 tests / 499 passed / 0 failed)
+- [x] List every screen (students, teachers, admins)
+- [x] List every module with done/partial/not started
+- [x] List shared components
+- [x] Count hard-coded colors, inline styles, emojis, old icons
+- [x] List slow queries, blocking calls, large assets
+- [x] Check which section-9 features already exist
+- [ ] Report findings and risks (in progress)
+- [ ] Approval received
+
+## Phase 1 — Design system
+- [ ] Tokens (light + dark) from the approved palette
+- [ ] Typography and spacing scale
+- [ ] Component library (buttons, cards, progress, feedback, forms, nav, overlays, loaders, MicUI)
+- [ ] Preview page in both themes
+- [ ] Contrast measured for every pair
+- [ ] Approval received
+
+## Phase 2 — Shell, Home, map
+- [ ] Navigation: Home, Learn, Speak, Progress, Profile (bottom bar / side menu)
+- [ ] Home screen (hero, goal ring, streak, XP/level, today's quest, module cards, recent result, empty state)
+- [ ] Home approved
+- [ ] Academy map (winding path, region art, states, lock explanations, list view, scroll restore)
+- [ ] Shell complete
+
+## Phase 3 — Existing modules
+### Speak
+- [ ] Read aloud
+- [ ] Everyday conversations
+- [ ] Simulator (tokens + regression check)
+- [ ] World Stage
+### Build
+- [ ] Grammar (locked instant feedback, remove leftover icons/emojis)
+- [ ] Vocabulary
+- [ ] Whispering Grove (tokens)
+- [ ] Weak Words
+- [ ] Lessons
+### Listen and read
+- [ ] Listening
+- [ ] Reading
+- [ ] Discover
+- [ ] Stories
+### Together and Prove
+- [ ] List modules, get approval
+- [ ] Group discussion / peer practice
+- [ ] Exams (colors and type only, no mascot)
+### Teacher and admin
+- [ ] Tables, filters, search, pagination
+- [ ] Students needing help from real results
+- [ ] Confirm destructive actions
+
+## Phase 4 — New modules (each: proposal → approval → build)
+- [ ] Placement test
+- [ ] Smart revision
+- [ ] Resume-based mock interview
+- [ ] Presentation practice
+- [ ] Professional writing
+- [ ] Sound lab
+- [ ] Placement readiness report
+- [ ] Motivation features
+
+## Phase 5 — Speech recognition
+- [ ] faster-whisper service (private)
+- [ ] Express upload checks
+- [ ] Config-driven model/device/compute
+- [ ] No expected-sentence prompt; word timestamps
+- [ ] Silence handling; audio deletion
+- [ ] "Reading accuracy" labelling
+- [ ] Benchmark base/small/medium/large-v3-turbo
+- [ ] Indian-accent test set; WER/time/memory report
+
+## Phase 6 — Speed and scale
+- [ ] Confirm real peak with the owner
+- [ ] Job queue + limits/timeouts/retries
+- [ ] Streaming AI, GPU workers by config
+- [ ] Indexes + pagination
+- [ ] Per-user rate limits, health checks, logs
+- [ ] k6 load tests 25/50/100/200/300
+- [ ] p95 targets verified; first bottleneck reported
+
+## Ongoing (every module)
+- [ ] Features kept · tests pass · new tests · no console errors
+- [ ] Four widths, both themes, contrast re-measured
+- [ ] Keyboard + reduced motion
+- [ ] Forced AI failure → retry keeps the answer
+- [ ] Leaving releases mic and cancels requests
+- [ ] No new emojis/inline styles
+- [ ] MODULE_STATUS.md matches this file
