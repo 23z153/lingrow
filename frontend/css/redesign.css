@@ -261,7 +261,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .strip-chip--level { color: var(--color-primary); background: var(--color-primary-soft); border-color: transparent; }
 .strip-chip__icon { display: inline-flex; align-items: center; font-size: 14px; line-height: 1; }
 .strip-chip__icon--reward { color: var(--color-reward); }
-[data-theme="dark"] .strip-chip__icon--reward { color: var(--color-reward); }
+.strip-chip--streak .strip-chip__icon--reward { transform: scale(var(--streak-scale, 1)); }
 .strip-chip__flame { display: inline-block; transform-origin: bottom center; }
 
 .strip-icon-btn {
@@ -307,6 +307,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .app-nav::-webkit-scrollbar { display: none; }
 
 .app-nav__item {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -328,6 +329,17 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .app-nav__item[aria-current="page"] {
   background: var(--color-primary-soft);
   color: var(--color-primary-text);
+}
+/* Active indicator: a short bar under the active destination. */
+.app-nav__item[aria-current="page"]::after {
+  content: '';
+  position: absolute;
+  left: 50%; bottom: 4px;
+  width: 16px; height: 2px;
+  border-radius: var(--radius-pill);
+  background: currentColor;
+  transform: translateX(-50%);
+  pointer-events: none;
 }
 .app-nav__icon { font-size: 16px; line-height: 1; }
 .app-nav__label { line-height: 1; }

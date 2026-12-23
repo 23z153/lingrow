@@ -124,6 +124,8 @@ function renderLogin(){
   const verifyNoticeHTML = S.verifyEmailNotice
     ? `<div class="${S.verifyEmailNotice.ok ? 'success-box' : 'error-box'}">${esc(S.verifyEmailNotice.message)}</div>` : '';
   S.verifyEmailNotice = null; // one-shot — don't repeat it on subsequent re-renders
+  const loginNoticeHTML = S.loginNotice ? `<div class="error-box" role="status">${esc(S.loginNotice)}</div>` : '';
+  S.loginNotice = null;
   root.innerHTML = `
   <div class="login-wrap">
     <div class="login-art">
@@ -143,7 +145,7 @@ function renderLogin(){
       <div class="role-tabs" id="role-tabs" role="group" aria-label="Account type">
         ${['student','teacher','admin'].map(r=>`<button type="button" class="role-tab ${r===loginRole?'active':''}" data-role="${r}" aria-pressed="${r===loginRole}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}
       </div>
-      <div id="login-error">${verifyNoticeHTML}</div>
+      <div id="login-error">${loginNoticeHTML}${verifyNoticeHTML}</div>
       <form id="auth-form" class="col gap-md">
         <div><label class="field-label">Email Address</label><input type="email" id="f-email" placeholder="you@college.edu" required aria-label="you@college.edu"></div>
         <div><label class="field-label">Password</label><input type="password" id="f-password" placeholder="••••••••" required aria-label=""></div>
@@ -261,8 +263,8 @@ window.onAuthSessionExpired = function () {
   if (drawer) drawer.classList.remove('open');
   const dragonWidget = $('#dragon-floating-companion');
   if (dragonWidget) dragonWidget.remove();
+  S.loginNotice = 'Your session expired. Please sign in again.';
   renderLogin();
-  toast('Your session expired — please log in again.', 'amber');
 };
 
 /* ---------------------------- NAV DEFINITIONS & LEVEL ACCESS ---------------------------- */
@@ -560,7 +562,7 @@ function renderTopbar(){
     const streakScale = Math.min(1.5, 1 + streak * 0.06);
     chips = `
       <button type="button" class="strip-chip strip-chip--streak" title="${streak} day streak" onclick="setView('progress')">
-        <span class="strip-chip__icon strip-chip__icon--reward" aria-hidden="true" style="transform:scale(${streakScale})">${lucide('flame', 16)}</span>
+        <span class="strip-chip__icon strip-chip__icon--reward" aria-hidden="true" style="--streak-scale:${streakScale}">${lucide('flame', 16)}</span>
         <span class="num">${streak}d</span>
       </button>
       <button type="button" class="strip-chip strip-chip--xp" title="${S.user.xp||0} total XP" onclick="setView('progress')">
@@ -689,6 +691,13 @@ async function setView(view){
   }
 
   S.view = view;
+  // Remember where each view was left so going back keeps the reader's place.
+  const viewScroller = document.getElementById('view');
+  if (viewScroller && S._prevView && S._prevView !== view) {
+    S._viewScroll = S._viewScroll || {};
+    S._viewScroll[S._prevView] = viewScroller.scrollTop;
+  }
+  S._prevView = view;
   try {
     sessionStorage.setItem('lingrow_current_view', view);
     if (history.replaceState) history.replaceState(null, '', '#' + view);
@@ -755,6 +764,13 @@ async function setView(view){
       mount.dataset.paintedToken = String(viewToken);
       mount.style.opacity = '1';
       mount.className = 'view-inner view-enter-wipe';
+      // Back keeps the scroll position; first visits keep the renderer's own scroll.
+      const savedScroll = S._viewScroll && S._viewScroll[view];
+      if (viewScroller && savedScroll !== undefined) viewScroller.scrollTop = savedScroll;
+      // Move focus to the page title without scrolling the fresh view.
+      const title = mount.querySelector('h1, [data-view-title]') || mount;
+      if (!title.hasAttribute('tabindex')) title.setAttribute('tabindex', '-1');
+      title.focus({ preventScroll: true });
     }
   } catch (err) {
     if (loaderHandle) loaderHandle.hide();
