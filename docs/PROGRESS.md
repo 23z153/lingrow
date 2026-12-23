@@ -43,7 +43,7 @@ login 5.78 / 5.47.
 ### Speak
 - [x] Read aloud
 - [x] Everyday conversations
-- [ ] Simulator (tokens + regression check)
+- [x] Simulator (tokens + regression check)
 - [x] World Stage
 ### Build
 - [ ] Grammar (locked instant feedback, remove leftover icons/emojis)

@@ -49,9 +49,9 @@
   VIEW_RENDERERS['simulator'] = async function (root) {
     root.innerHTML = `
       <div class="col gap-lg" id="sim-container">
-        <div class="loading-state" style="padding:48px;text-align:center">
-          <div class="spinner" style="margin:0 auto 16px"></div>
-          <div style="font-size:14px;color:var(--cream-dim)">Initializing Real-World Communication Simulator...</div>
+        <div class="loading-state sim-loading-pad">
+          <div class="spinner sim-spinner-center"></div>
+          <div class="sim-loading-text">Initializing Real-World Communication Simulator...</div>
         </div>
       </div>
     `;
@@ -62,9 +62,9 @@
     } catch (err) {
       console.error('[simulator] Failed to initialize:', err);
       root.innerHTML = `
-        <div class="error-box" style="margin:24px 0">
+        <div class="error-box sim-error-box">
           Failed to load simulator: ${esc(err.message || 'Unknown error')}.
-          <button class="ui-btn ui-btn--sm" style="margin-top:12px" onclick="VIEW_RENDERERS['simulator']($('#view-inner'))">Retry</button>
+          <button class="ui-btn ui-btn--sm sim-retry-btn" onclick="VIEW_RENDERERS['simulator']($('#view-inner'))">Retry</button>
         </div>
       `;
     }
@@ -146,12 +146,12 @@
               </div>
               <div class="sim-metric-sep"></div>
               <div class="sim-metric-item">
-                <span class="sim-metric-val" style="color:var(--sprout)">${s.avgScore || 0}%</span>
+                <span class="sim-metric-val sim-metric-val--score">${s.avgScore || 0}%</span>
                 <span class="sim-metric-lbl">Average Score</span>
               </div>
               <div class="sim-metric-sep"></div>
               <div class="sim-metric-item">
-                <span class="sim-metric-val" style="color:var(--color-reward)">${s.streak || 0} ${lucide('flame', 16)}</span>
+                <span class="sim-metric-val sim-metric-val--streak">${s.streak || 0} ${lucide('flame', 16)}</span>
                 <span class="sim-metric-lbl">Day Streak</span>
               </div>
             </div>
@@ -160,7 +160,7 @@
 
         <!-- Five Simulation Environments Grid -->
         <div>
-          <div class="section-title" style="margin-bottom:12px">
+          <div class="section-title">
             ${lucide('compass', 16)} Choose Simulation Environment
           </div>
           <div class="sim-env-grid">
@@ -189,9 +189,9 @@
 
         <!-- Recent Simulation History -->
         <div class="card col gap-sm">
-          <div class="section-title" style="display:flex;justify-content:space-between;align-items:center">
+          <div class="section-title sim-section-title--split">
             <span>${lucide('clock', 16)} Recent Simulations & Replays</span>
-            <span style="font-size:12px;color:var(--cream-faint);font-weight:400">${hist.length} total sessions recorded</span>
+            <span class="sim-history-count">${hist.length} total sessions recorded</span>
           </div>
           ${hist.length > 0 ? `
             <div class="table-wrap">
@@ -203,33 +203,33 @@
                     <th>Mode</th>
                     <th>Overall Score</th>
                     <th>Date</th>
-                    <th style="text-align:right">Action</th>
+                    <th class="sim-col-action">Action</th>
                   </tr>
                 </thead>
                 <tbody>
                   ${hist.slice(0, 8).map((session) => `
                     <tr>
                       <td>
-                        <div style="font-weight:600;color:var(--color-text)">${esc(session.scenarioTitle || session.scenarioId)}</div>
-                        <div style="font-size:12px;color:var(--cream-faint)">with ${esc(session.character?.name || 'AI Specialist')} (${esc(session.character?.role || 'Interviewer')})</div>
+                        <div class="sim-session-title">${esc(session.scenarioTitle || session.scenarioId)}</div>
+                        <div class="sim-session-meta">with ${esc(session.character?.name || 'AI Specialist')} (${esc(session.character?.role || 'Interviewer')})</div>
                       </td>
                       <td>
-                        <span class="pill" style="font-size:11px;text-transform:capitalize">${esc(session.environment)}</span>
+                        <span class="pill sim-pill--env">${esc(session.environment)}</span>
                       </td>
                       <td>
-                        <span class="pill ${session.feedbackMode === 'learning' ? 'cyan' : 'purple'}" style="font-size:11px">
+                        <span class="pill ${session.feedbackMode === 'learning' ? 'cyan' : 'purple'} sim-pill--sm">
                           ${session.feedbackMode === 'learning' ? 'Learning' : 'Challenge'}
                         </span>
                       </td>
                       <td>
                         ${session.evaluation?.overallScore !== undefined ? `
-                          <span class="pill" style="color:${scoreColor(session.evaluation.overallScore)};font-weight:700">
+                          <span class="pill sim-score-pill" style="--score-color: ${scoreColor(session.evaluation.overallScore)}">
                             ${session.evaluation.overallScore}/100
                           </span>
                         ` : `<span class="pill coral">Incomplete</span>`}
                       </td>
-                      <td style="font-size:12px;color:var(--cream-faint)">${timeAgo(session.createdAt)}</td>
-                      <td style="text-align:right">
+                      <td class="sim-session-date">${timeAgo(session.createdAt)}</td>
+                      <td class="sim-col-action">
                         <button class="ui-btn ui-btn--secondary ui-btn--sm btn-replay-session" data-session-id="${session._id}">
                           ${lucide('book-text', 16)} Review & Replay
                         </button>
@@ -240,10 +240,10 @@
               </table>
             </div>
           ` : `
-            <div class="empty-state" style="padding:32px 16px;text-align:center">
+            <div class="empty-state sim-empty-state">
               ${lucide('message-circle', 16)}
-              <div style="font-weight:600">No simulations completed yet</div>
-              <div style="font-size:13px;color:var(--cream-dim);margin-top:4px">
+              <div class="sim-empty-title">No simulations completed yet</div>
+              <div class="sim-empty-text">
                 Choose an environment above to start practicing real-world conversations!
               </div>
             </div>
@@ -307,18 +307,18 @@
     root.innerHTML = `
       <div class="col gap-md">
         <!-- Breadcrumb & Header -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div class="sim-view-head">
           <div>
-            <button class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-back-hub" style="margin-bottom:6px">
+            <button class="ui-btn ui-btn--secondary ui-btn--sm sim-back-btn" id="btn-back-hub">
               ${lucide('chevron-right', 16)} All Environments
             </button>
-            <h2 style="font-size:22px;font-weight:700;margin:0">${esc(env.title)}</h2>
-            <div style="font-size:13px;color:var(--cream-dim)">${esc(env.description || '')}</div>
+            <h2 class="sim-view-title">${esc(env.title)}</h2>
+            <div class="sim-view-sub">${esc(env.description || '')}</div>
           </div>
         </div>
 
         ${env.disclaimer ? `
-          <div class="warning-box" style="margin:0">
+          <div class="warning-box sim-warning-box">
             ${lucide('shield', 16)}
             <b>${esc(env.disclaimer)}</b>
           </div>
@@ -344,12 +344,12 @@
     container.innerHTML = SimState.scenarios.map((sc) => `
       <div class="card sim-scenario-card" data-scenario-id="${esc(sc.scenarioId)}">
         <div class="sim-sc-header">
-          <div style="display:flex;align-items:center;gap:8px">
-            <span class="pill ${levelColor(sc.level)}" style="font-size:11px">${esc(sc.level || 'All Levels')}</span>
-            <span class="pill" style="font-size:11px">${lucide('clock', 16)} ${sc.defaultDurationMinutes || 10} min</span>
+          <div class="sim-sc-char-row">
+            <span class="pill ${levelColor(sc.level)} sim-pill--sm">${esc(sc.level || 'All Levels')}</span>
+            <span class="pill sim-pill--sm">${lucide('clock', 16)} ${sc.defaultDurationMinutes || 10} min</span>
           </div>
           ${sc.userStats?.completedCount > 0 ? `
-            <span class="pill sprout" style="font-size:11px">
+            <span class="pill sprout sim-pill--sm">
               ${lucide('check', 16)} Best: ${sc.userStats.bestScore}%
             </span>
           ` : ''}
@@ -359,7 +359,7 @@
 
         <!-- Characters preview -->
         <div class="sim-sc-characters">
-          <span style="font-size:12px;color:var(--cream-faint);font-weight:600">Interviewer:</span>
+          <span class="sim-sc-char-label">Interviewer:</span>
           ${(sc.characters || []).map((c) => `
             <div class="sim-character-chip">
               ${avatarHTML(c.name, 22)}
@@ -371,15 +371,15 @@
         <!-- Learning objectives -->
         ${sc.learningObjectives && sc.learningObjectives.length ? `
           <div class="sim-sc-objectives">
-            <div style="font-size:11px;font-weight:700;color:var(--cream-faint);text-transform:uppercase;letter-spacing:0.5px">Goals:</div>
+            <div class="sim-sc-goals-label">Goals:</div>
             <ul>
               ${sc.learningObjectives.slice(0, 2).map((obj) => `<li>${esc(obj)}</li>`).join('')}
             </ul>
           </div>
         ` : ''}
 
-        <div style="margin-top:auto;padding-top:12px">
-          <button class="ui-btn ui-btn--sm btn-configure-scenario" style="width:100%" data-scenario-id="${esc(sc.scenarioId)}">
+        <div class="sim-sc-card-foot">
+          <button class="ui-btn ui-btn--sm btn-configure-scenario ui-btn--block" data-scenario-id="${esc(sc.scenarioId)}">
             Configure & Start ${lucide('play', 16)}
           </button>
         </div>
@@ -406,11 +406,11 @@
 
     const modalHTML = `
       <div class="modal-backdrop" id="sim-config-modal">
-        <div class="modal-card" style="max-width:540px">
+        <div class="modal-card sim-config-modal">
           <div class="modal-header">
             <div>
-              <div style="font-size:11px;font-weight:700;color:var(--sprout);text-transform:uppercase">Configure Simulation</div>
-              <h3 style="font-size:18px;margin:2px 0 0">${esc(sc.title)}</h3>
+              <div class="sim-modal-eyebrow">Configure Simulation</div>
+              <h3 class="sim-modal-title">${esc(sc.title)}</h3>
             </div>
             <button class="icon-btn" id="modal-close-btn">${lucide('x', 16)}</button>
           </div>
@@ -421,13 +421,13 @@
               <div class="sim-char-select-grid">
                 ${(sc.characters || []).map((c, i) => `
                   <label class="sim-char-option ${i === 0 ? 'selected' : ''}">
-                    <input type="radio" name="sim-char" value="${esc(c.characterId)}" ${i === 0 ? 'checked' : ''} style="display:none">
-                    <div style="display:flex;align-items:center;gap:10px">
+                    <input type="radio" class="sim-char-radio" name="sim-char" value="${esc(c.characterId)}" ${i === 0 ? 'checked' : ''}>
+                    <div class="sim-char-option__body">
                       ${avatarHTML(c.name, 36)}
                       <div>
-                        <div style="font-weight:700;font-size:14px;color:var(--color-text)">${esc(c.name)}</div>
-                        <div style="font-size:12px;color:var(--cream-dim)">${esc(c.role)}</div>
-                        <div style="font-size:11px;color:var(--cream-faint);margin-top:2px">${esc(c.personality)}</div>
+                        <div class="sim-char-name">${esc(c.name)}</div>
+                        <div class="sim-char-role">${esc(c.role)}</div>
+                        <div class="sim-char-personality">${esc(c.personality)}</div>
                       </div>
                     </div>
                   </label>
@@ -456,7 +456,7 @@
                   ${lucide('clock', 16)} Challenge Mode (Real pressure)
                 </button>
               </div>
-              <div style="font-size:12px;color:var(--cream-faint);margin-top:4px" id="feedback-mode-hint">
+              <div class="sim-field-hint" id="feedback-mode-hint">
                 Learning Mode provides sentence corrections and vocabulary upgrades after every turn.
               </div>
             </div>
@@ -486,7 +486,7 @@
               <input type="text" id="sim-objective-input" class="field-input" placeholder="e.g. Master answering without hesitation..." value="${esc(sc.learningObjectives?.[0] || '')}" / aria-label="Simulation objective">
             </div>
           </div>
-          <div class="modal-footer" style="display:flex;justify-content:flex-end;gap:8px">
+          <div class="modal-footer sim-modal-footer">
             <button class="ui-btn ui-btn--secondary" id="modal-cancel-btn">Cancel</button>
             <button class="ui-btn" id="btn-start-simulation">
               Begin Simulation ${lucide('play', 16)}
@@ -548,7 +548,7 @@
 
       const startBtn = $('#btn-start-simulation');
       startBtn.disabled = true;
-      startBtn.innerHTML = `<span class="spinner" style="width:14px;height:14px;margin-right:6px"></span> Launching...`;
+      startBtn.innerHTML = `<span class="spinner sim-spinner--inline"></span> Launching...`;
 
       try {
         const payload = {
@@ -1071,10 +1071,10 @@ function renderLiveSession(root) {
 
     const root = $('#sim-container') || $('#view-inner');
     root.innerHTML = `
-      <div class="card" style="padding:48px;text-align:center">
-        <div class="spinner" style="margin:0 auto 16px"></div>
-        <h3 style="font-size:18px;margin:0 0 8px">Evaluating Simulation Performance...</h3>
-        <p style="color:var(--cream-dim);font-size:13px;max-width:440px;margin:0 auto">
+      <div class="card sim-eval-card">
+        <div class="spinner sim-spinner-center"></div>
+        <h3 class="sim-eval-title">Evaluating Simulation Performance...</h3>
+        <p class="sim-eval-text">
           Our AI scoring engine is evaluating your grammar, vocabulary, communication clarity, and speech delivery.
         </p>
       </div>
@@ -1132,9 +1132,9 @@ function renderLiveSession(root) {
   async function openReplaySession(sessionId) {
     const root = $('#sim-container') || $('#view-inner');
     root.innerHTML = `
-      <div class="card" style="padding:48px;text-align:center">
-        <div class="spinner" style="margin:0 auto 16px"></div>
-        <div style="font-size:14px;color:var(--cream-dim)">Loading session transcript and evaluation report...</div>
+      <div class="card sim-eval-card">
+        <div class="spinner sim-spinner-center"></div>
+        <div class="sim-loading-text">Loading session transcript and evaluation report...</div>
       </div>
     `;
 
@@ -1176,17 +1176,17 @@ function renderLiveSession(root) {
     root.innerHTML = `
       <div class="col gap-lg">
         <!-- Top Navigation -->
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+        <div class="sim-view-head">
           <div>
-            <button class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-rep-hub" style="margin-bottom:6px">
+            <button class="ui-btn ui-btn--secondary ui-btn--sm sim-back-btn" id="btn-rep-hub">
               ${lucide('chevron-right', 16)} Simulator Hub
             </button>
-            <h2 style="font-size:22px;font-weight:700;margin:0">Simulation Performance Report</h2>
-            <div style="font-size:13px;color:var(--cream-dim)">
+            <h2 class="sim-view-title">Simulation Performance Report</h2>
+            <div class="sim-view-sub">
               ${esc(scenario.title)} &middot; with ${esc(session.character?.name || 'AI Specialist')}
             </div>
           </div>
-          <div style="display:flex;gap:8px">
+          <div class="sim-actions">
             <button class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-retry-scenario">
               ${lucide('activity', 16)} Retry Scenario
             </button>
@@ -1198,14 +1198,14 @@ function renderLiveSession(root) {
 
         <!-- Overall Score & Key Takeaways Grid -->
         <div class="sim-report-hero-grid">
-          <div class="card sim-score-gauge-card">
+          <div class="card sim-score-gauge-card" style="--grade-color: ${gradeColor}">
             <div class="sim-report-ignis" aria-hidden="true">${typeof Ignis !== 'undefined' ? Ignis.render(overall >= 60 ? 'cheering' : 'encouraging', 110) : ''}</div>
-            <div class="sim-gauge-circle" style="border-color:${gradeColor}">
-              <div class="sim-gauge-number" style="color:${gradeColor}">${overall}</div>
+            <div class="sim-gauge-circle">
+              <div class="sim-gauge-number">${overall}</div>
               <div class="sim-gauge-out">/ 100</div>
             </div>
-            <div class="sim-gauge-grade" style="color:${gradeColor}">${grade}</div>
-            <div style="font-size:12px;color:var(--cream-faint);margin-top:4px">
+            <div class="sim-gauge-grade">${grade}</div>
+            <div class="sim-gauge-caption">
               100-Point Weighted Rubric
             </div>
           </div>
@@ -1215,112 +1215,120 @@ function renderLiveSession(root) {
             <div class="sim-cat-breakdown">
               <div class="sim-cat-row">
                 <div class="sim-cat-header"><span>Grammar Accuracy (20%)</span><b>${cats.grammar || 0}/20</b></div>
-                <div class="progress-bar"><div class="progress-fill sprout" style="width:${((cats.grammar || 0) / 20) * 100}%"></div></div>
+                <div class="progress-bar"><div class="progress-fill sprout sim-progress-fill" style="--pct: ${((cats.grammar || 0) / 20) * 100}"></div></div>
               </div>
               <div class="sim-cat-row">
                 <div class="sim-cat-header"><span>Vocabulary Usage (15%)</span><b>${cats.vocabulary || 0}/15</b></div>
-                <div class="progress-bar"><div class="progress-fill cyan" style="width:${((cats.vocabulary || 0) / 15) * 100}%"></div></div>
+                <div class="progress-bar"><div class="progress-fill cyan sim-progress-fill" style="--pct: ${((cats.vocabulary || 0) / 15) * 100}"></div></div>
               </div>
               <div class="sim-cat-row">
                 <div class="sim-cat-header"><span>Sentence Formation (15%)</span><b>${cats.sentenceFormation || 0}/15</b></div>
-                <div class="progress-bar"><div class="progress-fill purple" style="width:${((cats.sentenceFormation || 0) / 15) * 100}%"></div></div>
+                <div class="progress-bar"><div class="progress-fill purple sim-progress-fill" style="--pct: ${((cats.sentenceFormation || 0) / 15) * 100}"></div></div>
               </div>
               <div class="sim-cat-row">
                 <div class="sim-cat-header"><span>Communication Clarity (15%)</span><b>${cats.clarity || 0}/15</b></div>
-                <div class="progress-bar"><div class="progress-fill amber" style="width:${((cats.clarity || 0) / 15) * 100}%"></div></div>
+                <div class="progress-bar"><div class="progress-fill amber sim-progress-fill" style="--pct: ${((cats.clarity || 0) / 15) * 100}"></div></div>
               </div>
               <div class="sim-cat-row">
                 <div class="sim-cat-header"><span>Response Relevance (15%)</span><b>${cats.relevance || 0}/15</b></div>
-                <div class="progress-bar"><div class="progress-fill cyan" style="width:${((cats.relevance || 0) / 15) * 100}%"></div></div>
+                <div class="progress-bar"><div class="progress-fill cyan sim-progress-fill" style="--pct: ${((cats.relevance || 0) / 15) * 100}"></div></div>
               </div>
               <div class="sim-cat-row">
                 <div class="sim-cat-header"><span>Fluency & Delivery (20%)</span><b>${cats.fluencyAndDelivery || 0}/20</b></div>
-                <div class="progress-bar"><div class="progress-fill sprout" style="width:${((cats.fluencyAndDelivery || 0) / 20) * 100}%"></div></div>
+                <div class="progress-bar"><div class="progress-fill sprout sim-progress-fill" style="--pct: ${((cats.fluencyAndDelivery || 0) / 20) * 100}"></div></div>
               </div>
             </div>
           </div>
         </div>
 
         <!-- Verified Speech & Delivery Metrics -->
-        <div class="card">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-            <div class="section-title">${lucide('mic', 16)} Speech & Audio Delivery Metrics</div>
-            <span class="pill ${delivery.isMeasured ? 'sprout' : 'amber'}" style="font-size:11px">
+        <details class="card sim-report-section">
+          <summary class="sim-report-summary">
+            <span class="section-title">${lucide('mic', 16)} Speech & Audio Delivery Metrics</span>
+            <span class="pill ${delivery.isMeasured ? 'sprout' : 'amber'} sim-pill--sm">
               ${delivery.isMeasured ? '✓ Verified Audio Measurements' : 'Estimated from Transcript'}
             </span>
-          </div>
-          <div class="sim-metrics-grid">
+          </summary>
+          <div class="sim-metrics-grid sim-report-section__body">
             <div class="sim-stat-box">
               <div class="sim-stat-val">${delivery.measuredWpm || 0} <small>WPM</small></div>
               <div class="sim-stat-lbl">Speaking Pace</div>
-              <div style="font-size:11px;color:var(--cream-faint);margin-top:2px">${esc(delivery.pauseEstimate || 'Normal rhythm')}</div>
+              <div class="sim-stat-caption">${esc(delivery.pauseEstimate || 'Normal rhythm')}</div>
             </div>
             <div class="sim-stat-box">
               <div class="sim-stat-val">${delivery.speechDurationSeconds || 0}s</div>
               <div class="sim-stat-lbl">Total Speaking Time</div>
-              <div style="font-size:11px;color:var(--cream-faint);margin-top:2px">${session.messages.filter(m=>m.sender==='student').length} conversation turns</div>
+              <div class="sim-stat-caption">${session.messages.filter(m=>m.sender==='student').length} conversation turns</div>
             </div>
             <div class="sim-stat-box">
-              <div class="sim-stat-val" style="color:${delivery.fillerCount > 3 ? 'var(--coral)' : 'var(--sprout)'}">
+              <div class="sim-stat-val sim-stat-val--filler" style="--filler-color: ${delivery.fillerCount > 3 ? 'var(--color-error-text)' : 'var(--color-success)'}">
                 ${delivery.fillerCount || 0}
               </div>
               <div class="sim-stat-lbl">Filler Words Detected</div>
-              <div style="font-size:11px;color:var(--cream-faint);margin-top:2px">
+              <div class="sim-stat-caption">
                 ${delivery.fillerWordsDetected?.length ? esc(delivery.fillerWordsDetected.join(', ')) : 'None detected!'}
               </div>
             </div>
           </div>
-        </div>
+        </details>
 
         <!-- Strengths & Recommendations -->
         <div class="sim-two-col">
-          <div class="card col gap-sm">
-            <div class="section-title sprout">${lucide('check', 16)} Strengths</div>
-            <ul class="sim-bullet-list">
+          <details class="card sim-report-section">
+            <summary class="sim-report-summary">
+              <span class="section-title sprout">${lucide('check', 16)} Strengths</span>
+            </summary>
+            <ul class="sim-bullet-list sim-report-section__body">
               ${(ev.strengths || ['Good conversational engagement.']).map((s) => `<li>${esc(s)}</li>`).join('')}
             </ul>
-          </div>
-          <div class="card col gap-sm">
-            <div class="section-title amber">${lucide('sparkles', 16)} Personalized Recommendations</div>
-            <ul class="sim-bullet-list">
+          </details>
+          <details class="card sim-report-section">
+            <summary class="sim-report-summary">
+              <span class="section-title amber">${lucide('sparkles', 16)} Personalized Recommendations</span>
+            </summary>
+            <ul class="sim-bullet-list sim-report-section__body">
               ${(ev.personalizedRecommendations || ['Practice regularly to build natural fluency.']).map((r) => `<li>${esc(r)}</li>`).join('')}
             </ul>
-          </div>
+          </details>
         </div>
 
         <!-- Identified Mistakes & Grammar Corrections -->
         ${ev.identifiedMistakes && ev.identifiedMistakes.length > 0 ? `
-          <div class="card col gap-sm">
-            <div class="section-title coral">${lucide('x', 16)} Identified Grammatical Mistakes & Corrections</div>
-            <div class="col gap-xs">
+          <details class="card sim-report-section">
+            <summary class="sim-report-summary">
+              <span class="section-title coral">${lucide('x', 16)} Identified Grammatical Mistakes & Corrections</span>
+            </summary>
+            <div class="col gap-xs sim-report-section__body">
               ${ev.identifiedMistakes.map((m) => `
                 <div class="sim-mistake-box">
-                  <div style="font-size:13px;color:var(--color-text)"><b>Original:</b> "${esc(m.sentence)}"</div>
-                  <div style="font-size:13px;color:var(--sprout);margin-top:2px"><b>Correction:</b> "${esc(m.correction)}"</div>
-                  <div style="font-size:12px;color:var(--cream-dim);margin-top:4px">${lucide('circle', 16)} ${esc(m.explanation)}</div>
+                  <div class="sim-mistake-original"><b>Original:</b> "${esc(m.sentence)}"</div>
+                  <div class="sim-mistake-correction"><b>Correction:</b> "${esc(m.correction)}"</div>
+                  <div class="sim-mistake-note">${lucide('circle', 16)} ${esc(m.explanation)}</div>
                 </div>
               `).join('')}
             </div>
-          </div>
+          </details>
         ` : ''}
 
         <!-- Complete Conversation Replay Accordion -->
-        <div class="card col gap-sm">
-          <div class="section-title">${lucide('book-text', 16)} Full Conversation Replay</div>
-          <div class="sim-replay-stream col gap-xs">
+        <details class="card sim-report-section">
+          <summary class="sim-report-summary">
+            <span class="section-title">${lucide('book-text', 16)} Full Conversation Replay</span>
+          </summary>
+          <div class="sim-replay-stream col gap-xs sim-report-section__body">
             ${session.messages.map((m) => `
               <div class="sim-replay-item ${m.sender === 'ai' ? 'ai-item' : 'student-item'}">
-                <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-                  <span style="font-weight:700;font-size:12px">${m.sender === 'ai' ? esc(session.character?.name || 'Interviewer') : 'You'}</span>
+                <div class="sim-replay-head">
+                  <span class="sim-replay-speaker">${m.sender === 'ai' ? esc(session.character?.name || 'Interviewer') : 'You'}</span>
                   ${m.sender === 'ai' ? `
                     <button class="icon-btn btn-listen-replay" data-text="${esc(m.text)}">${lucide('volume-2', 16)}</button>
                   ` : ''}
                 </div>
-                <div style="font-size:13px;color:var(--color-text)">${simSafe(m.text)}</div>
+                <div class="sim-replay-text">${simSafe(m.text)}</div>
               </div>
             `).join('')}
           </div>
-        </div>
+        </details>
       </div>
     `;
 

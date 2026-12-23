@@ -10,7 +10,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 |---|---|---|---|---|---|---|---|
 | Speak | Read aloud (Speaking Volcano) | `read-aloud` | Done | Done | Done | Done | **Done** |
 | Speak | Everyday conversations (Conversation Village) | `situational` | Done (choose → phrases → one prompt per screen → result → next) | Done (loading/empty/error+retry/result; Ignis thinking on submit; mic states on the speaking card) | Done for the module screens (Lucide only) | Done for the module screens | **Done** |
-| Speak | Communication simulator | `simulator` | Partial (one turn per screen, hint drawer, per-turn feedback, report with next step) | Partial (loading/empty/error + AI thinking + all mic states + result) | Done (0 legacy icons in this file) | Done (0 in this file) | **Partial** |
+| Speak | Communication simulator | `simulator` | Done (one turn per screen, hint drawer, per-turn feedback, report with next step) | Done (loading/empty/error + AI thinking + all mic states + result) | Done (0 legacy icons in this file) | Done (0 in this file) | **Done** |
 | Speak | Public speaking (World Stage) | `world-stage` | Done (hub → setup → prepare → stage → processing → report) | Done (loading/error, mic states, end failure + retry, slow message) | Done (0 legacy icons) | Done (0) | **Done** |
 | Build | Grammar | `grammar` | Partial (progress dots, per-question server-locked instant feedback, result summary; explanation now shown after each check) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
 | Build | Vocabulary | `vocabulary` | Not started | Partial (empty/error/result) | Not started | Not started (24) | **Not started** |
@@ -22,7 +22,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Listen/read | Discover Realm | `discover` | Not started | Done (load/empty/error) | Not started (6 legacy icons) | Partial (feed 0; booster 5; admin 2) | **Not started** |
 | Listen/read | Stories | `story` | Not started | Partial (error/result) | Not started | Not started (7) | **Not started** |
 
-Summary: **4 done · 3 partial · 6 not started** of 13 modules.
+Summary: **5 done · 2 partial · 6 not started** of 13 modules.
 Together and Prove were not started, per instruction.
 
 ## Corrections (2026-12-23)
@@ -141,3 +141,22 @@ setup 6.19, live 4.81 / 4.81, report 5.78 / 6.23 - no failures.
 
 Not verified: a real physical microphone, a screen reader, and real 200% browser zoom
 (width checks emulate the reduced viewport).
+
+## Phase 3B Speak cleanup (2026-12-23)
+
+- **Everyday conversations:** 0 inline styles before and after (module was already
+  class-based); result feedback contrast 4.21 -> 4.57 (bad-answer text moved to
+  `--color-error-text`, feedback card to `--color-surface`); long answers wrap at 360;
+  `SituationalCleanup` is now actually called by `setView`, so leaving aborts the
+  in-flight submit. Mic denied/allow, failure keeps answers, retry sends once.
+- **Simulator:** 79 -> 9 inline styles, all runtime custom properties
+  (`--score-color`, `--grade-color`, 6 x `--pct`, `--filler-color`); 0 legacy icons,
+  0 emojis. Report keeps the overall gauge first and moves delivery, strengths,
+  recommendations, mistakes and replay into `<details>`. Two hub contrast failures
+  fixed (streak metric 1.83, environment disclaimer 4.33) and the dark filler stat
+  moved to 4.6+. Verified: double Send = 1 request; forced turn failure kept the
+  470-char answer and Retry sent it once more; AI reply rendered; 360/768/1440 no
+  horizontal overflow.
+- **Read aloud:** word-by-word feedback chips failed (1.55-4.07:1); text is now
+  `--color-text` with the state shown by a soft background and underline. Passage,
+  mic and result views: 5.83 lowest light, 4.98 lowest dark, no failures.
