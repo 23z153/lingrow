@@ -237,7 +237,7 @@ const Api = {
   // situational
   situationalScenarios(category) { return this.get('/situational/scenarios' + (category ? `?category=${encodeURIComponent(category)}` : '')); },
   getSituationalScenario(id) { return this.get(`/situational/scenarios/${id}`); },
-  submitSituational(id, answers) { return this.post(`/situational/scenarios/${id}/submit`, { answers }); },
+  submitSituational(id, answers, options) { return this.post(`/situational/scenarios/${id}/submit`, { answers }, options); },
   mySituationalAttempts() { return this.get('/situational/attempts/me'); },
 
   // idioms & phrasal verbs grove

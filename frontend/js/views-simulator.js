@@ -33,6 +33,7 @@
     sending: false,
     pendingTurn: null,
     turnAbort: null,
+    turnError: null,
     lastTranscript: '',
     recordStartTime: 0,
     recordedDurationSeconds: 0,
@@ -283,19 +284,20 @@
     const listContainer = $('#sim-scenarios-list');
     if (!listContainer) return;
 
-    listContainer.innerHTML = `
-      <div style="padding:32px;text-align:center">
-        <div class="spinner" style="margin:0 auto 12px"></div>
-        <div style="font-size:13px;color:var(--cream-dim)">Loading scenarios for ${esc(SimState.selectedEnv.title)}...</div>
-      </div>
-    `;
+    listContainer.innerHTML = '';
+    Loader.show(listContainer, 'dots', { label: `Loading scenarios for ${SimState.selectedEnv.title}…` });
 
     try {
       const scenarios = await Api.simulationScenarios({ environment: envId });
       SimState.scenarios = scenarios || [];
       renderScenarioCards(listContainer);
     } catch (err) {
-      listContainer.innerHTML = `<div class="error-box">Failed to load scenarios: ${esc(err.message)}</div>`;
+      listContainer.innerHTML = PracticeUI.error({
+        title: 'Could not load scenarios',
+        body: err.message || 'The server did not respond.',
+        retry: '<button type="button" class="ui-btn ui-btn--sm" id="sim-retry-scenarios">Retry</button>',
+      });
+      $('#sim-retry-scenarios')?.addEventListener('click', () => openEnvironment(envId));
     }
   }
 
@@ -639,24 +641,20 @@ function renderLiveSession(root) {
         </div>
 
         <div class="sim-input-dock card">
-          <div class="sim-input-tools">
-            <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-request-hint">${lucide('sparkles', 14)} Hint</button>
-            <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="btn-toggle-input-mode">${lucide('pen-line', 14)} <span id="toggle-mode-text">${session.mode === 'voice' ? 'Type instead' : 'Use voice'}</span></button>
-            <span class="sim-input-status" id="sim-speech-status" role="status" aria-live="polite">Ready to respond</span>
-          </div>
-
-          <div id="sim-voice-controls" class="sim-voice-controls" ${session.mode === 'voice' ? '' : 'hidden'}>
-            <div class="sim-voice-row">
-              <div class="sim-ignis" id="sim-ignis" aria-hidden="true"></div>
-              <div id="sim-mic-mount" class="sim-mic-mount"></div>
-            </div>
-          </div>
-
-          <form id="sim-text-form" class="sim-text-form" ${session.mode === 'text' ? '' : 'hidden'}>
-            <label class="sr-only" for="sim-text-input">Type your simulation response</label>
-            <textarea id="sim-text-input" class="field-input" rows="2" placeholder="Type your response… (Enter to send, Shift+Enter for a new line)"></textarea>
-            <button type="submit" class="ui-btn" id="btn-send-text">Send ${lucide('arrow-right', 16)}</button>
-          </form>
+          ${TurnUI.composerHtml({
+            mode: session.mode === 'voice' ? 'voice' : 'text',
+            voiceId: 'sim-voice-controls',
+            formId: 'sim-text-form',
+            inputId: 'sim-text-input',
+            sendId: 'btn-send-text',
+            micMountId: 'sim-mic-mount',
+            ignisId: 'sim-ignis',
+            toggleId: 'btn-toggle-input-mode',
+            toggleLabelId: 'toggle-mode-text',
+            hintId: 'btn-request-hint',
+            statusId: 'sim-speech-status',
+            placeholder: 'Type your response… (Enter to send, Shift+Enter for a new line)',
+          })}
         </div>
       </div>
     `;
@@ -702,22 +700,16 @@ function renderLiveSession(root) {
   }
 
   function renderMicControl() {
-    const host = $('#sim-mic-mount');
-    if (!host) return;
-    const micState = SimState.micState || 'idle';
-    host.innerHTML = MicUI.markup(micState, {
+    TurnUI.mountMic($('#sim-mic-mount'), {
+      state: SimState.micState || 'idle',
+      ignisHost: $('#sim-ignis'),
       idleLabel: 'Tap the mic to speak',
       resultLabel: 'Ready for another turn',
+      onAction: (action) => {
+        if (action === 'stop') stopSimRecording();
+        else startSimRecording();
+      },
     });
-    host.querySelector('[data-mic-action]')?.addEventListener('click', () => {
-      if (SimState.micState === 'recording') stopSimRecording();
-      else startSimRecording();
-    });
-    const ignis = $('#sim-ignis');
-    if (ignis) {
-      const state = micState === 'recording' ? 'listening' : SimState.sending ? 'thinking' : 'idle';
-      ignis.innerHTML = typeof Ignis !== 'undefined' ? Ignis.render(state, 68) : '';
-    }
   }
 
   async function startSimRecording() {
@@ -890,6 +882,24 @@ function renderLiveSession(root) {
     if (countEl) countEl.textContent = studentTurns ? `${studentTurns} repl${studentTurns === 1 ? 'y' : 'ies'}` : 'The AI speaks first';
 
     bindListenButtons(stream);
+
+    // A failed turn keeps its retry action visible across re-renders.
+    if (SimState.turnError && SimState.pendingTurn) {
+      stream.appendChild(el(`
+        <div class="sim-retry" id="sim-retry-block">
+          ${TurnUI.retry({ title: 'Message not sent', message: SimState.turnError.message || 'The AI coach did not respond.', retryId: 'btn-retry-turn', retryLabel: 'Retry sending' })}
+        </div>
+      `));
+      document.getElementById('btn-retry-turn')?.addEventListener('click', () => {
+        const pending = SimState.pendingTurn;
+        if (!pending) return;
+        SimState.turnError = null;
+        // Drop the optimistic duplicate before re-sending.
+        SimState.activeSession.messages.pop();
+        sendTurn(pending.utterance, pending.audioDurationSeconds, pending.measuredDuration);
+      });
+      stream.scrollTop = stream.scrollHeight;
+    }
   }
 
   function renderTypingIndicator(show) {
@@ -904,39 +914,9 @@ function renderLiveSession(root) {
     stream.appendChild(el(`
       <div class="sim-msg-row sim-msg-ai" id="sim-typing-indicator">
         <div class="sim-msg-avatar">${avatarHTML(SimState.activeSession?.character?.name || 'AI', 30)}</div>
-        <div class="sim-msg-bubble sim-bubble-ai">
-          <div class="sim-thinking">${typeof Ignis !== 'undefined' ? Ignis.render('thinking', 44) : ''}<span>Ignis is thinking…</span></div>
-        </div>
+        <div class="sim-msg-bubble sim-bubble-ai">${TurnUI.thinking('Ignis is thinking…')}</div>
       </div>
     `));
-    stream.scrollTop = stream.scrollHeight;
-  }
-
-  function renderRetryBlock(err) {
-    const stream = $('#sim-chat-stream');
-    if (!stream || !SimState.pendingTurn) return;
-    const existing = document.getElementById('sim-retry-block');
-    if (existing) existing.remove();
-    stream.appendChild(el(`
-      <div class="sim-retry" id="sim-retry-block">
-        ${PracticeUI.error({
-          title: 'Message not sent',
-          body: err.message || 'The AI coach did not respond.',
-          retry: '<button type="button" class="ui-btn ui-btn--sm" id="btn-retry-turn">Retry sending</button>',
-        })}
-      </div>
-    `));
-    const retry = document.getElementById('btn-retry-turn');
-    if (retry) {
-      retry.onclick = () => {
-        const pending = SimState.pendingTurn;
-        if (!pending) return;
-        // Drop the optimistic duplicate before re-sending.
-        SimState.activeSession.messages.pop();
-        document.getElementById('sim-retry-block')?.remove();
-        sendTurn(pending.utterance, pending.audioDurationSeconds, pending.measuredDuration);
-      };
-    }
     stream.scrollTop = stream.scrollHeight;
   }
 
@@ -946,6 +926,7 @@ function renderLiveSession(root) {
 
     SimState.sending = true;
     SimState.pendingTurn = { utterance, audioDurationSeconds, measuredDuration };
+    SimState.turnError = null;
     SimState.turnAbort = typeof AbortController !== 'undefined' ? new AbortController() : null;
     updateSendControls();
 
@@ -973,7 +954,7 @@ function renderLiveSession(root) {
     } catch (err) {
       if (err && err.name === 'AbortError') return;
       setSimStatus('Message not sent - retry');
-      renderRetryBlock(err);
+      SimState.turnError = err;
       if (session.mode !== 'voice') {
         const input = $('#sim-text-input');
         if (input) input.value = utterance; // never lose the answer

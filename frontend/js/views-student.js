@@ -5440,249 +5440,416 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
   };
 }
 
-/* ---------------------------- DAILY SITUATIONAL PHRASES ---------------------------- */
+/* ---------------------------- EVERYDAY CONVERSATIONS ---------------------------- */
 
 VIEW_RENDERERS['situational'] = async (mount) => {
-  let scenarios = [];
+  mount.innerHTML = '<div id="situational-root"></div>';
+  const root = $('#situational-root');
+  const loader = Loader.show(root, 'dots', { label: 'Loading situations…' });
   try {
-    scenarios = await Api.situationalScenarios();
+    const scenarios = await Api.situationalScenarios();
+    loader.hide();
+    renderSituationalView(mount, scenarios);
   } catch (err) {
-    scenarios = [];
+    loader.hide();
+    root.innerHTML = PracticeUI.error({
+      title: 'Could not load situations',
+      body: err.message || 'The server did not respond.',
+      retry: '<button type="button" class="ui-btn ui-btn--sm" id="retry-situational">Retry</button>',
+    });
+    $('#retry-situational')?.addEventListener('click', () => VIEW_RENDERERS['situational'](mount));
   }
-  renderSituationalView(mount, scenarios);
 };
 
 function renderSituationalView(mount, scenarios) {
   mount.innerHTML = `
-    <div class="col gap-md">
-      <div class="grid grid-2" id="situational-grid">
-        ${scenarios.length ? scenarios.map(s => `
-          <div class="card col gap-sm" style="position:relative;display:flex;flex-direction:column;justify-content:space-between">
-            <div>
-              <div class="row gap-sm" style="margin-bottom:8px">
-                <span class="pill ${s.category === 'Campus Life' ? 'sprout' : s.category === 'Professional & Jobs' ? 'amber' : 'voice'}">${esc(s.category)}</span>
-                <span class="pill voice" style="font-size:11px">${s.level || 'Beginner'}</span>
-                <div class="spacer"></div>
-                ${s.completed ? `<span class="pill sprout" style="color:var(--sprout)">${ICONS.check} ${s.bestScore}% Best</span>` : '<span class="pill" style="color:var(--cream-faint)">New</span>'}
-              </div>
-              <h3 style="font-size:17px;font-weight:700;margin-bottom:6px">${esc(s.title)}</h3>
-              <p style="font-size:13px;color:var(--cream-dim);line-height:1.5;margin-bottom:12px">${esc(s.situationContext)}</p>
-            </div>
-            <div class="row gap-sm" style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line)">
-              <span style="font-size:12px;color:var(--cream-faint)">${(s.phrases && s.phrases.length) || 0} Key Phrases &middot; ${(s.interactivePrompts && s.interactivePrompts.length) || 0} Prompts</span>
-              <div class="spacer"></div>
-              <button class="btn btn-primary btn-sm" data-start-situational="${s._id}">
-                ${s.completed ? 'Roleplay Again' : 'Start Scenario'} ${ICONS.arrowRight}
-              </button>
-            </div>
-          </div>
-        `).join('') : '<div class="card empty-state">No situational scenarios available.</div>'}
-      </div>
-
-      <div id="situational-active-area"></div>
+    ${PracticeUI.head({
+      title: 'Everyday conversations',
+      fantasy: 'Conversation Village',
+      subtitle: 'Practise the English you need on campus, at work and in daily life.',
+      iconName: 'message-circle',
+      backView: 'speak',
+    })}
+    <div class="region-modules" id="situational-grid">
+      ${scenarios.length
+        ? scenarios.map((s) => `
+          <button type="button" class="region-module" data-start-situational="${s._id}">
+            <span class="region-module__icon" aria-hidden="true">${lucide('message-circle', 18)}</span>
+            <span class="region-module__body">
+              <span class="region-module__name">${esc(s.title)}</span>
+              <span class="region-module__plain">${esc(s.category)} · ${esc(s.level || 'Beginner')} · ${(s.phrases && s.phrases.length) || 0} phrases · ${(s.interactivePrompts && s.interactivePrompts.length) || 0} prompts</span>
+              <span class="region-module__plain">${esc(s.situationContext)}</span>
+            </span>
+            <span class="region-module__state">
+              ${s.completed ? `<span class="pill sprout">${Math.round(s.bestScore || 0)}% best</span>` : `<span class="pill">New</span>`}
+            </span>
+          </button>`).join('')
+        : PracticeUI.empty({ title: 'No situations yet', body: 'Check back once your teacher adds conversation scenarios.' })
+      }
     </div>
+    <div id="situational-active-area"></div>
   `;
+  PracticeUI.bindBack(mount);
 
-  mount.querySelectorAll('[data-start-situational]').forEach(btn => {
-    btn.onclick = () => openSituationalScenario(btn.dataset.startSituational, mount, scenarios);
+  mount.querySelectorAll('[data-start-situational]').forEach((btn) => {
+    btn.onclick = () => openSituationalScenario(btn.getAttribute('data-start-situational'), mount, scenarios);
   });
 }
 
 async function openSituationalScenario(scenarioId, mount, scenarios) {
   const activeArea = $('#situational-active-area');
   const grid = $('#situational-grid');
-  grid.style.display = 'none';
+  if (!activeArea) return;
+  if (grid) grid.hidden = true;
 
-  try {
-    const scenario = await Api.getSituationalScenario(scenarioId);
-    let selectedAnswers = new Array(scenario.interactivePrompts.length).fill(-1);
+  const state = {
+    scenario: null,
+    view: 'loading', // loading | learn | question | result | error
+    error: null,
+    qIndex: 0,
+    selected: -1,
+    answers: [],
+    result: null,
+    sending: false,
+    abort: null,
+    mic: { state: 'idle', transcript: '', targetIdx: 0 },
+    attempts: 0,
+  };
 
+  // Leaving the screen aborts the pending submit and releases the mic.
+  window.SituationalCleanup = () => {
+    if (state.abort) {
+      try { state.abort.abort(); } catch (_) {}
+      state.abort = null;
+    }
+    if (window.MicUI) window.MicUI.stopAll();
+  };
+
+  const render = () => {
+    if (!document.contains(activeArea)) return;
+    if (state.view === 'loading') {
+      activeArea.innerHTML = '<div id="situational-loading"></div>';
+      Loader.show($('#situational-loading'), 'dots', { label: 'Opening the situation…' });
+      return;
+    }
+    if (state.view === 'error') {
+      activeArea.innerHTML = PracticeUI.error({
+        title: 'Could not open this situation',
+        body: state.error?.message || 'Unknown error.',
+        retry: '<button type="button" class="ui-btn ui-btn--sm" id="retry-open-situational">Retry</button>',
+      });
+      $('#retry-open-situational')?.addEventListener('click', () => openSituationalScenario(scenarioId, mount, scenarios));
+      return;
+    }
+    if (state.view === 'learn') return renderLearn();
+    if (state.view === 'question') return renderQuestion();
+    if (state.view === 'result') return renderResult();
+  };
+
+  const backToGrid = () => {
+    if (grid) grid.hidden = false;
+    activeArea.innerHTML = '';
+    window.SituationalCleanup = null;
+  };
+
+  /* ------------------------------ learn ------------------------------ */
+  const renderLearn = () => {
+    const sc = state.scenario;
+    const target = sc.phrases[state.mic.targetIdx] || sc.phrases[0];
     activeArea.innerHTML = `
-      <div class="col gap-md">
-        <button class="btn btn-ghost btn-sm" id="btn-back-situational" style="align-self:flex-start">
-          &larr; Back to Scenarios
-        </button>
+      <div class="situ-wrap">
+        <button type="button" class="practice-back" id="btn-back-situational">${lucide('chevron-right', 16)}<span>All situations</span></button>
 
-        <div class="card" style="border-left:4px solid var(--amber);background:var(--card-bg)">
-          <div class="row gap-sm" style="margin-bottom:8px">
-            <span class="pill amber">${esc(scenario.category)}</span>
-            <span class="pill voice">${scenario.level}</span>
+        <div class="situ-card">
+          <div class="situ-card__meta">
+            <span class="pill">${esc(sc.category)}</span>
+            <span class="pill">${esc(sc.level || 'Beginner')}</span>
           </div>
-          <h2 style="font-size:20px;font-weight:700;margin-bottom:8px">${esc(scenario.title)}</h2>
-          <div style="font-size:13.5px;color:var(--cream-dim);line-height:1.6;margin-top:6px;padding:12px;background:var(--color-surface-2);border-radius:8px">
-            <b style="color:var(--amber);display:block;margin-bottom:4px">&#x1F4CD; Scenario Situation:</b>
-            ${esc(scenario.situationContext)}
-          </div>
+          <h2 class="situ-card__title">${esc(sc.title)}</h2>
+          <p class="situ-card__context">${esc(sc.situationContext)}</p>
         </div>
 
-        <div class="card col gap-sm">
-          <div class="section-title">${ICONS.message} Key Phrases &amp; Audio Pronunciation</div>
-          <div class="col gap-md" style="margin-top:10px">
-            ${scenario.phrases.map((p, pIdx) => `
-              <div class="card" style="padding:14px 16px;background:var(--color-surface-2);border:1px solid var(--line)">
-                <div class="row gap-sm" style="margin-bottom:6px;align-items:center">
-                  <span class="pill sprout" style="font-size:11px">${esc(p.speaker)}</span>
-                  <div class="spacer"></div>
-                  <button class="btn btn-ghost btn-sm" data-listen-phrase="${pIdx}">
-                    ${ICONS.play} Listen Audio
-                  </button>
+        <section class="situ-section" aria-labelledby="situ-phrases-title">
+          <h3 class="situ-section__title" id="situ-phrases-title">${lucide('message-circle', 18)} Key phrases</h3>
+          <div class="situ-phrases">
+            ${sc.phrases.map((p, pIdx) => `
+              <div class="situ-phrase ${pIdx === state.mic.targetIdx ? 'is-target' : ''}" data-phrase="${pIdx}">
+                <div class="situ-phrase__head">
+                  <span class="pill">${esc(p.speaker)}</span>
+                  <button type="button" class="strip-icon-btn" data-listen-phrase="${pIdx}" aria-label="Listen to phrase">${lucide('volume-2', 16)}</button>
                 </div>
-                <div style="font-size:15px;font-weight:700;color:var(--cream);margin-bottom:6px">
-                  "${esc(p.englishText)}"
-                </div>
-                <div style="font-size:13px;color:var(--cream-dim);line-height:1.5">
-                  <b>Explanation:</b> ${esc(p.explanation)}
-                </div>
-                ${p.keyTips ? `
-                  <div style="font-size:12px;color:var(--amber);margin-top:6px;font-style:italic">
-                    &#x1F4A1; Pro Tip: ${esc(p.keyTips)}
-                  </div>
-                ` : ''}
-              </div>
-            `).join('')}
+                <div class="situ-phrase__text">“${esc(p.englishText)}”</div>
+                <div class="situ-phrase__explain">${esc(p.explanation)}</div>
+                ${p.keyTips ? `<div class="situ-phrase__tip">${lucide('sparkles', 13)} ${esc(p.keyTips)}</div>` : ''}
+              </div>`).join('')}
           </div>
+        </section>
+
+        <section class="situ-section" aria-labelledby="situ-speak-title">
+          <h3 class="situ-section__title" id="situ-speak-title">${lucide('mic', 18)} Say it aloud</h3>
+          <p class="situ-hint">Practise: “${esc(target.englishText)}”</p>
+          <div class="sim-voice-row">
+            <div class="sim-ignis" id="situ-ignis" aria-hidden="true"></div>
+            <div class="sim-mic-mount" id="situ-mic-mount"></div>
+          </div>
+          <div class="practice-live" id="situ-transcript" aria-live="polite">${esc(state.mic.transcript)}</div>
+        </section>
+
+        <div class="grove-actions">
+          <button type="button" class="ui-btn" id="btn-start-roleplay">Start roleplay ${lucide('arrow-right', 16)}</button>
         </div>
+      </div>`;
+    bindLearn();
+    renderMic();
+  };
 
-        <form id="situational-form" class="card col gap-md">
-          <div class="section-title">${ICONS.check} Roleplay Practice Quizzes</div>
-          ${scenario.interactivePrompts.map((q, qIdx) => `
-            <div class="col gap-sm" style="padding-top:10px;border-top:${qIdx > 0 ? '1px solid var(--line)' : 'none'}">
-              <div style="font-weight:700;font-size:15px">
-                <span style="color:var(--amber);margin-right:6px">Roleplay Q${qIdx + 1}.</span> ${esc(q.prompt)}
-              </div>
-              <div class="col gap-xs" style="margin-top:8px">
-                ${q.options.map((opt, optIdx) => `
-                  <label class="row gap-sm" style="padding:10px 14px;border:1px solid var(--line);border-radius:8px;cursor:pointer;transition:all .15s ease" id="s-opt-label-${qIdx}-${optIdx}">
-                    <input type="radio" name="sq_${qIdx}" value="${optIdx}" style="accent-color:var(--amber)">
-                    <span style="font-size:14px">${esc(opt)}</span>
-                  </label>
-                `).join('')}
-              </div>
-            </div>
-          `).join('')}
-
-          <button class="btn btn-primary" type="submit" style="align-self:flex-start;margin-top:12px" id="submit-situational-btn">
-            Submit Roleplay ${ICONS.arrowRight}
-          </button>
-        </form>
-
-        <div id="situational-results"></div>
-      </div>
-    `;
-
-    $('#btn-back-situational').onclick = () => {
-      grid.style.display = 'grid';
-      activeArea.innerHTML = '';
-    };
-
-    // Attach Listen Audio buttons
-    scenario.phrases.forEach((p, pIdx) => {
-      const listenBtn = mount.querySelector(`[data-listen-phrase="${pIdx}"]`);
-      if (listenBtn) {
-        listenBtn.onclick = () => {
-          if (typeof SpeechOutput !== 'undefined' && SpeechOutput.speak) {
-            SpeechOutput.speak(p.englishText);
-          } else {
-            toast('Audio playback active', 'sprout');
-          }
-        };
-      }
-    });
-
-    // Option selection styling
-    scenario.interactivePrompts.forEach((q, qIdx) => {
-      const inputs = mount.querySelectorAll(`input[name="sq_${qIdx}"]`);
-      inputs.forEach(inp => {
-        inp.onchange = () => {
-          selectedAnswers[qIdx] = parseInt(inp.value, 10);
-          inputs.forEach((otherInp, oIdx) => {
-            const lbl = $(`#s-opt-label-${qIdx}-${oIdx}`);
-            if (lbl) {
-              lbl.style.borderColor = otherInp.checked ? 'var(--amber)' : 'var(--line)';
-              lbl.style.background = otherInp.checked ? 'var(--color-streak-soft)' : 'transparent';
-            }
-          });
-        };
+  const bindLearn = () => {
+    $('#btn-back-situational')?.addEventListener('click', backToGrid);
+    activeArea.querySelectorAll('[data-listen-phrase]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const p = state.scenario.phrases[Number(btn.getAttribute('data-listen-phrase'))];
+        if (p && typeof SpeechOutput !== 'undefined') SpeechOutput.speak(p.englishText);
       });
     });
+    activeArea.querySelectorAll('[data-phrase]').forEach((card) => {
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        state.mic.targetIdx = Number(card.getAttribute('data-phrase'));
+        renderLearn();
+      });
+    });
+    $('#btn-start-roleplay')?.addEventListener('click', () => {
+      state.view = 'question';
+      state.qIndex = 0;
+      state.selected = -1;
+      state.answers = new Array(state.scenario.interactivePrompts.length).fill(-1);
+      render();
+    });
+    if (window.MicUI) window.MicUI.stopAll();
+  };
 
-    $('#situational-form').onsubmit = async (e) => {
-      e.preventDefault();
-      const unanswered = selectedAnswers.findIndex(a => a === -1);
-      if (unanswered !== -1) {
-        toast(`Please answer roleplay question ${unanswered + 1}`, 'amber');
-        return;
-      }
+  const renderMic = () => {
+    TurnUI.mountMic($('#situ-mic-mount'), {
+      state: state.mic.state,
+      ignisHost: $('#situ-ignis'),
+      idleLabel: 'Tap and say the phrase',
+      resultLabel: 'Captured · tap to retry',
+      onAction: (action) => {
+        if (action === 'stop') stopMic();
+        else startMic();
+      },
+    });
+  };
 
-      const submitBtn = $('#submit-situational-btn');
-      submitBtn.disabled = true;
+  const startMic = async () => {
+    if (!MicUI.supported()) {
+      state.mic.state = 'unsupported';
+      renderMic();
+      return;
+    }
+    state.mic.transcript = '';
+    state.mic.state = 'recording';
+    renderMic();
 
-      try {
-        const res = await Api.submitSituational(scenario._id, selectedAnswers);
-        if (res.xpEarned > 0) {
-          toast(`+${res.xpEarned} XP Earned! Great roleplay!`, 'sprout');
-          addStudentXP(res.xpEarned);
-        }
+    const wave = await MicUI.startWaveform($('#situ-mic-mount'));
+    if (!wave.ok && wave.reason === 'denied') {
+      state.mic.state = 'denied';
+      renderMic();
+      return;
+    }
 
-        const resultsDiv = $('#situational-results');
-        resultsDiv.innerHTML = `
-          <div class="card col gap-md" style="margin-top:16px;border-top:3px solid ${scoreColor(res.score)}">
-            <div class="row gap-md">
-              <div class="col">
-                <div style="font-size:12px;color:var(--cream-faint);text-transform:uppercase;letter-spacing:1px">Your Roleplay Result</div>
-                <h2 style="font-size:26px;color:${scoreColor(res.score)}">${res.score}% Roleplay Score</h2>
-                <div style="font-size:13.5px;color:var(--cream-dim);margin-top:4px">${res.correctCount} of ${res.totalQuestions} answers correct &middot; ${res.message}</div>
-              </div>
-            </div>
+    SpeechInput.start({
+      continuous: false,
+      maxRestarts: 2,
+      onResult: ({ final, interim }) => {
+        const t = `${final || ''} ${interim || ''}`.trim();
+        const el = $('#situ-transcript');
+        if (el) el.textContent = t;
+      },
+      onEnd: (finalText) => {
+        MicUI.stopWaveform();
+        state.mic.transcript = String(finalText || '').trim();
+        state.mic.state = state.mic.transcript ? 'result' : 'retry';
+        renderMic();
+        const el = $('#situ-transcript');
+        if (el) el.textContent = state.mic.transcript || 'No speech captured.';
+      },
+      onError: (err) => {
+        MicUI.stopWaveform();
+        state.mic.state = MicUI.classifyError(err);
+        renderMic();
+      },
+    });
+  };
 
-            <div class="col gap-sm" style="margin-top:10px">
-              <h4 style="font-size:15px;font-weight:700">Detailed Feedback &amp; Explanations:</h4>
-              ${res.evaluatedAnswers.map((ans, idx) => {
-                const q = scenario.interactivePrompts[idx];
-                return `
-                  <div class="card" style="padding:12px 16px;background:var(--color-surface-2);border:1px solid ${ans.isCorrect ? 'var(--color-success)' : 'var(--color-error)'}">
-                    <div class="row gap-sm" style="margin-bottom:6px">
-                      <span style="font-weight:700;color:${ans.isCorrect ? 'var(--emerald)' : 'var(--coral)'}">${ans.isCorrect ? '&#x2714; Correct Choice' : '&#x2716; Needs Improvement'}</span>
-                      <span style="font-size:13px;font-weight:600">Q${idx + 1}: ${esc(q.prompt)}</span>
-                    </div>
-                    <div style="font-size:13px;color:var(--cream-dim)">
-                      Your answer: <b style="color:${ans.isCorrect ? 'var(--emerald)' : 'var(--coral)'}">${esc(q.options[ans.selectedOption])}</b>
-                      ${!ans.isCorrect ? ` &middot; Recommended choice: <b style="color:var(--emerald)">${esc(q.options[ans.correctAnswer])}</b>` : ''}
-                    </div>
-                    <div style="font-size:12.5px;color:var(--cream-faint);margin-top:6px;font-style:italic">
-                      &#x1F4A1; ${esc(ans.explanation)}
-                    </div>
-                  </div>
-                `;
-              }).join('')}
-            </div>
+  const stopMic = () => {
+    state.mic.state = 'processing';
+    renderMic();
+    MicUI.stopWaveform();
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
+  };
 
-            <div class="row gap-sm" style="margin-top:12px">
-              <button class="btn btn-primary" id="btn-retry-situational">Try Again ${ICONS.refresh}</button>
-              <button class="btn btn-ghost" id="btn-finish-situational">Back to Scenarios</button>
-            </div>
+  /* ---------------------------- question ----------------------------- */
+  const renderQuestion = () => {
+    const sc = state.scenario;
+    const prompt = sc.interactivePrompts[state.qIndex];
+    const total = sc.interactivePrompts.length;
+    activeArea.innerHTML = `
+      <div class="situ-wrap">
+        ${PracticeUI.progress({ current: state.qIndex, total, label: `Roleplay ${state.qIndex + 1} of ${total}` })}
+        <div class="situ-question">
+          <div class="situ-question__kicker">${lucide('message-circle', 16)} ${esc(sc.title)}</div>
+          <div class="situ-question__prompt">${esc(prompt.prompt)}</div>
+          <div class="grove-options">
+            ${prompt.options.map((opt, idx) => `
+              <button type="button" class="grove-option" data-answer="${idx}" aria-pressed="${state.selected === idx}">
+                <span class="grove-option__key">${String.fromCharCode(65 + idx)}</span>
+                <span>${esc(opt)}</span>
+              </button>`).join('')}
           </div>
-        `;
+        </div>
 
-        resultsDiv.scrollIntoView({ behavior: 'smooth' });
+        ${state.sending ? TurnUI.thinking('Checking your answers…') : ''}
+        ${state.error ? TurnUI.retry({ title: 'Could not submit the roleplay', message: state.error.message, retryId: 'situ-retry-submit', retryLabel: 'Retry submit' }) : ''}
 
-        $('#btn-retry-situational').onclick = () => {
-          openSituationalScenario(scenarioId, mount, scenarios);
-        };
-        $('#btn-finish-situational').onclick = async () => {
-          const freshScenarios = await Api.situationalScenarios();
-          renderSituationalView(mount, freshScenarios);
-        };
+        <div class="grove-actions">
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="situ-prev" ${state.qIndex === 0 ? 'disabled' : ''}>Back</button>
+          ${state.qIndex < total - 1
+            ? `<button type="button" class="ui-btn" id="situ-next" ${state.selected === -1 ? 'disabled' : ''}>Next ${lucide('arrow-right', 16)}</button>`
+            : `<button type="button" class="ui-btn" id="situ-submit" ${state.selected === -1 || state.sending ? 'disabled' : ''}>${state.sending ? 'Submitting…' : `Submit roleplay ${lucide('arrow-right', 16)}`}</button>`}
+        </div>
+      </div>`;
 
-      } catch (err) {
-        apiError(err);
-      } finally {
-        submitBtn.disabled = false;
+    activeArea.querySelectorAll('[data-answer]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        state.selected = Number(btn.getAttribute('data-answer'));
+        renderQuestion();
+      });
+    });
+    $('#situ-prev')?.addEventListener('click', () => {
+      if (state.qIndex > 0) {
+        state.answers[state.qIndex] = state.selected;
+        state.qIndex -= 1;
+        state.selected = state.answers[state.qIndex];
+        renderQuestion();
       }
-    };
+    });
+    $('#situ-next')?.addEventListener('click', () => {
+      state.answers[state.qIndex] = state.selected;
+      state.qIndex += 1;
+      state.selected = state.answers[state.qIndex];
+      renderQuestion();
+    });
+    $('#situ-submit')?.addEventListener('click', () => {
+      state.answers[state.qIndex] = state.selected;
+      submitRoleplay();
+    });
+    $('#situ-retry-submit')?.addEventListener('click', () => submitRoleplay());
+  };
 
+  const submitRoleplay = async () => {
+    if (state.sending) return;
+    if (state.answers.some((a) => a === -1)) {
+      const missing = state.answers.findIndex((a) => a === -1);
+      toast(`Answer roleplay question ${missing + 1} first`, 'amber');
+      state.qIndex = missing;
+      state.selected = -1;
+      renderQuestion();
+      return;
+    }
+    state.sending = true;
+    state.error = null;
+    state.abort = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    renderQuestion();
+
+    try {
+      const res = await Api.submitSituational(
+        state.scenario._id,
+        state.answers,
+        state.abort ? { signal: state.abort.signal } : undefined
+      );
+      state.result = res;
+      state.view = 'result';
+      state.sending = false;
+      state.abort = null;
+      if (res.xpEarned > 0) {
+        toast(`+${res.xpEarned} XP`, 'sprout');
+        if (typeof addStudentXP === 'function') addStudentXP(res.xpEarned);
+      }
+      render();
+    } catch (err) {
+      if (err && err.name === 'AbortError') return;
+      state.sending = false;
+      state.abort = null;
+      state.error = err;
+      renderQuestion(); // answers are preserved
+    }
+  };
+
+  /* ------------------------------ result ----------------------------- */
+  const renderResult = () => {
+    const r = state.result;
+    const sc = state.scenario;
+    const passed = Number(r.score) >= 50;
+    activeArea.innerHTML = `
+      <div class="situ-wrap">
+        <div class="situ-result-mascot" aria-hidden="true">${Ignis.render(passed ? 'cheering' : 'encouraging', 104)}</div>
+        ${PracticeUI.result({
+          score: r.score,
+          passed,
+          title: passed ? 'Roleplay complete' : 'Good practice run',
+          subtitle: `${r.correctCount} of ${r.totalQuestions} answers correct · ${r.message || ''}`,
+          actions: `
+            <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="situ-retry">Try again</button>
+            <button type="button" class="ui-btn ui-btn--sm" id="situ-next">Back to situations ${lucide('arrow-right', 16)}</button>`,
+        })}
+        <section class="situ-section">
+          <h3 class="situ-section__title">${lucide('check', 18)} Answer feedback</h3>
+          <div class="situ-feedback">
+            ${(r.evaluatedAnswers || []).map((ans, idx) => {
+              const q = sc.interactivePrompts[idx];
+              return `
+                <div class="situ-fb ${ans.isCorrect ? 'is-ok' : 'is-bad'}">
+                  <div class="situ-fb__head">
+                    <b>${ans.isCorrect ? 'Correct' : 'Needs improvement'}</b>
+                    <span>Q${idx + 1}: ${esc(q.prompt)}</span>
+                  </div>
+                  <div class="situ-fb__answers">
+                    Your answer: <b>${esc(q.options[ans.selectedOption])}</b>
+                    ${!ans.isCorrect ? ` · Recommended: <b class="is-ok-text">${esc(q.options[ans.correctAnswer])}</b>` : ''}
+                  </div>
+                  <div class="situ-fb__explain">${esc(ans.explanation)}</div>
+                </div>`;
+            }).join('')}
+          </div>
+        </section>
+      </div>`;
+
+    $('#situ-retry')?.addEventListener('click', () => {
+      state.view = 'question';
+      state.qIndex = 0;
+      state.selected = -1;
+      state.answers = new Array(sc.interactivePrompts.length).fill(-1);
+      state.result = null;
+      render();
+    });
+    $('#situ-next')?.addEventListener('click', async () => {
+      const fresh = await Api.situationalScenarios().catch(() => scenarios);
+      backToGrid();
+      renderSituationalView(mount, fresh);
+    });
+  };
+
+  render();
+  try {
+    state.scenario = await Api.getSituationalScenario(scenarioId);
+    state.answers = new Array(state.scenario.interactivePrompts.length).fill(-1);
+    state.view = 'learn';
+    render();
   } catch (err) {
-    apiError(err);
+    state.error = err;
+    state.view = 'error';
+    render();
   }
 }
 

@@ -9,7 +9,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Region | Module | Route | One-task flow | States | Lucide icons | No emojis | Overall |
 |---|---|---|---|---|---|---|---|
 | Speak | Read aloud (Speaking Volcano) | `read-aloud` | Done | Done | Done | Done | **Done** |
-| Speak | Everyday conversations (Conversation Village) | `situational` | Not started | Partial (empty/error/result) | Not started | Partial (section is emoji-free) | **Not started** |
+| Speak | Everyday conversations (Conversation Village) | `situational` | Partial (choose → phrases → one prompt per screen → result → next) | Partial (loading/empty/error+retry/result; Ignis thinking on submit; mic states on the speaking card) | Done for the module screens (Lucide only) | Done for the module screens | **Partial** |
 | Speak | Communication simulator | `simulator` | Partial (one turn per screen, hint drawer, per-turn feedback, report with next step) | Partial (loading/empty/error + AI thinking + all mic states + result) | Done (0 legacy icons in this file) | Done (0 in this file) | **Partial** |
 | Speak | Public speaking (World Stage) | `world-stage` | Not started | Partial (load/empty/error/result) | Not started (36 legacy icons) | Not started (4) | **Not started** |
 | Build | Grammar | `grammar` | Partial (progress dots, per-question server-locked instant feedback, result summary; explanation now shown after each check) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
@@ -22,7 +22,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Listen/read | Discover Realm | `discover` | Not started | Done (load/empty/error) | Not started (6 legacy icons) | Partial (feed 0; booster 5; admin 2) | **Not started** |
 | Listen/read | Stories | `story` | Not started | Partial (error/result) | Not started | Not started (7) | **Not started** |
 
-Summary: **2 done · 3 partial · 8 not started** of 13 modules.
+Summary: **2 done · 4 partial · 7 not started** of 13 modules.
 Together and Prove were not started, per instruction.
 
 ## Corrections (2026-12-23)
@@ -92,5 +92,23 @@ turn is aborted, the mic released and the timer stopped when leaving the screen
 (`SimulatorCleanup` from `setView`); AI/seed text is stripped of emoji before display.
 
 Still not done: many inline styles remain in this file; a full keyboard-only walkthrough and a real
-microphone were not available. Contrast measured on the hub and report: 6.19�16.61 (light),
-3.99�16.52 (dark) ? one failure (`.sim-env-subtitle` 3.99) fixed to `var(--color-text-muted)`.
+microphone were not available. Contrast measured on the hub and report: 6.1916.61 (light),
+3.9916.52 (dark) ? one failure (`.sim-env-subtitle` 3.99) fixed to `var(--color-text-muted)`.
+
+## Everyday conversations pass (2026-12-23)
+
+Features preserved: scenario list (category, level, best score, phrase/prompt counts, context); situation card;
+key phrases with speaker, audio, explanation and pro tips; roleplay prompts with options; submit scoring;
+per-answer feedback with the recommended answer; retry; back to scenarios.
+
+Changed: Lucide icons only for the module screens; no emoji (the old ??/??/?/? text is gone); shared TurnUI
+(thinking row, retry panel, mic mount, composer) also used by the Simulator; one prompt per screen with
+progress dots; mic speaking practice on the phrase card with MicUI states; Ignis thinking while the
+submit runs; the answers are kept when the submit fails and a Retry action resubmits them; leaving the
+screen aborts the request and releases the mic (`SituationalCleanup` from `setView`); no double submits.
+
+Forced-failure check (browser, API stubbed to reject once): error panel appears, the selected answer is
+kept, Retry succeeds after the stub is removed. The same check passes for the Simulator turn.
+
+Widths 360/390/768/1440 in both themes: no horizontal overflow. Contrast: light 5.78-16.61,
+dark 6.58-15.05 (all >= 4.5).

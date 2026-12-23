@@ -45,7 +45,7 @@ Roles: Advanced student for 1–24; teacher for 25–27; admin for 28–30.
 
 Both themes spot-checked (`light` + `dark`): shell surfaces follow the tokens in both.
 
-## Phase 3 (map home, navigation, direction change) � 2026-12-22
+## Phase 3 (map home, navigation, direction change)  2026-12-22
 
 All 30 views re-checked at 360x800 and 1440x900: **? no horizontal overflow, content rendered**.
 Student views checked on the Advanced student; staff views on teacher/admin accounts.
@@ -53,7 +53,7 @@ Student views checked on the Advanced student; staff views on teacher/admin acco
 `map` is included in the student run (replacing dashboard) and verified separately at
 360/390/768/1440 in both themes: no overflow, nav fixed at the bottom <=860px, static at 1440.
 
-## Steps 1-3 (Speak / Build / Listen-read pass) � 2026-12-23
+## Steps 1-3 (Speak / Build / Listen-read pass)  2026-12-23
 
 All 30 views re-checked at 360 and 1440 (student on the Advanced account, staff on teacher/admin): **no horizontal overflow**.
 Changed screens (map, read-aloud, grammar, reading) also checked at 390 and 768 in both themes: no overflow.
