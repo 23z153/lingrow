@@ -44,6 +44,16 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     return d.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
   }
 
+  function greeting() {
+    const hour = new Date().getHours();
+    return hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening';
+  }
+
+  function firstName() {
+    const name = (typeof S !== 'undefined' && S.user && S.user.name) || 'learner';
+    return String(name).trim().split(/\s+/)[0] || 'learner';
+  }
+
   function moduleRegionKey(id) {
     const route = id.startsWith('peer') ? 'peer' : id;
     for (const region of REGIONS) {
@@ -102,28 +112,45 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       goalLoaded: false,
       examsLoaded: false,
       dailyLoaded: false,
+      overviewLoaded: false,
+      activityLoaded: false,
+      weakLoaded: false,
       scrolledToCurrent: false,
       dc: { assignment: null, mode: 'closed', wordIdx: 0, answers: [], result: null, busy: false },
     };
 
     mount.innerHTML = `
-      <div class="map-home">
-        <div class="view-page-head">
-          <h1 class="view-page-head__title">Dragon Kingdom</h1>
-          <p class="view-page-head__sub">Your learning path</p>
-        </div>
-        <div id="map-top"></div>
-        <div class="map-toolbar">
-          <div class="map-search">
-            ${icon('search', 18)}
-            <input class="grove-input" id="map-search-input" type="search" placeholder="Search modules…" aria-label="Search modules" autocomplete="off">
+      <div class="map-home home">
+        <div class="home__main">
+          <header class="home__greeting">
+            <h1 class="home__title">${safe(greeting())}, ${safe(firstName())}</h1>
+            <p class="home__sub">Your Dragon Academy path</p>
+          </header>
+
+          <div id="home-hero"></div>
+          <div id="map-top"></div>
+          <div id="home-keep"></div>
+          <div id="home-recents"></div>
+
+          <div class="map-toolbar">
+            <div class="map-search">
+              ${icon('search', 18)}
+              <input class="grove-input" id="map-search-input" type="search" placeholder="Search modules…" aria-label="Search modules" autocomplete="off">
+            </div>
+            <div class="grove-seg" role="group" aria-label="View mode">
+              <button type="button" data-map-mode="path" aria-pressed="${state.mode === 'path'}">Path</button>
+              <button type="button" data-map-mode="list" aria-pressed="${state.mode === 'list'}">List</button>
+            </div>
           </div>
-          <div class="grove-seg" role="group" aria-label="View mode">
-            <button type="button" data-map-mode="path" aria-pressed="${state.mode === 'path'}">Path</button>
-            <button type="button" data-map-mode="list" aria-pressed="${state.mode === 'list'}">List</button>
-          </div>
+          <div id="map-content"></div>
         </div>
-        <div id="map-content"></div>
+
+        <aside class="home__rail" aria-label="Today at a glance">
+          <div id="home-ring"></div>
+          <div id="home-stats"></div>
+          <div id="home-week"></div>
+          <div id="home-words"></div>
+        </aside>
       </div>`;
 
     const top = mount.querySelector('#map-top');
@@ -131,6 +158,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     // Bind to the map root (recreated each render), not the persistent mount,
     // so listeners never stack when the map is opened again.
     const root = mount.querySelector('.map-home');
+    const q = (sel) => mount.querySelector(sel);
 
     /* ------------------------------ data ------------------------------ */
     const load = async () => {
@@ -138,19 +166,22 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       state.goalLoaded = false;
       state.examsLoaded = false;
       state.dailyLoaded = false;
-      renderTop();
+      state.overviewLoaded = false;
+      state.activityLoaded = false;
+      state.weakLoaded = false;
+      renderAll();
 
       const overviewP = Api.dashboardOverview()
-        .then((r) => { state.overview = r; })
+        .then((r) => { state.overview = r; state.overviewLoaded = true; })
         .catch(() => { state.errors.overview = true; });
       const activityP = Api.dashboardActivity()
-        .then((r) => { state.activity = r; })
+        .then((r) => { state.activity = r; state.activityLoaded = true; })
         .catch(() => { state.errors.activity = true; });
       const dailyP = Api.dailyChallengeToday()
         .then((r) => { state.daily = r; state.dc.assignment = r?.assignment || null; })
         .catch(() => { state.errors.daily = true; });
       const weakP = Api.getWeakWordsDaily()
-        .then((r) => { state.weak = r; })
+        .then((r) => { state.weak = r; state.weakLoaded = true; })
         .catch(() => { state.errors.weak = true; });
       const examsP = Api.myExams()
         .then((r) => { state.exams = Array.isArray(r?.exams) ? r.exams : []; })
@@ -159,16 +190,16 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       // Each widget paints as soon as its own data is ready.
       await dailyP;
       state.dailyLoaded = true;
-      renderTop();
+      renderAll();
 
       await Promise.allSettled([overviewP, activityP, weakP]);
       state.goalLoaded = true;
       state.errors.goal = Boolean(state.errors.overview && state.errors.weak && state.errors.daily);
-      renderTop();
+      renderAll();
 
       await examsP;
       state.examsLoaded = true;
-      renderTop();
+      renderAll();
     };
 
     function widgetLoadingHtml(label) {
@@ -184,22 +215,29 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     }
 
     /* ----------------------------- widgets ---------------------------- */
-    function continueCard() {
+    function heroHtml() {
       const id = continueTarget();
       const meta = LinGrowShell.moduleMeta(id);
+      const region = REGIONS.find((r) => r.key === moduleRegionKey(id));
+      const userLevel = getStudentLevel(S.user);
+      const counts = region ? LinGrowShell.regionOpenCount(region, userLevel) : { open: 0, total: 0 };
+      const pct = counts.total ? Math.round((counts.open / counts.total) * 100) : 0;
       return `
-        <div class="map-continue">
-          <div class="map-continue__text">
-            <div class="map-continue__label">Continue where you left off</div>
-            <div class="map-continue__title">${safe(meta.plain)}${meta.fantasy ? `<span class="map-continue__fantasy"> · ${safe(meta.fantasy)}</span>` : ''}</div>
+        <section class="home-hero" aria-labelledby="home-hero-title">
+          <div class="home-hero__body">
+            <div class="home-hero__eyebrow">${icon('play', 14)} Continue learning</div>
+            <h2 class="home-hero__title" id="home-hero-title">${safe(meta.plain)}</h2>
+            <p class="home-hero__meta">${safe(region ? region.name : 'Dragon Academy')}${meta.fantasy ? ` &middot; ${safe(meta.fantasy)}` : ''} &middot; ${counts.open} of ${counts.total} modules open</p>
+            <div class="ui-progress home-hero__bar" role="progressbar" aria-label="Modules open in ${safe(region ? region.name : 'the academy')}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+              <div class="ui-progress__fill" style="--pct: ${pct}"></div>
+            </div>
+            <button type="button" class="ui-btn home-hero__btn" data-map-continue="${safe(id)}">Continue</button>
           </div>
-          <button type="button" class="ui-btn" data-map-continue="${safe(id)}">
-            ${icon('play', 18)} Continue
-          </button>
-        </div>`;
+          <div class="home-hero__ignis" aria-hidden="true">${Ignis.render('idle', 132)}</div>
+        </section>`;
     }
 
-    function dailyGoalHtml() {
+    function todayGoalSteps() {
       const assignment = state.dc.assignment;
       const prog = assignment?.progress || {};
       const weakDone = Number(state.weak?.wordsLearntToday || 0) >= Number(state.weak?.dailyGoal || 5);
@@ -231,12 +269,17 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
           icon: 'flame',
         });
       }
+      return steps;
+    }
+
+    function dailyGoalHtml() {
+      const steps = todayGoalSteps();
       const doneCount = steps.filter((s) => s.done).length;
 
       return `
         <section class="map-widget" aria-labelledby="map-goal-title">
           <div class="map-widget__head">
-            <h2 class="map-widget__title" id="map-goal-title">${icon('activity', 18)} Today's goal</h2>
+            <h2 class="map-widget__title" id="map-goal-title">${icon('activity', 18)} Today's quest</h2>
             ${steps.length ? `<span class="map-widget__meta">${doneCount} of ${steps.length} done</span>` : ''}
           </div>
           ${steps.length ? `<ol class="map-goal">
@@ -372,6 +415,93 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
         </section>`;
     }
 
+    function ringHtml(steps) {
+      if (!steps.length) return '';
+      const done = steps.filter((s) => s.done).length;
+      const pct = Math.round((done / steps.length) * 100);
+      return `
+        <section class="home-card home-ring" aria-labelledby="home-ring-title">
+          <h2 class="home-card__title" id="home-ring-title">Today's goal</h2>
+          <div class="home-ring__row">
+            <div class="ui-progress--ring" style="--pct: ${pct}" role="img" aria-label="Daily goal: ${done} of ${steps.length} done">
+              <span class="ui-progress__value">${pct}%</span>
+            </div>
+            <div class="home-ring__text"><b>${done} of ${steps.length}</b><span>steps done today</span></div>
+          </div>
+        </section>`;
+    }
+
+    function statsHtml() {
+      const o = state.overview;
+      if (!o) return '';
+      const streaks = o.streaks || {};
+      const level = o.levelProgress || {};
+      return `
+        <section class="home-card" aria-labelledby="home-stats-title">
+          <h2 class="home-card__title" id="home-stats-title">Your progress</h2>
+          <div class="home-stats">
+            <div class="home-stat">
+              <span class="home-stat__icon home-stat__icon--streak" aria-hidden="true">${icon('flame', 18)}</span>
+              <span class="home-stat__value num">${streaks.currentStreak || 0}<small> days</small></span>
+              <span class="home-stat__label">Streak &middot; best ${streaks.longestStreak || 0}</span>
+            </div>
+            <div class="home-stat">
+              <span class="home-stat__icon home-stat__icon--xp" aria-hidden="true">${icon('zap', 18)}</span>
+              <span class="home-stat__value num">${Number(o.xp || 0).toLocaleString()}<small> XP</small></span>
+              <span class="home-stat__label">Total XP</span>
+            </div>
+            <div class="home-stat">
+              <span class="home-stat__icon" aria-hidden="true">${icon('shield', 18)}</span>
+              <span class="home-stat__value">${safe(level.level || 'Beginner')}</span>
+              <span class="home-stat__label">${safe(level.tierTitle || 'Learner rank')}</span>
+            </div>
+          </div>
+        </section>`;
+    }
+
+    function weekHtml() {
+      const cal = state.activity;
+      if (!cal || !Array.isArray(cal.days)) return '';
+      const past = cal.days.filter((d) => !d.isFuture).slice(-7);
+      if (!past.length) return '';
+      const values = past.map((d) => Number(d.xpEarned || d.totalActivities || 0));
+      const max = Math.max(1, ...values);
+      const totalXp = past.reduce((n, d) => n + Number(d.xpEarned || 0), 0);
+      const activeDays = past.filter((d) => d.totalActivities > 0).length;
+      const dayLabel = (dateStr) => new Date(`${dateStr}T00:00:00`).toLocaleDateString(undefined, { weekday: 'narrow' });
+      return `
+        <section class="home-card" aria-labelledby="home-week-title">
+          <h2 class="home-card__title" id="home-week-title">This week</h2>
+          <div class="home-week" role="img" aria-label="${activeDays} active days and ${totalXp} XP in the last ${past.length} days">
+            ${past.map((d, i) => {
+              const h = Math.round((values[i] / max) * 100);
+              return `<div class="home-week__col">
+                <span class="home-week__bar" style="--h: ${h}"></span>
+                <span class="home-week__day">${dayLabel(d.dateStr)}</span>
+              </div>`;
+            }).join('')}
+          </div>
+          <p class="home-card__note">${activeDays} active days &middot; ${totalXp} XP in the last ${past.length} days</p>
+        </section>`;
+    }
+
+    function wordsHtml() {
+      const words = state.overview?.recentlyMasteredVocabulary || [];
+      if (!words.length) return '';
+      return `
+        <section class="home-card" aria-labelledby="home-words-title">
+          <h2 class="home-card__title" id="home-words-title">Recently mastered</h2>
+          <div class="home-words">
+            ${words.slice(0, 8).map((w) => `<span class="home-word" title="${safe(w.source || '')}">${safe(w.word)}</span>`).join('')}
+          </div>
+        </section>`;
+    }
+
+    function renderHero() {
+      const host = q('#home-hero');
+      if (host) host.innerHTML = heroHtml();
+    }
+
     function renderTop() {
       if (!top) return;
       const goal = state.errors.goal
@@ -383,7 +513,119 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       const daily = state.errors.daily
         ? widgetErrorHtml('We could not load the vocabulary challenge.')
         : state.dailyLoaded ? dailyChallengeHtml() : widgetLoadingHtml('Loading the vocabulary challenge…');
-      top.innerHTML = `${continueCard()}${goal}${exams}${daily}`;
+      top.innerHTML = `${goal}${exams}${daily}`;
+    }
+
+    function renderRail() {
+      const ring = q('#home-ring');
+      if (ring) {
+        ring.innerHTML = state.errors.goal
+          ? widgetErrorHtml('We could not load your goal.')
+          : state.goalLoaded ? ringHtml(todayGoalSteps()) : widgetLoadingHtml('Loading today…');
+      }
+      const stats = q('#home-stats');
+      if (stats) {
+        stats.innerHTML = state.errors.overview
+          ? widgetErrorHtml('We could not load your progress.')
+          : state.overviewLoaded ? statsHtml() : widgetLoadingHtml('Loading your progress…');
+      }
+      const week = q('#home-week');
+      if (week) {
+        week.innerHTML = state.errors.activity
+          ? widgetErrorHtml('We could not load this week.')
+          : state.activityLoaded ? weekHtml() : widgetLoadingHtml('Loading this week…');
+      }
+      const words = q('#home-words');
+      if (words) words.innerHTML = state.overviewLoaded ? wordsHtml() : '';
+    }
+
+    function keepPractisingHtml() {
+      const userLevel = getStudentLevel(S.user);
+      const cont = moduleRegionKey(continueTarget());
+      const ordered = [...REGIONS].sort((a, b) => (a.key === cont ? -1 : b.key === cont ? 1 : 0));
+      return `
+        <section aria-labelledby="home-keep-title">
+          <div class="home-section-head">
+            <h2 class="home-section-title" id="home-keep-title">Keep practising</h2>
+            <button type="button" class="ui-btn ui-btn--ghost ui-btn--sm" data-map-kingdoms>All regions ${icon('arrow-right', 16)}</button>
+          </div>
+          <div class="home-keep">
+            ${ordered.slice(0, 4).map((r) => {
+              const { open, total } = LinGrowShell.regionOpenCount(r, userLevel);
+              const pct = total ? Math.round((open / total) * 100) : 0;
+              return `
+                <button type="button" class="home-keep__card" data-region="${r.key}">
+                  <span class="home-keep__icon" aria-hidden="true">${icon(r.icon, 20)}</span>
+                  <span class="home-keep__name">${safe(r.name)}</span>
+                  <span class="home-keep__meta">${open} of ${total} modules open</span>
+                  <span class="ui-progress home-keep__bar" aria-hidden="true"><span class="ui-progress__fill" style="--pct: ${pct}"></span></span>
+                </button>`;
+            }).join('')}
+          </div>
+        </section>`;
+    }
+
+    function recommendationsHtml() {
+      const items = [];
+      if (state.weak && !state.errors.weak) {
+        items.push({ id: 'weakwords', icon: 'target', title: 'Weak words review', meta: `${state.weak.wordsLearntToday || 0} of ${state.weak.dailyGoal || 5} done today`, action: 'Review' });
+      }
+      const contId = continueTarget();
+      const meta = LinGrowShell.moduleMeta(contId);
+      items.push({ id: contId, icon: meta.icon || 'book-open', title: meta.plain, meta: meta.fantasy || 'Continue your current realm', action: 'Open', module: true });
+      return `
+        <section aria-labelledby="home-rec-title">
+          <h2 class="home-section-title" id="home-rec-title">Recommended for you</h2>
+          <div class="home-rec">
+            ${items.slice(0, 2).map((it) => `
+              <button type="button" class="ui-card home-rec__card" ${it.module ? `data-map-continue="${safe(it.id)}"` : `data-rec="${safe(it.id)}"`}>
+                <span class="home-rec__icon" aria-hidden="true">${icon(it.icon, 20)}</span>
+                <span class="home-rec__body">
+                  <span class="home-rec__title">${safe(it.title)}</span>
+                  <span class="home-rec__meta">${safe(it.meta)}</span>
+                </span>
+                <span class="home-rec__action">${safe(it.action)} ${icon('chevron-right', 16)}</span>
+              </button>`).join('')}
+          </div>
+        </section>`;
+    }
+
+    function activityIcon(type) {
+      const map = { grammar: 'book-open', read_aloud: 'mic', vocabulary: 'book-text', listening: 'headphones', speaking: 'mic', daily_challenge: 'target' };
+      return map[type] || 'activity';
+    }
+
+    function recentHtml() {
+      const items = (state.overview?.recentActivity || []).slice(0, 3);
+      if (!items.length) return '';
+      return `
+        <section aria-labelledby="home-recent-title">
+          <h2 class="home-section-title" id="home-recent-title">Recent activity</h2>
+          <ul class="home-recent">
+            ${items.map((a) => `
+              <li class="home-recent__item">
+                <span class="home-recent__icon" aria-hidden="true">${icon(activityIcon(a.type), 18)}</span>
+                <span class="home-recent__body">
+                  <span class="home-recent__title">${safe(a.title || 'Activity')}</span>
+                  <span class="home-recent__meta">${safe(timeAgo(a.at))}${a.xpEarned ? ` &middot; +${a.xpEarned} XP` : ''}</span>
+                </span>
+              </li>`).join('')}
+          </ul>
+        </section>`;
+    }
+
+    function renderExtras() {
+      const keep = q('#home-keep');
+      if (keep) keep.innerHTML = state.overviewLoaded || state.weakLoaded ? `${recommendationsHtml()}${keepPractisingHtml()}` : '';
+      const recents = q('#home-recents');
+      if (recents) recents.innerHTML = state.overviewLoaded ? recentHtml() : '';
+    }
+
+    function renderAll() {
+      renderHero();
+      renderTop();
+      renderRail();
+      renderExtras();
     }
 
     /* ------------------------------ path ------------------------------ */
@@ -518,6 +760,17 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       const continueBtn = e.target.closest('[data-map-continue]');
       if (continueBtn) {
         openModuleById(continueBtn.getAttribute('data-map-continue'));
+        return;
+      }
+
+      if (e.target.closest('[data-map-kingdoms]')) {
+        setView('kingdoms');
+        return;
+      }
+
+      const recBtn = e.target.closest('[data-rec]');
+      if (recBtn) {
+        setView(recBtn.getAttribute('data-rec'));
         return;
       }
 

@@ -33,11 +33,13 @@ scroll, no console errors). Lowest text contrast on the design-system pairs:
 - [x] Map: Continue, daily goal, exams, five regions, search, Path/List memory, lock sheet, per-widget loading/error
 - [x] Kingdoms: region title, real progress, ordered modules, plain name first, state, locks visible
 - [x] Login: centered form, labels, autocomplete, show password, caps lock, inline errors
+- [x] Home dashboard: midnight hero, today's goal ring, progress stats, week chart, mastered words, recommendations, recent activity
 - [ ] Approval received
 
 Notes: no horizontal scroll at 360/390/768/1024/1440 in light and dark.
 Lowest text contrast: map 4.57 light / 5.39 dark, kingdoms 5.23 / 4.98,
-login 5.78 / 5.47.
+login 5.78 / 5.47, home 5.78 / 4.98. Phone order: hero, goal ring, progress,
+quest, recommendations, recent activity, then the path.
 
 ## Phase 3 — Existing modules
 ### Speak
