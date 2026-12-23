@@ -257,9 +257,6 @@ function openSheet({ title, body = '', actions = [] } = {}) {
     actionsWrap.appendChild(btn);
   });
 
-  overlay.addEventListener('click', (e) => {
-    if (e.target === overlay) close();
-  });
   document.addEventListener('keydown', onKey, true);
   document.body.appendChild(overlay);
   document.body.style.overflow = 'hidden';

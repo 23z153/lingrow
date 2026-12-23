@@ -11,7 +11,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Speak | Read aloud (Speaking Volcano) | `read-aloud` | Done | Done | Done | Done | **Done** |
 | Speak | Everyday conversations (Conversation Village) | `situational` | Partial (choose → phrases → one prompt per screen → result → next) | Partial (loading/empty/error+retry/result; Ignis thinking on submit; mic states on the speaking card) | Done for the module screens (Lucide only) | Done for the module screens | **Partial** |
 | Speak | Communication simulator | `simulator` | Partial (one turn per screen, hint drawer, per-turn feedback, report with next step) | Partial (loading/empty/error + AI thinking + all mic states + result) | Done (0 legacy icons in this file) | Done (0 in this file) | **Partial** |
-| Speak | Public speaking (World Stage) | `world-stage` | Not started | Partial (load/empty/error/result) | Not started (36 legacy icons) | Not started (4) | **Not started** |
+| Speak | Public speaking (World Stage) | `world-stage` | Done (hub → setup → prepare → stage → processing → report) | Done (loading/error, mic states, end failure + retry, slow message) | Done (0 legacy icons) | Done (0) | **Done** |
 | Build | Grammar | `grammar` | Partial (progress dots, per-question server-locked instant feedback, result summary; explanation now shown after each check) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
 | Build | Vocabulary | `vocabulary` | Not started | Partial (empty/error/result) | Not started | Not started (24) | **Not started** |
 | Build | Whispering Grove | `idioms` | Done (4-stage) | Done (load/error/result, empty state) | Done | **Done (0)** | **Done** |
@@ -22,7 +22,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Listen/read | Discover Realm | `discover` | Not started | Done (load/empty/error) | Not started (6 legacy icons) | Partial (feed 0; booster 5; admin 2) | **Not started** |
 | Listen/read | Stories | `story` | Not started | Partial (error/result) | Not started | Not started (7) | **Not started** |
 
-Summary: **2 done · 4 partial · 7 not started** of 13 modules.
+Summary: **3 done · 4 partial · 6 not started** of 13 modules.
 Together and Prove were not started, per instruction.
 
 ## Corrections (2026-12-23)
@@ -69,7 +69,7 @@ All measured text now meets 4.5:1. The reading controls previously failed
 
 ## Not done in this pass (remaining work)
 
-- Speak: Conversation Village, Simulator, World Stage (mic states + emoji/icon
+- Speak: Conversation Village, Simulator (mic states + emoji/icon
   cleanup + one-task wrappers).
 - Build: Vocabulary, Weak Words, Lessons (and Grammar's remaining emoji/icons).
 - Listen/read: Listening, Discover, Stories (and Reading's remaining emoji).
@@ -112,3 +112,32 @@ kept, Retry succeeds after the stub is removed. The same check passes for the Si
 
 Widths 360/390/768/1440 in both themes: no horizontal overflow. Contrast: light 5.78-16.61,
 dark 6.58-15.05 (all >= 4.5).
+
+## World Stage pass (2026-12-23)
+
+Features preserved: hub stats and speaking level; 5 stages with atmosphere/badges/topics;
+history with report replay; setup (topic + suggested topics, speaking mode, difficulty,
+audience size, time limit, voice/typing, feedback timing); prepare countdown with skip;
+live stage (timer with auto-finish, pause, exit, audience and sentiment, pace pill, live
+transcript, mic + real-volume waveform, typing fallback, floor question with text-to-speech
+and an answer box); processing; report (overall score, grade, audience approval, the same
+8 weighted dimensions, delivery metrics, strengths, priority improvement, every improvement
+note, grammar corrections, vocabulary upgrades, progress + exercises, full transcript with
+listen); try again and next.
+
+Changed: 108 → 2 inline styles (both runtime `--pct` values); 36 → 0 legacy icons;
+4 → 0 emojis; Ignis thinking/cheering/encouraging; MicUI states with the exact recovery
+wording and a real-volume waveform; one confirmation sheet for Stop and Exit; a double
+Stop opens one sheet; the transcript and the last unsent segment are kept on failure with
+Retry; the end-scoring call can be retried without losing the transcript; a slow message
+appears after 10 seconds; the mic, timer, speech playback and pending responses are
+released when leaving the screen (`WorldStageCleanup` from `setView`).
+
+Verified in the browser: full flow to a real report; mic denied then allowed; 4s of silence
+→ retry message; leaving while recording releases the mic; forced end failure → Retry →
+report; long transcript at 360px wraps and scrolls without sideways scroll; widths
+360/390/768/1024/1440 both themes with no overflow. Contrast: hub 5.02 (light) / 5.39 (dark),
+setup 6.19, live 4.81 / 4.81, report 5.78 / 6.23 - no failures.
+
+Not verified: a real physical microphone, a screen reader, and real 200% browser zoom
+(width checks emulate the reduced viewport).

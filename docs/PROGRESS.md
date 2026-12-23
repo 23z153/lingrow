@@ -41,10 +41,10 @@ login 5.78 / 5.47.
 
 ## Phase 3 — Existing modules
 ### Speak
-- [ ] Read aloud
+- [x] Read aloud
 - [ ] Everyday conversations
 - [ ] Simulator (tokens + regression check)
-- [ ] World Stage
+- [x] World Stage
 ### Build
 - [ ] Grammar (locked instant feedback, remove leftover icons/emojis)
 - [ ] Vocabulary
