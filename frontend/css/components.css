@@ -311,6 +311,7 @@
 .ui-input[aria-invalid="true"], .ui-textarea[aria-invalid="true"] { border-color: var(--color-error); }
 .ui-input:disabled, .ui-textarea:disabled { background: var(--color-surface-2); color: var(--color-text-muted); cursor: not-allowed; }
 .ui-hint { font-size: var(--text-14); color: var(--color-text-muted); }
+.ui-hint[hidden], .ui-error-text[hidden] { display: none; }
 .ui-counter { font-size: var(--text-14); color: var(--color-text-muted); text-align: right; font-variant-numeric: tabular-nums; }
 .ui-counter.is-near-limit { color: var(--color-error-text); font-weight: 700; }
 .ui-error-text { display: flex; align-items: center; gap: var(--space-1); font-size: var(--text-14); font-weight: 700; color: var(--color-error-text); }

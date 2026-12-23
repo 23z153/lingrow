@@ -127,83 +127,139 @@ function renderLogin(){
   const loginNoticeHTML = S.loginNotice ? `<div class="error-box" role="status">${esc(S.loginNotice)}</div>` : '';
   S.loginNotice = null;
   root.innerHTML = `
-  <div class="login-wrap">
-    <div class="login-art">
-      <div class="brand">
-        <div class="brand-mark" style="font-size:16px">${lucide('graduation-cap', 20)}</div>
-        <div><div class="brand-name">LinGrow AI</div><div class="brand-sub">English Communication Platform</div></div>
-      </div>
+  <div class="lg-login">
+    <div class="lg-login__brand">
+      <span class="lg-login__mark" aria-hidden="true">${lucide('graduation-cap', 24)}</span>
       <div>
-        <div class="login-tagline">Train Your Mind.<br/>Awaken Your Dragon.<br/>Master English.</div>
-        <div class="login-wave-art" id="login-wave"></div>
-      </div>
-      <div class="login-art-desc" style="font-size:12px;color:var(--cream-faint);line-height:1.6;max-width:320px">
-        An immersive fantasy English-learning universe. Master speaking, vocabulary, listening, and grammar through interactive quests, spaced-repetition drills, and intelligent AI mentorship.
+        <div class="lg-login__name">LinGrow AI</div>
+        <div class="lg-login__tag">English Communication Platform</div>
       </div>
     </div>
-    <div class="login-form-side">
+    <div class="lg-login__card">
+      <h1 class="lg-login__title">Sign in</h1>
+      <p class="lg-login__sub">Continue your Dragon Academy journey.</p>
       <div class="role-tabs" id="role-tabs" role="group" aria-label="Account type">
         ${['student','teacher','admin'].map(r=>`<button type="button" class="role-tab ${r===loginRole?'active':''}" data-role="${r}" aria-pressed="${r===loginRole}">${r[0].toUpperCase()+r.slice(1)}</button>`).join('')}
       </div>
-      <div id="login-error">${loginNoticeHTML}${verifyNoticeHTML}</div>
-      <form id="auth-form" class="col gap-md">
-        <div><label class="field-label">Email Address</label><input type="email" id="f-email" placeholder="you@college.edu" required aria-label="you@college.edu"></div>
-        <div><label class="field-label">Password</label><input type="password" id="f-password" placeholder="••••••••" required aria-label=""></div>
-        <button class="btn btn-primary" type="submit" style="width:100%;margin-top:6px" id="auth-submit">
-          Sign in ${lucide('arrow-right', 18)}
-        </button>
+      <div id="login-error" class="lg-login__notice">${loginNoticeHTML}${verifyNoticeHTML}</div>
+      <form id="auth-form" novalidate>
+        <div class="ui-field">
+          <label class="ui-label" for="f-email">Email address</label>
+          <input class="ui-input" id="f-email" name="email" type="email" autocomplete="email" inputmode="email" spellcheck="false" placeholder="you@college.edu" aria-describedby="f-email-error">
+          <span class="ui-error-text" id="f-email-error" hidden></span>
+        </div>
+        <div class="ui-field">
+          <label class="ui-label" for="f-password">Password</label>
+          <div class="lg-login__pw">
+            <input class="ui-input" id="f-password" name="password" type="password" autocomplete="current-password" aria-describedby="f-password-error caps-lock-warning">
+            <button type="button" class="lg-login__pw-toggle" id="pw-toggle" aria-label="Show password" aria-pressed="false">Show</button>
+          </div>
+          <span class="ui-error-text" id="f-password-error" hidden></span>
+          <span class="ui-hint" id="caps-lock-warning" hidden>Caps Lock is on.</span>
+        </div>
+        <button class="ui-btn ui-btn--block" type="submit" id="auth-submit">Sign in</button>
       </form>
-      <div class="form-switch" style="font-size:12px;color:var(--cream-faint);line-height:1.5;text-align:center">
-        ${ICONS.shield} Institutional Access: Student and teacher accounts are provisioned by your college administrator.
-      </div>
-      <div class="demo-note" style="font-size:12px;line-height:1.6">
-        <b style="color:var(--cream)">Quick Demo Logins</b> (password: <code>password123</code>):<br/>
-        <div style="margin-top:6px;display:flex;flex-wrap:wrap;gap:6px">
-          <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="student.c@lingrow.demo" data-role="student" style="font-size:11px;padding:3px 8px">student.c (Beginner)</button>
-          <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="student2@lingrow.demo" data-role="student" style="font-size:11px;padding:3px 8px">student2 (Intermediate)</button>
-          <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="student@lingrow.demo" data-role="student" style="font-size:11px;padding:3px 8px">student (Advanced)</button>
-          <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="teacher@lingrow.demo" data-role="teacher" style="font-size:11px;padding:3px 8px">teacher</button>
-          <button type="button" class="btn btn-secondary btn-sm demo-fill-btn" data-email="admin@lingrow.demo" data-role="admin" style="font-size:11px;padding:3px 8px">admin</button>
+      <p class="lg-login__hint">Institutional access: student and teacher accounts are provisioned by your college administrator.</p>
+      <div class="lg-login__demo">
+        <div class="lg-login__demo-title">Quick demo logins <span>(password: password123)</span></div>
+        <div class="lg-login__demo-list">
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm demo-fill-btn" data-email="student.c@lingrow.demo" data-role="student">student.c (Beginner)</button>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm demo-fill-btn" data-email="student2@lingrow.demo" data-role="student">student2 (Intermediate)</button>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm demo-fill-btn" data-email="student@lingrow.demo" data-role="student">student (Advanced)</button>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm demo-fill-btn" data-email="teacher@lingrow.demo" data-role="teacher">teacher</button>
+          <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm demo-fill-btn" data-email="admin@lingrow.demo" data-role="admin">admin</button>
         </div>
       </div>
     </div>
   </div>`;
 
-  const waveEl = $('#login-wave');
-  const barCount = window.innerWidth <= 768 ? 16 : 24;
-  for(let i = 0; i < barCount; i++){
-    const pct = 25 + Math.round(Math.abs(Math.sin(i * 0.45)) * 70);
-    waveEl.appendChild(el(`<span style="height:${pct}%;animation-delay:${(i*0.06).toFixed(2)}s"></span>`));
-  }
-
-  const lThemeBtn = $('#login-theme-toggle-btn');
-  if (lThemeBtn) lThemeBtn.onclick = toggleTheme;
   updateThemeIcons();
 
   $all2('#role-tabs .role-tab').forEach(tab=>{
     tab.onclick = ()=>{ loginRole = tab.dataset.role; renderLogin(); };
-  });  $all2('.demo-fill-btn').forEach(btn => {
+  });
+  $all2('.demo-fill-btn').forEach(btn => {
     btn.onclick = () => {
       $('#f-email').value = btn.dataset.email;
       $('#f-password').value = 'password123';
       loginRole = btn.dataset.role;
-      $all2('#role-tabs .role-tab').forEach(t => t.classList.toggle('active', t.dataset.role === loginRole));
+      $all2('#role-tabs .role-tab').forEach(t => {
+        const on = t.dataset.role === loginRole;
+        t.classList.toggle('active', on);
+        t.setAttribute('aria-pressed', String(on));
+      });
+      $('#f-email-error').hidden = true;
+      $('#f-password-error').hidden = true;
+      $('#login-error').innerHTML = '';
     };
   });
+
+  const passwordInput = $('#f-password');
+  const capsWarning = $('#caps-lock-warning');
+  const updateCaps = (e) => {
+    if (capsWarning) capsWarning.hidden = !(e.getModifierState && e.getModifierState('CapsLock'));
+  };
+  passwordInput.addEventListener('keydown', updateCaps);
+  passwordInput.addEventListener('keyup', updateCaps);
+  passwordInput.addEventListener('blur', () => { if (capsWarning) capsWarning.hidden = true; });
+
+  const pwToggle = $('#pw-toggle');
+  pwToggle.onclick = () => {
+    const show = passwordInput.type === 'password';
+    passwordInput.type = show ? 'text' : 'password';
+    pwToggle.textContent = show ? 'Hide' : 'Show';
+    pwToggle.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    pwToggle.setAttribute('aria-pressed', String(show));
+    passwordInput.focus();
+  };
+
+  let submitting = false;
   $('#auth-form').onsubmit = async (e)=>{
     e.preventDefault();
+    if (submitting) return;
+    const emailInput = $('#f-email');
+    const emailError = $('#f-email-error');
+    const passwordError = $('#f-password-error');
+    const errorBox = $('#login-error');
+    emailError.hidden = true;
+    passwordError.hidden = true;
+    errorBox.innerHTML = '';
+    const email = emailInput.value.trim();
+    let firstInvalid = null;
+    if (!email) {
+      emailError.textContent = 'Enter your email address.';
+      emailError.hidden = false;
+      firstInvalid = emailInput;
+    } else if (!/^\S+@\S+\.\S+$/.test(email)) {
+      emailError.textContent = 'Enter a valid email address.';
+      emailError.hidden = false;
+      firstInvalid = emailInput;
+    }
+    if (!passwordInput.value) {
+      passwordError.textContent = 'Enter your password.';
+      passwordError.hidden = false;
+      firstInvalid = firstInvalid || passwordInput;
+    }
+    if (firstInvalid) { firstInvalid.focus(); return; }
+
+    submitting = true;
     const btn = $('#auth-submit');
     if (window.Loader) Loader.button(btn, true, 'Signing in…'); else btn.disabled = true;
-    $('#login-error').innerHTML = '';
     try{
-      const res = await Api.login({ email: $('#f-email').value.trim(), password: $('#f-password').value.trim() });
+      const res = await Api.login({ email, password: passwordInput.value });
       Api.setToken(res.token);
       S.user = res.user;
       enterApp();
-    initGlobalChatbot();
+      initGlobalChatbot();
     } catch(err){
-      $('#login-error').innerHTML = `<div class="error-box">${esc(err.message)}</div>`;
-    } finally { if (window.Loader) Loader.button(btn, false); else btn.disabled = false; }
+      const generic = err && (err.status === 401 || /invalid email or password/i.test(err.message || ''));
+      errorBox.innerHTML = `<div class="ui-feedback ui-feedback--bad" role="alert">${lucide('x', 18)}<span>${esc(generic ? 'Email or password is incorrect.' : (err.message || 'We could not sign you in. Try again.'))}</span></div>`;
+      passwordInput.focus();
+      passwordInput.select();
+    } finally {
+      submitting = false;
+      if (window.Loader) Loader.button(btn, false); else btn.disabled = false;
+    }
   };
 }
 function $all2(sel, root=document){ return [...root.querySelectorAll(sel)]; }
