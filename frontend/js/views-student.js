@@ -4691,34 +4691,7 @@ VIEW_RENDERERS['progress'] = async (mount) => {
 
 /* ---------------------------- GRAMMAR PRACTICE (SEQUENTIAL UNLOCK) ---------------------------- */
 
-const GRAMMAR_CAT_ICONS = {
-  'Sentence Foundations': '🏗️',
-  'Parts of Speech': '🧩',
-  'Nouns': '🏷️',
-  'Pronouns': '👤',
-  'Articles': '📰',
-  'Determiners & Quantifiers': '🔢',
-  'Adjectives': '🎨',
-  'Verbs & Verb Forms': '🏃',
-  'Be, Have & Do': '🔑',
-  'Tenses': '⏳',
-  'Tense Sentence Forms': '🔄',
-  'Subject-Verb Agreement': '⚡',
-  'Questions': '❓',
-  'Negatives': '🚫',
-  'Prepositions': '🎯',
-  'Adverbs': '🚀',
-  'Conjunctions': '🔗',
-  'Sentence Construction': '📐',
-  'Modal Verbs': '💡',
-  'Gerunds & Infinitives': '🌀',
-  'Phrases & Clauses': '📑',
-  'Active & Passive Voice': '🗣️',
-  'Basic Conditionals': '🔀',
-  'Basic Reported Speech': '💬',
-  'Punctuation & Capitalization': '✍️',
-  'Common Beginner Errors': '⚠️',
-};
+const GRAMMAR_LETTERS = ['A', 'B', 'C', 'D'];
 
 VIEW_RENDERERS['grammar'] = async (mount) => {
   let topics = [];
@@ -4767,49 +4740,65 @@ function renderGrammarView(mount, topics, progress) {
 
   const PAGE_SIZE = 10;
   let filterStatus = 'all';
+  let filterLevel = 'all';
   let searchQuery = '';
   let currentPage = mount._grammarPage || 1;
+  const levels = [...new Set(topics.map((t) => t.level).filter(Boolean))];
 
   mount.innerHTML = `
-    <div class="col gap-md">
-      <!-- Sequential Progress Header -->
-      <div class="card" id="grammar-header-card" style="padding:18px 22px;background:var(--color-surface-2);border:1px solid var(--line)">
-        <div class="row gap-sm" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
-          <div class="row gap-xs" style="align-items:center">
-            <span id="grammar-header-count" style="font-size:18px;font-weight:700">${completedCount} / ${totalCount} topics completed</span>
-            <span id="grammar-header-pct" class="pill sprout" style="font-size:11px;font-weight:700">${progressPercent}% Complete</span>
-          </div>
-          <div class="row gap-xs" style="align-items:center">
-            <span class="pill" style="font-size:11.5px;color:var(--cream-dim);border-color:var(--line)">Pass Mark: ${passMark}%</span>
-            <span class="pill voice" style="font-size:11.5px;font-weight:700">+25 XP on first completion</span>
-          </div>
+    <div class="grammar-page">
+      <div class="practice-head">
+        <div class="practice-head__titles">
+          <h1 class="practice-head__title">Grammar</h1>
+          <div class="practice-head__fantasy">Grammar Castle</div>
+          <p class="practice-head__sub">Structured topics, a short lesson, then a 10-question test.</p>
         </div>
-        <div style="height:8px;background:var(--line);border-radius:4px;overflow:hidden;margin-top:12px">
-          <div id="grammar-header-bar" style="width:${progressPercent}%;height:100%;background:var(--gradient-primary);border-radius:4px;transition:width 0.3s ease"></div>
-        </div>
+        <span class="practice-head__icon" aria-hidden="true">${lucide('book-open', 24)}</span>
       </div>
 
-      <!-- Search & Filters Toolbar -->
-      <div class="card col gap-sm" id="grammar-toolbar-card" style="padding:14px 18px;background:var(--color-surface);border:1px solid var(--line);border-radius:14px">
-        <div class="row gap-sm" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
-          <div style="flex:1;min-width:240px;position:relative">
-            <input type="text" id="grammar-search-input" class="input input-sm" placeholder="🔍 Search by topic, rule, or category..." style="width:100%;border-radius:20px;padding:8px 14px;font-size:13px" aria-label="Search grammar topics">
+      <section class="ui-card grammar-progress" id="grammar-header-card" aria-label="Grammar progress">
+        <div class="grammar-progress__head">
+          <div class="grammar-progress__titles">
+            <span class="grammar-progress__count" id="grammar-header-count">${completedCount} / ${totalCount} topics completed</span>
+            <span class="grammar-chip" id="grammar-header-pct">${progressPercent}% complete</span>
           </div>
-          <div class="row gap-xs" style="align-items:center" id="grammar-status-btn-group">
-            <button class="btn btn-xs btn-secondary grammar-status-btn" data-status="all">All Status</button>
-            <button class="btn btn-xs btn-ghost grammar-status-btn" data-status="unlocked">Unlocked</button>
-            <button class="btn btn-xs btn-ghost grammar-status-btn" data-status="completed">Completed</button>
+          <div class="grammar-progress__meta">
+            <span class="grammar-chip">Pass mark ${passMark}%</span>
+            <span class="grammar-chip">+25 XP on first completion</span>
           </div>
         </div>
-        <div class="row" style="justify-content:space-between;align-items:center;font-size:12px;color:var(--cream-faint);margin-top:2px">
+        <div class="ui-progress" role="progressbar" aria-label="Topics completed" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${progressPercent}">
+          <div id="grammar-header-bar" class="ui-progress__fill" style="--pct: ${progressPercent}"></div>
+        </div>
+      </section>
+
+      <section class="ui-card grammar-toolbar" id="grammar-toolbar-card" aria-label="Find a grammar topic">
+        <div class="grammar-toolbar__row">
+          <div class="grammar-search">
+            ${lucide('search', 18)}
+            <label class="sr-only" for="grammar-search-input">Search grammar topics</label>
+            <input type="search" id="grammar-search-input" class="ui-input" placeholder="Search by topic, rule, or category">
+          </div>
+          <div class="grammar-filters">
+            <label class="sr-only" for="grammar-level-filter">Filter by level</label>
+            <select id="grammar-level-filter" class="ui-input ui-select">
+              <option value="all">All levels</option>
+              ${levels.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}
+            </select>
+            <div class="grove-seg" id="grammar-status-btn-group" role="group" aria-label="Filter by status">
+              <button type="button" class="grammar-status-btn" data-status="all" aria-pressed="true">All</button>
+              <button type="button" class="grammar-status-btn" data-status="unlocked" aria-pressed="false">Unlocked</button>
+              <button type="button" class="grammar-status-btn" data-status="completed" aria-pressed="false">Completed</button>
+            </div>
+          </div>
+        </div>
+        <div class="grammar-toolbar__count">
           <span id="grammar-filtered-count">Showing 0 of ${topics.length} topics</span>
-          <span>🏰 Sequential Curriculum (Topic 1 &rarr; Topic 243)</span>
+          <span>Sequential curriculum · topic 1 to ${topics.length}</span>
         </div>
-      </div>
+      </section>
 
-      <!-- Topics Grid (Clean Syllabus Order, Sequential Unlocking) -->
-      <div class="grid grid-2" id="grammar-grid"></div>
-
+      <div class="grammar-grid" id="grammar-grid"></div>
       <div id="grammar-active-area"></div>
     </div>
   `;
@@ -4818,6 +4807,7 @@ function renderGrammarView(mount, topics, progress) {
     return topics.filter(t => {
       if (filterStatus === 'unlocked' && t.isLocked) return false;
       if (filterStatus === 'completed' && !(t.isCompleted || t.completed)) return false;
+      if (filterLevel !== 'all' && t.level !== filterLevel) return false;
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
         const titleMatch = (t.title || '').toLowerCase().includes(q);
@@ -4852,13 +4842,24 @@ function renderGrammarView(mount, topics, progress) {
     }
 
     if (!filtered.length) {
-      grid.innerHTML = `
-        <div class="card empty-state" style="grid-column:1/-1;padding:36px 20px;text-align:center">
-          <div style="font-size:32px;margin-bottom:8px">🔍</div>
-          <div style="font-size:15px;font-weight:700">No grammar topics match your filter</div>
-          <div style="font-size:13px;color:var(--cream-faint);margin-top:4px">Try adjusting your search query or switching status filters.</div>
-        </div>
-      `;
+      grid.innerHTML = PracticeUI.empty({
+        title: 'No grammar topics match',
+        body: 'Try another search or clear the filters.',
+        action: '<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="grammar-clear-filters">Clear filters</button>',
+      });
+      const clear = grid.querySelector('#grammar-clear-filters');
+      if (clear) clear.onclick = () => {
+        searchQuery = '';
+        filterStatus = 'all';
+        filterLevel = 'all';
+        currentPage = 1;
+        const input = mount.querySelector('#grammar-search-input');
+        if (input) input.value = '';
+        const level = mount.querySelector('#grammar-level-filter');
+        if (level) level.value = 'all';
+        mount.querySelectorAll('.grammar-status-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.status === 'all')));
+        renderGridCards();
+      };
       return;
     }
 
@@ -4870,50 +4871,30 @@ function renderGrammarView(mount, topics, progress) {
       const qCount = t.questionCount || (t.questions && t.questions.length) || 50;
 
       return `
-        <div id="topic-card-${t._id}" class="grammar-topic-card ${isDone ? 'completed' : ''}" style="${isLocked ? 'opacity:0.65;background:var(--color-surface-1);border:1px dashed var(--line);' : isCurrent ? 'border:2px solid var(--purple);box-shadow:0 0 16px rgba(124, 58, 237, 0.2);' : ''}">
-          <div class="row gap-xs" style="align-items:center;justify-content:space-between;flex-wrap:nowrap;gap:8px;margin-bottom:14px">
-            <div class="row gap-xs" style="align-items:center;flex-wrap:wrap;min-width:0">
-              <span class="pill ${t.category === 'Tenses' ? 'amber' : t.category === 'Common Beginner Errors' ? 'coral' : 'sprout'}" style="font-size:11px">
-                ${GRAMMAR_CAT_ICONS[t.category] || '📌'} ${esc(t.category)}
-              </span>
-              ${hasVideo ? '<span class="pill emerald" style="font-size:10.5px">📹 Video</span>' : ''}
-            </div>
-            <span id="badge-status-${t._id}" style="flex-shrink:0">
+        <article id="topic-card-${t._id}" class="grammar-topic ${isDone ? 'is-completed' : ''} ${isLocked ? 'is-locked' : ''} ${isCurrent ? 'is-current' : ''}">
+          <div class="grammar-topic__head">
+            <span class="grammar-chip">${lucide('book-open', 14)} ${esc(t.category)}</span>
+            ${hasVideo ? `<span class="grammar-chip">${lucide('presentation', 14)} Video</span>` : ''}
+            <span class="grammar-topic__state">
               ${isDone
-                ? `<span class="pill emerald" style="font-size:11px;font-weight:700">${ICONS.check} ${t.bestScore}% Best</span>`
+                ? `${lucide('check', 14)} ${t.bestScore}% best`
                 : isLocked
-                  ? `<span class="pill" style="font-size:10.5px;color:var(--cream-dim);border-color:var(--line)"><i class="bi bi-lock-fill"></i> Locked</span>`
-                  : `<span class="pill voice" style="font-size:10.5px;font-weight:700">Unlocked</span>`
-              }
+                  ? `${lucide('lock', 14)} Locked`
+                  : isCurrent
+                    ? `${lucide('play', 14)} Current`
+                    : `${lucide('circle', 10)} Unlocked`}
             </span>
           </div>
-          <div style="flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:14px 8px 18px">
-            <h3 style="font-size:18px;font-weight:800;line-height:1.35;margin:0;letter-spacing:0.2px">
-              ${esc(t.title)}
-            </h3>
+          <h3 class="grammar-topic__title">${esc(t.title)}</h3>
+          <div class="grammar-topic__foot">
+            <span class="grammar-topic__meta">${lucide('clipboard-check', 14)} ${Math.min(10, qCount)} question test</span>
+            ${isLocked
+              ? `<span class="grammar-topic__why">${lucide('lock', 14)} Finish the previous topic to unlock</span>`
+              : isDone
+                ? `<button class="ui-btn ui-btn--secondary ui-btn--sm" data-start-grammar="${t._id}">Retake ${lucide('refresh', 14)}</button>`
+                : `<button class="ui-btn ui-btn--sm" data-start-grammar="${t._id}">Study and test ${lucide('arrow-right', 14)}</button>`}
           </div>
-          <div class="row gap-sm" style="margin-top:auto;padding-top:12px;border-top:1px solid var(--line);align-items:center">
-            <span style="font-size:12px;color:var(--cream-faint);display:inline-flex;align-items:center;gap:4px">
-              📝 ${Math.min(10, qCount)} Questions Test
-            </span>
-            <div class="spacer"></div>
-            <div id="btn-container-${t._id}">
-              ${isLocked ? `
-                <button class="btn btn-secondary btn-sm" disabled style="opacity:0.6;cursor:not-allowed">
-                  <i class="bi bi-lock-fill"></i> Locked
-                </button>
-              ` : isDone ? `
-                <button class="btn btn-secondary btn-sm" data-start-grammar="${t._id}">
-                  Retake Test ${ICONS.refresh}
-                </button>
-              ` : `
-                <button class="btn btn-primary btn-sm" data-start-grammar="${t._id}">
-                  Study &amp; Take Test ${ICONS.arrowRight}
-                </button>
-              `}
-            </div>
-          </div>
-        </div>
+        </article>
       `;
     }).join('');
 
@@ -4926,36 +4907,26 @@ function renderGrammarView(mount, topics, progress) {
 
     const pageButtonsHtml = getPaginationPages(currentPage, totalPages).map(item => {
       if (item === '...') {
-        return `<span style="padding:0 4px;font-size:13px;color:var(--cream-faint);user-select:none" aria-hidden="true">&hellip;</span>`;
+        return `<span class="grammar-page-gap" aria-hidden="true">&hellip;</span>`;
       }
       const isActive = item === currentPage;
       return `
         <button
-          class="btn btn-xs ${isActive ? 'btn-primary' : 'btn-ghost'} grammar-page-btn"
+          type="button"
+          class="ui-btn ui-btn--sm ${isActive ? '' : 'ui-btn--secondary'} grammar-page-btn"
           data-page="${item}"
           aria-label="Page ${item}"
           aria-current="${isActive ? 'page' : 'false'}"
-          style="min-width:34px;height:34px;padding:0 10px;border-radius:10px;font-weight:700;${isActive ? '' : 'border:1px solid var(--line);'}"
         >${item}</button>
       `;
     }).join('');
 
     const paginationHtml = totalPages > 1 ? `
-      <div class="row gap-xs" style="grid-column:1/-1;justify-content:center;margin:24px 0 16px 0;align-items:center;flex-wrap:wrap" id="grammar-pagination-wrap">
-        <button
-          class="btn btn-xs btn-ghost grammar-page-nav"
-          id="btn-grammar-prev-page"
-          ${currentPage === 1 ? 'disabled' : ''}
-          style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);font-weight:700;${currentPage === 1 ? 'opacity:0.45;cursor:not-allowed;' : ''}"
-        >&larr; Prev</button>
+      <nav class="grammar-pagination" aria-label="Grammar topic pages" id="grammar-pagination-wrap">
+        <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm grammar-page-nav" id="btn-grammar-prev-page" ${currentPage === 1 ? 'disabled' : ''}>Prev</button>
         ${pageButtonsHtml}
-        <button
-          class="btn btn-xs btn-ghost grammar-page-nav"
-          id="btn-grammar-next-page"
-          ${currentPage === totalPages ? 'disabled' : ''}
-          style="height:34px;padding:0 12px;border-radius:10px;border:1px solid var(--line);font-weight:700;${currentPage === totalPages ? 'opacity:0.45;cursor:not-allowed;' : ''}"
-        >Next &rarr;</button>
-      </div>
+        <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm grammar-page-nav" id="btn-grammar-next-page" ${currentPage === totalPages ? 'disabled' : ''}>Next</button>
+      </nav>
     ` : '';
 
     grid.innerHTML = cardsHtml + paginationHtml;
@@ -5000,15 +4971,20 @@ function renderGrammarView(mount, topics, progress) {
     });
   }
 
+  // Level filter
+  const levelFilter = mount.querySelector('#grammar-level-filter');
+  if (levelFilter) {
+    levelFilter.onchange = () => {
+      filterLevel = levelFilter.value;
+      currentPage = 1;
+      renderGridCards();
+    };
+  }
+
   // Status filter buttons
   mount.querySelectorAll('.grammar-status-btn').forEach(btn => {
     btn.onclick = () => {
-      mount.querySelectorAll('.grammar-status-btn').forEach(b => {
-        b.classList.remove('btn-secondary');
-        b.classList.add('btn-ghost');
-      });
-      btn.classList.remove('btn-ghost');
-      btn.classList.add('btn-secondary');
+      mount.querySelectorAll('.grammar-status-btn').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       filterStatus = btn.dataset.status;
       currentPage = 1;
       renderGridCards();
@@ -5030,56 +5006,41 @@ async function openGrammarQuiz(topicId, mount, topics) {
     const testQuestionCount = Math.min(10, qBankCount);
 
     activeArea.innerHTML = `
-      <div class="col gap-md">
-        <!-- Top Navigation & Progress Header -->
-        <div class="row gap-sm" style="align-items:center;justify-content:space-between;flex-wrap:wrap">
-          <button class="btn btn-ghost btn-sm" id="btn-back-grammar" style="padding:6px 12px;font-size:13px">
-            &larr; Back to Topics
-          </button>
-          <div class="row gap-xs">
-            <span class="pill sprout" style="font-size:11px">${esc(topic.category)}</span>
-            <span class="pill voice" style="font-size:10.5px">${topic.level || 'Beginner'}</span>
+      <div class="grammar-lesson">
+        <button type="button" class="practice-back" id="btn-back-grammar">${lucide('chevron-right', 16)}<span>Back to topics</span></button>
+
+        <div class="practice-head">
+          <div class="practice-head__titles">
+            <h1 class="practice-head__title">${esc(topic.title)}</h1>
+            <div class="practice-head__fantasy">Grammar Castle</div>
+            <p class="practice-head__sub">${esc(topic.category || 'Grammar')} &middot; ${esc(topic.level || 'Beginner')}</p>
           </div>
+          <span class="practice-head__icon" aria-hidden="true">${lucide('book-open', 24)}</span>
         </div>
 
-        <!-- Topic Details & Embedded Video Section -->
-        <div class="card col gap-md" style="padding:22px;border-left:4px solid var(--purple)">
-          <div class="col gap-xs" style="text-align:center;align-items:center">
-            <div style="font-size:11.5px;color:var(--purple);text-transform:uppercase;letter-spacing:1px;font-weight:800">
-              Grammar Module
-            </div>
-            <h2 style="font-size:24px;font-weight:800;line-height:1.3">${esc(topic.title)}</h2>
-            ${topic.description && !/^Comprehensive grammar question set/i.test(topic.description) ? `
-              <p style="font-size:14px;color:var(--cream-dim);line-height:1.6;margin-top:4px;max-width:640px">${esc(topic.description)}</p>
-            ` : ''}
-          </div>
+        <section class="ui-card grammar-lesson__card">
+          ${topic.description && !/^Comprehensive grammar question set/i.test(topic.description) ? `<p class="grammar-lesson__desc">${esc(topic.description)}</p>` : ''}
 
           ${embedUrl ? `
-            <div class="video-container" style="position:relative;padding-bottom:56.25%;height:0;overflow:hidden;border-radius:12px;background:#000;box-shadow:0 8px 24px rgba(0,0,0,0.4)">
-              <iframe src="${embedUrl}" title="${esc(topic.title)}" frameborder="0" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen style="position:absolute;top:0;left:0;width:100%;height:100%;border:none;border-radius:12px"></iframe>
+            <div class="grammar-video">
+              <iframe src="${embedUrl}" title="${esc(topic.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
             </div>
           ` : `
-            <div class="card" style="background:var(--color-primary-soft);border:1px dashed var(--color-primary);padding:16px;text-align:center">
-              <span style="font-size:13px;color:var(--cream-dim)">${lucide('presentation', 16)} No video provided for this topic. Read the rule summary below and start your test.</span>
+            <div class="grammar-lesson__note">
+              ${lucide('presentation', 18)}
+              <span>No video for this topic. Read the rule summary and start your test.</span>
             </div>
           `}
 
-          <!-- Rule Summary Box -->
-          <div class="rule-summary-box" style="background:var(--color-surface-2);padding:16px;border-radius:10px;border:1px solid var(--color-border)">
-            <b style="color:var(--sprout);display:flex;align-items:center;gap:6px;margin-bottom:8px;font-size:14px">
-              ${lucide('sparkles', 16)} Grammar key rules &amp; summary
-            </b>
-            <div style="font-size:13.5px;color:var(--cream-bright);line-height:1.65;white-space:pre-line">
-              ${esc(topic.ruleSummary)}
-            </div>
+          <div class="grammar-rule">
+            <div class="grammar-rule__title">${lucide('sparkles', 16)} Key rules and summary</div>
+            <div class="grammar-rule__body">${esc(topic.ruleSummary || '')}</div>
           </div>
 
-          <div style="margin-top:8px">
-            <button class="btn btn-primary" id="btn-start-test-10q" style="width:100%;padding:14px;font-size:16px;font-weight:700">
-              ${lucide('target', 18)} Take topic test (${testQuestionCount} questions) ${ICONS.arrowRight}
-            </button>
-          </div>
-        </div>
+          <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q">
+            ${lucide('target', 18)} Take topic test (${testQuestionCount} questions)
+          </button>
+        </section>
 
         <div id="test-runner-area"></div>
       </div>
@@ -5124,32 +5085,27 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
   let selectedAnswers = new Array(questions.length).fill(-1);
 
   runnerArea.innerHTML = `
-    <div class="col gap-md" style="margin-top:12px">
-      <div class="card" style="border-left:4px solid var(--sprout);padding:16px 20px">
-        <div class="row gap-xs" style="align-items:center">
-          <span class="pill sprout" style="font-size:12px;font-weight:700">MCQ TEST</span>
-          <div class="spacer"></div>
-          <span style="font-size:13px;color:var(--cream-dim)">${questions.length} Questions</span>
-        </div>
+    <div class="grammar-test">
+      <div class="ui-card grammar-test__head">
+        <div class="grammar-test__title">${lucide('clipboard-check', 18)} Topic test</div>
+        <span class="grammar-chip">${questions.length} questions</span>
         <div id="grammar-live-progress"></div>
       </div>
 
-      <!-- Interactive 4-Option MCQ Test Form -->
-      <form id="grammar-form-10q" class="col gap-md">
+      <form id="grammar-form-10q" class="grammar-questions" novalidate>
         ${questions.map((q, qIdx) => {
-          const letters = ['A', 'B', 'C', 'D'];
           return `
-            <div class="card col gap-sm grammar-q-card" id="grammar-q-card-${qIdx}" data-question-id="${q._id}" style="padding:18px 20px">
-              <div class="row gap-xs" style="align-items:flex-start">
-                <span class="pill sprout" style="font-size:11px;padding:3px 8px;margin-right:6px">Question ${qIdx + 1} of ${questions.length}</span>
-                <div style="font-weight:700;font-size:15.5px;line-height:1.45;flex:1">${esc(q.question)}</div>
+            <section class="ui-card grammar-q-card" id="grammar-q-card-${qIdx}" data-question-id="${q._id}" tabindex="-1" aria-labelledby="grammar-q-title-${qIdx}">
+              <div class="grammar-q-card__head">
+                <span class="grammar-chip">Question ${qIdx + 1} of ${questions.length}</span>
+                <h3 class="grammar-q-card__title" id="grammar-q-title-${qIdx}">${esc(q.question)}</h3>
               </div>
-              <div class="col gap-xs" style="margin-top:12px">
+              <div class="grammar-options" role="radiogroup" aria-labelledby="grammar-q-title-${qIdx}">
                 ${q.options.map((opt, optIdx) => `
-                  <label class="quiz-option-card" id="opt-label-${qIdx}-${optIdx}">
-                    <div class="quiz-option-letter">${letters[optIdx] || optIdx + 1}</div>
-                    <input type="radio" name="q_${qIdx}" value="${optIdx}" style="display:none">
-                    <span style="font-size:14.5px;line-height:1.4;flex:1">${esc(opt)}</span>
+                  <label class="ui-choice grammar-option" id="opt-label-${qIdx}-${optIdx}">
+                    <span class="ui-choice__key" aria-hidden="true">${GRAMMAR_LETTERS[optIdx] || optIdx + 1}</span>
+                    <input class="grammar-option__input" type="radio" name="q_${qIdx}" value="${optIdx}">
+                    <span class="ui-choice__label">${esc(opt)}</span>
                   </label>
                 `).join('')}
               </div>
@@ -5157,12 +5113,12 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
                 <button type="button" class="ui-btn ui-btn--sm" data-check-q="${qIdx}" disabled>Check answer</button>
                 <div class="grammar-check-feedback" id="check-feedback-${qIdx}" aria-live="polite"></div>
               </div>
-            </div>
+            </section>
           `;
         }).join('')}
 
-        <button class="btn btn-primary btn-action" type="submit" style="width:100%;max-width:340px;padding:14px;font-size:16px;font-weight:700;margin:12px auto 0 auto" id="submit-grammar-10q-btn">
-          Submit Test ${ICONS.arrowRight}
+        <button class="ui-btn ui-btn--block" type="submit" id="submit-grammar-10q-btn">
+          Submit test ${lucide('arrow-right', 16)}
         </button>
       </form>
 
@@ -5181,6 +5137,51 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
     });
   };
   renderLiveProgress();
+
+  /* Keyboard: 1-4 choose an option, Enter checks, continues or submits. */
+  let activeQIndex = 0;
+  runnerArea.querySelectorAll('.grammar-q-card').forEach((card, idx) => {
+    card.addEventListener('focusin', () => { activeQIndex = idx; });
+  });
+  const testWrap = runnerArea.querySelector('.grammar-test');
+  if (testWrap) {
+    testWrap.addEventListener('keydown', (e) => {
+      if (e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.target.matches('textarea, input[type="text"], input[type="search"], select')) return;
+      if (['1', '2', '3', '4'].includes(e.key)) {
+        const card = runnerArea.querySelector(`#grammar-q-card-${activeQIndex}`);
+        const inputs = card ? [...card.querySelectorAll('input[type="radio"]')] : [];
+        const input = inputs[Number(e.key) - 1];
+        if (input && !input.disabled) {
+          input.checked = true;
+          input.dispatchEvent(new Event('change', { bubbles: true }));
+          e.preventDefault();
+        }
+        return;
+      }
+      if (e.key !== 'Enter') return;
+      const check = runnerArea.querySelector(`[data-check-q="${activeQIndex}"]`);
+      if (check && !check.disabled) {
+        check.click();
+        e.preventDefault();
+        return;
+      }
+      if (selectedAnswers.every((a) => a !== -1)) {
+        const submit = runnerArea.querySelector('#submit-grammar-10q-btn');
+        if (submit) {
+          submit.click();
+          e.preventDefault();
+        }
+      } else {
+        const next = selectedAnswers.findIndex((a) => a === -1);
+        const card = next !== -1 ? runnerArea.querySelector(`#grammar-q-card-${next}`) : null;
+        if (card) card.focus();
+        e.preventDefault();
+      }
+    });
+  }
+  const firstCard = runnerArea.querySelector('#grammar-q-card-0');
+  if (firstCard) firstCard.focus({ preventScroll: true });
 
   // Handle choice highlighting
   questions.forEach((q, qIdx) => {
@@ -5229,7 +5230,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
             </div>`;
         }
         card.querySelectorAll(`input[name="q_${qIdx}"]`).forEach((inp) => { inp.disabled = true; });
-        card.querySelectorAll('.quiz-option-card').forEach((lbl) => lbl.classList.add('is-locked'));
+        card.querySelectorAll('.grammar-option').forEach((lbl) => lbl.classList.add('is-locked'));
         Loader.button(btn, false);
         btn.disabled = true;
         btn.textContent = 'Checked';
@@ -5289,7 +5290,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
           title: 'Grammar Trial Unresolved',
           message: `Accuracy: ${res.score}%. The Castle Gates require at least 50% to unlock the next chamber! Review the answers below and rekindle your flame.`,
           tip: 'Carefully inspect each question explanation below to reinforce the grammatical pattern.',
-          buttonText: '🔥 Review Mistakes & Retake Trial',
+          buttonText: 'Review mistakes and retake',
         });
       }
 
@@ -5330,72 +5331,45 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
       const minCorrectNeeded = Math.ceil((passMark / 100) * res.totalQuestions);
 
       resultsDiv.innerHTML = `
-        <div class="col gap-md" style="margin-top:20px">
-          <!-- Clear Result Hero Banner -->
-          <div class="result-hero-card col gap-xs" style="border-top:4px solid ${passed ? 'var(--emerald)' : 'var(--coral)'};background:var(--color-surface-2);padding:24px;border-radius:12px;text-align:center">
-            ${passed ? `
-              <span class="pill sprout" style="font-size:12px;font-weight:700;margin:0 auto 8px auto">✔ TOPIC PASSED &amp; UNLOCKED</span>
-              <h2 style="font-size:42px;font-weight:800;color:var(--emerald);margin:4px 0">${res.score}%</h2>
-              <div style="font-size:16px;color:var(--cream);font-weight:700">
-                ${res.correctCount} of ${res.totalQuestions} questions correct
-              </div>
-              <div style="font-size:14px;color:var(--cream-dim);margin-top:4px">${esc(res.message)}</div>
-              ${res.xpEarned > 0 ? `
-                <div style="margin-top:10px">
-                  <span class="pill sprout" style="font-size:13px;padding:6px 14px;font-weight:700">⚡ +${res.xpEarned} XP Awarded</span>
-                </div>
-              ` : ''}
-            ` : `
-              <span class="pill coral" style="font-size:12px;font-weight:700;margin:0 auto 8px auto">✖ PASS MARK NOT MET</span>
-              <h2 style="font-size:42px;font-weight:800;color:var(--coral);margin:4px 0">${res.score}%</h2>
-              <div style="font-size:16px;color:var(--cream);font-weight:700">
-                ${res.correctCount} of ${res.totalQuestions} questions correct
-              </div>
-              <div style="font-size:14.5px;color:var(--coral);font-weight:600;margin-top:8px;line-height:1.5">
-                Score ${res.score}%. Need ${passMark}% (${minCorrectNeeded}/${res.totalQuestions}) to unlock the next topic. Retry
-              </div>
-            `}
+        <div class="grammar-result">
+          <div class="ui-card grammar-result__hero ${passed ? 'is-passed' : 'is-failed'}">
+            <div class="grammar-result__mascot" aria-hidden="true">${Ignis.render(passed ? 'cheering' : 'encouraging', 96)}</div>
+            <div class="grammar-result__label">
+              ${passed ? `${lucide('check', 16)} Topic passed and unlocked` : `${lucide('x', 16)} Pass mark not met`}
+            </div>
+            <div class="grammar-result__score">${res.score}%</div>
+            <div class="grammar-result__meta">${res.correctCount} of ${res.totalQuestions} questions correct &middot; pass mark ${passMark}%</div>
+            <p class="grammar-result__message">${passed ? esc(res.message || '') : `You need ${minCorrectNeeded} of ${res.totalQuestions} correct to unlock the next topic.`}</p>
+            ${res.xpEarned > 0 ? `<span class="grammar-chip">${lucide('zap', 14)} +${res.xpEarned} XP</span>` : ''}
           </div>
 
-          <div class="col gap-sm">
-            <div class="section-title" style="font-size:17px;margin:10px 0 4px">Answer Review &amp; Detailed Explanations</div>
-            ${res.evaluatedAnswers.map((ans, idx) => {
-              const q = questions[idx];
-              const isCorrect = ans.isCorrect;
-              const letters = ['A', 'B', 'C', 'D'];
-              return `
-                <div class="card" style="padding:16px 18px;border-left:4px solid ${isCorrect ? 'var(--emerald)' : 'var(--coral)'};background:var(--color-surface-2)">
-                  <div class="row gap-xs" style="margin-bottom:8px;flex-wrap:wrap;align-items:center">
-                    <span class="pill ${isCorrect ? 'emerald' : 'coral'}" style="font-size:11px">
-                      ${isCorrect ? '✔ Correct' : '✖ Incorrect'}
-                    </span>
-                    <span style="font-size:14px;font-weight:700">Q${idx + 1}: ${esc(ans.questionText || q.question)}</span>
-                  </div>
-                  <div style="font-size:14px;line-height:1.5;margin-bottom:6px">
-                    Your choice: <b style="color:${isCorrect ? 'var(--emerald)' : 'var(--coral)'}">${letters[ans.selectedOption]} - ${esc(q.options[ans.selectedOption])}</b>
-                    ${!isCorrect ? `<br><span style="color:var(--cream-dim)">Correct answer: <b style="color:var(--emerald)">${letters[ans.correctAnswer]} - ${esc(q.options[ans.correctAnswer])}</b></span>` : ''}
-                  </div>
-                  <div style="font-size:13px;color:var(--cream-dim);line-height:1.55;background:var(--color-surface-2);padding:10px 14px;border-radius:10px;margin-top:10px">
-                    <strong style="color:var(--cyan)">💡 Explanation:</strong> ${esc(ans.explanation)}
-                  </div>
-                </div>
-              `;
-            }).join('')}
+          <div class="grammar-result__actions">
+            ${passed && nextTopicInfo ? `<button class="ui-btn" id="btn-next-grammar-10q">Next: ${esc(nextTopicInfo.title || 'Next topic')} ${lucide('arrow-right', 16)}</button>` : ''}
+            <button class="ui-btn ${passed && nextTopicInfo ? 'ui-btn--secondary' : ''}" id="btn-retry-grammar-10q">Try again ${lucide('refresh', 14)}</button>
+            <button class="ui-btn ui-btn--ghost" id="btn-finish-grammar-10q">Back to topics</button>
           </div>
 
-          <div class="row gap-sm" style="margin-top:14px;flex-wrap:wrap">
-            ${passed && nextTopicInfo ? `
-              <button class="btn btn-primary" id="btn-next-grammar-10q" style="flex:1;min-width:180px">
-                Next Module: ${nextTopicInfo.topicId ? `#${nextTopicInfo.topicId} ` : ''}${esc(nextTopicInfo.title || 'Next Topic')} ${ICONS.arrowRight}
-              </button>
-            ` : ''}
-            <button class="btn ${passed && nextTopicInfo ? 'btn-secondary' : 'btn-primary'}" id="btn-retry-grammar-10q" style="flex:1;min-width:150px">
-              Retake Test (New 10 Questions) ${ICONS.refresh}
-            </button>
-            <button class="btn btn-ghost" id="btn-finish-grammar-10q" style="flex:1;min-width:150px">
-              Back to Topics
-            </button>
-          </div>
+          <section aria-labelledby="grammar-review-title">
+            <h2 class="grammar-section-title" id="grammar-review-title">Answer review</h2>
+            <div class="grammar-review-list">
+              ${res.evaluatedAnswers.map((ans, idx) => {
+                const q = questions[idx];
+                const isCorrect = ans.isCorrect;
+                return `
+                  <div class="ui-card grammar-review ${isCorrect ? 'is-correct' : 'is-wrong'}">
+                    <div class="grammar-review__head">
+                      <span class="grammar-review__state">${isCorrect ? `${lucide('check', 14)} Correct` : `${lucide('x', 14)} Not quite`}</span>
+                      <span class="grammar-chip">Q${idx + 1}</span>
+                    </div>
+                    <div class="grammar-review__q">${esc(ans.questionText || q.question)}</div>
+                    <div class="grammar-review__row">Your answer: <b>${GRAMMAR_LETTERS[ans.selectedOption]} - ${esc(q.options[ans.selectedOption])}</b></div>
+                    ${!isCorrect ? `<div class="grammar-review__row">Correct answer: <b>${GRAMMAR_LETTERS[ans.correctAnswer]} - ${esc(q.options[ans.correctAnswer])}</b></div>` : ''}
+                    <div class="grammar-review__why">${lucide('sparkles', 14)} ${esc(ans.explanation)}</div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
         </div>
       `;
 
@@ -5419,7 +5393,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         } catch (err) {
           apiError(err);
           retryBtn.disabled = false;
-          retryBtn.innerHTML = `Retake Test (New 10 Questions) ${ICONS.refresh}`;
+          retryBtn.innerHTML = `Try again ${lucide('refresh', 14)}`;
         }
       };
       
@@ -5435,7 +5409,27 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
     } catch (err) {
       apiError(err);
       submitBtn.disabled = false;
-      submitBtn.textContent = 'Submit Test';
+      submitBtn.textContent = 'Submit test';
+      const expired = err && (err.status === 409 || err.status === 410 || /expired|already submitted/i.test(err.message || ''));
+      if (expired) {
+        const resultsDiv = $('#grammar-results-10q');
+        resultsDiv.innerHTML = PracticeUI.error({
+          title: err.status === 409 ? 'This attempt was already submitted' : 'This attempt has expired',
+          body: 'Your answers were not submitted. Start a new attempt to keep practising.',
+          retry: '<button type="button" class="ui-btn ui-btn--sm" id="grammar-new-attempt">Start a new attempt</button>',
+        });
+        $('#grammar-new-attempt').onclick = async () => {
+          const newBtn = $('#grammar-new-attempt');
+          newBtn.disabled = true;
+          try {
+            const freshTestData = await Api.getGrammarTest(topicId);
+            render10QuestionTest(freshTestData, runnerArea, mount, topics);
+          } catch (e) {
+            apiError(e);
+            newBtn.disabled = false;
+          }
+        };
+      }
     }
   };
 }

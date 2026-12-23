@@ -46,7 +46,7 @@ login 5.78 / 5.47.
 - [x] Simulator (tokens + regression check)
 - [x] World Stage
 ### Build
-- [ ] Grammar (locked instant feedback, remove leftover icons/emojis)
+- [x] Grammar (locked instant feedback, remove leftover icons/emojis)
 - [ ] Vocabulary
 - [ ] Whispering Grove (tokens)
 - [ ] Weak Words

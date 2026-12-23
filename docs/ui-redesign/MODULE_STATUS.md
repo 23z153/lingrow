@@ -12,7 +12,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Speak | Everyday conversations (Conversation Village) | `situational` | Done (choose → phrases → one prompt per screen → result → next) | Done (loading/empty/error+retry/result; Ignis thinking on submit; mic states on the speaking card) | Done for the module screens (Lucide only) | Done for the module screens | **Done** |
 | Speak | Communication simulator | `simulator` | Done (one turn per screen, hint drawer, per-turn feedback, report with next step) | Done (loading/empty/error + AI thinking + all mic states + result) | Done (0 legacy icons in this file) | Done (0 in this file) | **Done** |
 | Speak | Public speaking (World Stage) | `world-stage` | Done (hub → setup → prepare → stage → processing → report) | Done (loading/error, mic states, end failure + retry, slow message) | Done (0 legacy icons) | Done (0) | **Done** |
-| Build | Grammar | `grammar` | Partial (progress dots, per-question server-locked instant feedback, result summary; explanation now shown after each check) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
+| Build | Grammar | `grammar` | Done (search + level filter, lesson, test with progress dots, server-locked checks, result review, expired-attempt recovery) | Done (loading/empty/error/result) | Done (0 legacy icons) | Done (0) | **Done** |
 | Build | Vocabulary | `vocabulary` | Not started | Partial (empty/error/result) | Not started | Not started (24) | **Not started** |
 | Build | Whispering Grove | `idioms` | Done (4-stage) | Done (load/error/result, empty state) | Done | **Done (0)** | **Done** |
 | Build | Weak Words Lab | `weakwords` | Not started | Partial (load/empty/error/result) | Not started | Not started (18) | **Not started** |
@@ -22,7 +22,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Listen/read | Discover Realm | `discover` | Not started | Done (load/empty/error) | Not started (6 legacy icons) | Partial (feed 0; booster 5; admin 2) | **Not started** |
 | Listen/read | Stories | `story` | Not started | Partial (error/result) | Not started | Not started (7) | **Not started** |
 
-Summary: **5 done · 2 partial · 6 not started** of 13 modules.
+Summary: **6 done · 1 partial · 6 not started** of 13 modules.
 Together and Prove were not started, per instruction.
 
 ## Corrections (2026-12-23)
@@ -160,3 +160,30 @@ Not verified: a real physical microphone, a screen reader, and real 200% browser
 - **Read aloud:** word-by-word feedback chips failed (1.55-4.07:1); text is now
   `--color-text` with the state shown by a soft background and underline. Passage,
   mic and result views: 5.83 lowest light, 4.98 lowest dark, no failures.
+
+## Phase 4 Grammar pass (2026-12-23)
+
+Features preserved: 243-topic list; progress header; search across title, category,
+unit, description and order; status filter; 10-per-page pagination; sequential locks;
+lesson with video or rule summary; 10-question test from the server attempt
+(`attemptId`); per-question server-locked Check with explanation; progress dots;
+server-side final scoring; result with score, pass mark, XP, answer review;
+next topic, retake and back.
+
+Added: level filter, "Clear filters" action on the empty state, keys 1-4 to choose
+and Enter to check/continue/submit, and an expired-or-submitted attempt panel
+(410/409) that explains what happened and starts a new attempt.
+
+Counts for this module: inline styles 97 -> 1 (a runtime `--pct`), emojis 39 -> 0,
+legacy icons 10 -> 0, hex colors 1 -> 0.
+
+Verified in the browser: 243 topics, 10 per page, 25 pages; Advanced filter = 62;
+search no-match -> Clear; page 2; lesson; 10 questions with 40 options; keyboard
+choice + Enter check locked 4 options with feedback; real result 20% with 10
+review rows; expired attempt -> new attempt -> 10 fresh questions. Widths
+360/390/768/1024/1440: no horizontal overflow. Contrast: lesson 5.78, test 5.78
+light / 4.91 dark, result 5.02 light / 4.91 dark. No console errors outside the
+forced-failure stubs.
+
+Not verified: a screen reader, a real 200% browser zoom, and two real tabs on the
+same grammar question (the expired-attempt path was tested with a 410 stub).
