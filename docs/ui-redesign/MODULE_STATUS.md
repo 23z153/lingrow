@@ -9,7 +9,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Region | Module | Route | One-task flow | States | Lucide icons | No emojis | Overall |
 |---|---|---|---|---|---|---|---|
 | Speak | Read aloud (Speaking Volcano) | `read-aloud` | Done | Done | Done | Done | **Done** |
-| Speak | Everyday conversations (Conversation Village) | `situational` | Partial (choose → phrases → one prompt per screen → result → next) | Partial (loading/empty/error+retry/result; Ignis thinking on submit; mic states on the speaking card) | Done for the module screens (Lucide only) | Done for the module screens | **Partial** |
+| Speak | Everyday conversations (Conversation Village) | `situational` | Done (choose → phrases → one prompt per screen → result → next) | Done (loading/empty/error+retry/result; Ignis thinking on submit; mic states on the speaking card) | Done for the module screens (Lucide only) | Done for the module screens | **Done** |
 | Speak | Communication simulator | `simulator` | Partial (one turn per screen, hint drawer, per-turn feedback, report with next step) | Partial (loading/empty/error + AI thinking + all mic states + result) | Done (0 legacy icons in this file) | Done (0 in this file) | **Partial** |
 | Speak | Public speaking (World Stage) | `world-stage` | Done (hub → setup → prepare → stage → processing → report) | Done (loading/error, mic states, end failure + retry, slow message) | Done (0 legacy icons) | Done (0) | **Done** |
 | Build | Grammar | `grammar` | Partial (progress dots, per-question server-locked instant feedback, result summary; explanation now shown after each check) | Partial (load/empty/error/result) | Partial (2 legacy icons) | Partial (13) | **Partial** |
@@ -22,7 +22,7 @@ states (loading / empty / error / success) · Lucide icons only · no emojis.
 | Listen/read | Discover Realm | `discover` | Not started | Done (load/empty/error) | Not started (6 legacy icons) | Partial (feed 0; booster 5; admin 2) | **Not started** |
 | Listen/read | Stories | `story` | Not started | Partial (error/result) | Not started | Not started (7) | **Not started** |
 
-Summary: **3 done · 4 partial · 6 not started** of 13 modules.
+Summary: **4 done · 3 partial · 6 not started** of 13 modules.
 Together and Prove were not started, per instruction.
 
 ## Corrections (2026-12-23)

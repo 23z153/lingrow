@@ -239,7 +239,7 @@
 @media (max-width: 640px) { .sim-two-col { grid-template-columns: 1fr; } }
 
 /* ------------------------ everyday conversations -------------------------- */
-.situ-wrap { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; }
+.situ-wrap { display: flex; flex-direction: column; gap: 16px; margin-top: 14px; overflow-wrap: anywhere; }
 .situ-card { border: 1px solid var(--color-border); border-radius: var(--radius); background: var(--color-surface); padding: 18px; }
 .situ-card__meta { display: flex; gap: 6px; flex-wrap: wrap; }
 .situ-card__title { font-family: var(--font-body); font-size: 20px; font-weight: 800; margin: 8px 0 6px; }
@@ -258,7 +258,7 @@
 .situ-question__kicker { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--color-text-muted); }
 .situ-question__prompt { font-size: 16px; font-weight: 700; line-height: 1.5; margin: 8px 0 14px; }
 .situ-feedback { display: flex; flex-direction: column; gap: 8px; }
-.situ-fb { border: 1px solid var(--color-border); border-radius: 10px; padding: 12px 14px; background: var(--color-surface-2); }
+.situ-fb { border: 1px solid var(--color-border); border-radius: 10px; padding: 12px 14px; background: var(--color-surface); }
 .situ-fb.is-ok { border-color: color-mix(in srgb, var(--color-success) 40%, transparent); }
 .situ-fb.is-bad { border-color: color-mix(in srgb, var(--color-error) 40%, transparent); }
 .situ-fb__head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13.5px; }

@@ -42,7 +42,7 @@ login 5.78 / 5.47.
 ## Phase 3 — Existing modules
 ### Speak
 - [x] Read aloud
-- [ ] Everyday conversations
+- [x] Everyday conversations
 - [ ] Simulator (tokens + regression check)
 - [x] World Stage
 ### Build

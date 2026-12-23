@@ -705,6 +705,7 @@ async function setView(view){
   // Modules may register a cleanup hook (e.g. the Simulator aborts its turn request).
   if (typeof window.SimulatorCleanup === 'function') window.SimulatorCleanup();
   if (typeof window.WorldStageCleanup === 'function') window.WorldStageCleanup();
+  if (typeof window.SituationalCleanup === 'function') window.SituationalCleanup();
   // The map is the only home. Keep #dashboard working by redirecting it.
   if (view === 'dashboard') view = 'map';
   // Generation token: only the latest navigation may paint. Incremented on
