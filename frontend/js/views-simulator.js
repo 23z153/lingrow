@@ -41,14 +41,31 @@
     remainingSeconds: 600,
     hintOpen: false,
     currentHint: null,
+    finishing: false,
   };
+
+  /* Presentation-only tier indicator: backend authorization remains authoritative. */
+  const SIM_LEVEL_RANKS = { Beginner: 1, Intermediate: 2, Advanced: 3 };
+  function simUserLevel() {
+    try {
+      if (typeof getStudentLevel === 'function' && typeof S !== 'undefined' && S && S.user) {
+        return getStudentLevel(S.user);
+      }
+    } catch (e) { /* fall through to stored level */ }
+    return (typeof S !== 'undefined' && S && S.user && S.user.level) || 'Beginner';
+  }
+  function simTierLocked(scenario) {
+    const needed = SIM_LEVEL_RANKS[scenario && scenario.level] || 1;
+    const mine = SIM_LEVEL_RANKS[simUserLevel()] || 1;
+    return needed > mine;
+  }
 
   /**
    * Main Simulator view router
    */
   VIEW_RENDERERS['simulator'] = async function (root) {
     root.innerHTML = `
-      <div class="col gap-lg" id="sim-container">
+      <div class="col gap-lg da-speaking" id="sim-container">
         <div class="loading-state sim-loading-pad">
           <div class="spinner sim-spinner-center"></div>
           <div class="sim-loading-text">Initializing Real-World Communication Simulator...</div>
@@ -122,41 +139,23 @@
 
     root.innerHTML = `
       <div class="col gap-lg">
-        <div class="practice-head">
-          <div class="practice-head__titles">
-            <h1 class="practice-head__title">Communication simulator</h1>
-            <div class="practice-head__fantasy">AI Real-World Communication</div>
-            <p class="practice-head__sub">Practise interviews, workplace meetings, travel, emergencies and negotiations with adaptive AI characters.</p>
-          </div>
-          <span class="practice-head__icon" aria-hidden="true">${lucide('briefcase', 24)}</span>
-        </div>
-
         <!-- Hero Introduction Banner -->
-        <div class="sim-hero card">
-          <div class="sim-hero-content">
-            <div class="sim-hero-mascot" aria-hidden="true">${typeof Ignis !== 'undefined' ? Ignis.render('idle', 96) : ''}</div>
-            <h2 class="sim-hero-title">Your AI conversation partner</h2>
-            <p class="sim-hero-desc">
+        <section class="da-speaking__hero" aria-labelledby="da-speaking-title">
+          <div class="da-speaking__hero-main">
+            <p class="da-speaking__eyebrow">Speaking Arena</p>
+            <h1 class="da-speaking__title" id="da-speaking-title">Communication simulator</h1>
+            <p class="da-speaking__sub">Practise interviews, workplace meetings, travel, emergencies and negotiations with adaptive AI characters.</p>
+            <p class="da-speaking__hero-desc">
               Speak or type your answers. The AI character responds, learning mode corrects you after each turn, and the final report scores grammar, vocabulary, clarity and delivery.
             </p>
-            <div class="sim-hero-metrics">
-              <div class="sim-metric-item">
-                <span class="sim-metric-val">${s.totalSessions || 0}</span>
-                <span class="sim-metric-lbl">Simulations Done</span>
-              </div>
-              <div class="sim-metric-sep"></div>
-              <div class="sim-metric-item">
-                <span class="sim-metric-val sim-metric-val--score">${s.avgScore || 0}%</span>
-                <span class="sim-metric-lbl">Average Score</span>
-              </div>
-              <div class="sim-metric-sep"></div>
-              <div class="sim-metric-item">
-                <span class="sim-metric-val sim-metric-val--streak">${s.streak || 0} ${lucide('flame', 16)}</span>
-                <span class="sim-metric-lbl">Day Streak</span>
-              </div>
+            <div class="da-speaking__hero-chips">
+              <span class="da-speaking__hero-chip">${lucide('message-circle', 14)}<span>${s.totalSessions || 0} simulations done</span></span>
+              <span class="da-speaking__hero-chip">${lucide('target', 14)}<span>Average score ${s.avgScore || 0}%</span></span>
+              <span class="da-speaking__hero-chip">${lucide('flame', 14)}<span>${s.streak || 0}-day streak</span></span>
             </div>
           </div>
-        </div>
+          <div class="da-speaking__hero-mascot" aria-hidden="true">${typeof Ignis !== 'undefined' ? Ignis.render('idle', 96) : ''}</div>
+        </section>
 
         <!-- Five Simulation Environments Grid -->
         <div>
@@ -252,8 +251,9 @@
       </div>
     `;
 
-    // Bind environment cards click
-    $all2('.btn-open-env, .sim-env-card', root).forEach((el) => {
+    // Bind environment cards click (card only: the Explore button bubbles to
+    // it; binding both fires openEnvironment twice and races its loader).
+    $all2('.sim-env-card', root).forEach((el) => {
       el.onclick = (e) => {
         const envId = el.dataset.env || el.closest('.sim-env-card')?.dataset.env;
         if (envId) {
@@ -285,13 +285,15 @@
     if (!listContainer) return;
 
     listContainer.innerHTML = '';
-    Loader.show(listContainer, 'dots', { label: `Loading scenarios for ${SimState.selectedEnv.title}…` });
+    const loadHandle = Loader.show(listContainer, 'dots', { label: `Loading scenarios for ${SimState.selectedEnv.title}…` });
 
     try {
       const scenarios = await Api.simulationScenarios({ environment: envId });
+      loadHandle.hide();
       SimState.scenarios = scenarios || [];
       renderScenarioCards(listContainer);
     } catch (err) {
+      loadHandle.hide();
       listContainer.innerHTML = PracticeUI.error({
         title: 'Could not load scenarios',
         body: err.message || 'The server did not respond.',
@@ -341,12 +343,15 @@
       return;
     }
 
-    container.innerHTML = SimState.scenarios.map((sc) => `
-      <div class="card sim-scenario-card" data-scenario-id="${esc(sc.scenarioId)}">
+    container.innerHTML = SimState.scenarios.map((sc) => {
+      const tierLocked = simTierLocked(sc);
+      return `
+      <div class="card sim-scenario-card ${tierLocked ? 'is-tier-locked' : ''}" data-scenario-id="${esc(sc.scenarioId)}">
         <div class="sim-sc-header">
           <div class="sim-sc-char-row">
             <span class="pill ${levelColor(sc.level)} sim-pill--sm">${esc(sc.level || 'All Levels')}</span>
             <span class="pill sim-pill--sm">${lucide('clock', 16)} ${sc.defaultDurationMinutes || 10} min</span>
+            ${tierLocked ? `<span class="pill coral sim-pill--sm">${lucide('lock', 14)} Requires ${esc(sc.level)}</span>` : ''}
           </div>
           ${sc.userStats?.completedCount > 0 ? `
             <span class="pill sprout sim-pill--sm">
@@ -379,16 +384,25 @@
         ` : ''}
 
         <div class="sim-sc-card-foot">
-          <button class="ui-btn ui-btn--sm btn-configure-scenario ui-btn--block" data-scenario-id="${esc(sc.scenarioId)}">
+          ${tierLocked
+            ? `<span class="sim-sc-locked">${lucide('lock', 14)} Reach ${esc(sc.level)} to unlock</span>`
+            : `<button class="ui-btn ui-btn--sm btn-configure-scenario ui-btn--block" data-scenario-id="${esc(sc.scenarioId)}">
             Configure & Start ${lucide('play', 16)}
-          </button>
+          </button>`}
         </div>
       </div>
-    `).join('');
+    `;
+    }).join('');
 
-    $all2('.btn-configure-scenario, .sim-scenario-card', container).forEach((btn) => {
+    // Card only (button bubbles to it; binding both opened the modal twice).
+    $all2('.sim-scenario-card', container).forEach((btn) => {
       btn.onclick = (e) => {
-        const scId = btn.dataset.scenarioId || btn.closest('.sim-scenario-card')?.dataset.scenarioId;
+        const card = btn.closest('.sim-scenario-card');
+        if (card && card.classList.contains('is-tier-locked')) {
+          if (typeof toast === 'function') toast('This scenario is locked at your level.', 'amber');
+          return;
+        }
+        const scId = btn.dataset.scenarioId || card?.dataset.scenarioId;
         if (scId) {
           openConfigModal(scId);
         }
@@ -405,7 +419,7 @@
     SimState.selectedScenario = sc;
 
     const modalHTML = `
-      <div class="modal-backdrop" id="sim-config-modal">
+      <div class="modal-backdrop da-speaking" id="sim-config-modal">
         <div class="modal-card sim-config-modal">
           <div class="modal-header">
             <div>
@@ -600,10 +614,17 @@ function renderLiveSession(root) {
 
     root.innerHTML = `
       <div class="sim-live-wrap">
-        <div class="sim-live-top">
-          <button type="button" class="practice-back" id="btn-abort-session">
-            <span class="icon-flip">${lucide('chevron-right', 16)}</span><span>Exit</span>
-          </button>
+        <section class="da-speaking__partner" aria-label="AI partner">
+          <div class="da-speaking__partner-top">
+            <button type="button" class="practice-back" id="btn-abort-session">
+              <span class="icon-flip">${lucide('chevron-right', 16)}</span><span>Exit</span>
+            </button>
+            <div class="sim-live-meta">
+              <span class="pill ${session.feedbackMode === 'learning' ? 'cyan' : 'purple'}">${session.feedbackMode === 'learning' ? 'Learning' : 'Challenge'}</span>
+              <span class="sim-timer" id="sim-countdown">${lucide('clock', 14)} <span id="timer-display">10:00</span></span>
+              <button type="button" class="ui-btn ui-btn--sm" id="btn-finish-simulation">${lucide('check', 16)} Finish</button>
+            </div>
+          </div>
           <div class="sim-live-who">
             ${avatarHTML(char.name, 36)}
             <div>
@@ -611,12 +632,7 @@ function renderLiveSession(root) {
               <div class="sim-live-scenario">${esc(scenario.title)}</div>
             </div>
           </div>
-          <div class="sim-live-meta">
-            <span class="pill ${session.feedbackMode === 'learning' ? 'cyan' : 'purple'}">${session.feedbackMode === 'learning' ? 'Learning' : 'Challenge'}</span>
-            <span class="sim-timer" id="sim-countdown">${lucide('clock', 14)} <span id="timer-display">10:00</span></span>
-            <button type="button" class="ui-btn ui-btn--sm" id="btn-finish-simulation">${lucide('check', 16)} Finish</button>
-          </div>
-        </div>
+        </section>
 
         ${scenario.environment === 'emergency' ? `<div class="sim-emergency-note">${lucide('shield', 16)} <span><b>Educational drill:</b> this does not connect to real emergency services.</span></div>` : ''}
 
@@ -724,6 +740,7 @@ function renderLiveSession(root) {
     SimState.lastTranscript = '';
     SimState.micState = 'recording';
     renderMicControl();
+    setSimStatus('Listening… tap the mic again to stop');
 
     const wave = await MicUI.startWaveform($('#sim-mic-mount'));
     if (!wave.ok && wave.reason === 'denied') {
@@ -761,6 +778,7 @@ function renderLiveSession(root) {
   function stopSimRecording() {
     SimState.micState = 'processing';
     renderMicControl();
+    setSimStatus('Processing your speech…');
     MicUI.stopWaveform();
     if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
   }
@@ -978,8 +996,10 @@ function renderLiveSession(root) {
     };
 
     $('#btn-finish-simulation').onclick = () => {
-      if (SimState.sending) return;
+      if (SimState.sending || SimState.finishing) return;
       if (confirm('Finish and generate your performance report?')) {
+        const btn = $('#btn-finish-simulation');
+        if (btn) btn.disabled = true;
         finishLiveSimulation();
       }
     };
@@ -1065,9 +1085,12 @@ function renderLiveSession(root) {
   }
 
   async function finishLiveSimulation() {
+    // /end has no server idempotency guard: only the first activation may call it.
+    if (SimState.finishing) return;
     cleanupLiveState();
+    SimState.finishing = true;
     const session = SimState.activeSession;
-    if (!session) return;
+    if (!session) { SimState.finishing = false; return; }
 
     const root = $('#sim-container') || $('#view-inner');
     root.innerHTML = `
@@ -1100,6 +1123,7 @@ function renderLiveSession(root) {
       renderCurrentScreen();
     } catch (err) {
       apiError(err);
+      SimState.finishing = false;
       SimState.viewState = 'hub';
       renderCurrentScreen();
     }
@@ -1115,6 +1139,7 @@ function renderLiveSession(root) {
       SimState.turnAbort = null;
     }
     SimState.sending = false;
+    SimState.finishing = false;
     SimState.pendingTurn = null;
     SimState.micState = 'idle';
     if (window.MicUI) window.MicUI.stopAll();

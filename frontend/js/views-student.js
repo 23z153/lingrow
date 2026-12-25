@@ -258,292 +258,1042 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
 
 /* ---------------------------- READ ALOUD ---------------------------- */
 VIEW_RENDERERS['read-aloud'] = async (mount, opts = {}) => {
-  const refresh = Boolean(opts && opts.refresh);
-  const [passages, taxonomyRes] = await Promise.all([
-    Api.passages(null, refresh),
-    Api.getInterestTaxonomy().catch(() => ({ categories: [] })),
-  ]);
+  const initialRefresh = Boolean(opts && opts.refresh);
+  if (typeof mount._daReadAloudCleanup === 'function') {
+    try { mount._daReadAloudCleanup(); } catch (_) {}
+  }
+  const token = {};
+  mount._daReadAloudToken = token;
 
-  const catMap = new Map((taxonomyRes?.categories || []).map((c) => [c.key, c]));
+  let disposed = false;
+  let rootEl = null;
+  let loadSeq = 0;
+  let refreshInFlight = false;
+  let passages = [];
+  let catMap = new Map();
+  let selectedIndex = -1;
+  let panelSession = 0;
+  let submitting = false;
+  let activeRecordingId = 0;
+  let recordingSeq = 0;
+  let stopWatchdog = null;
+  let recordingStartedAt = 0;
+  let liveTranscript = '';
+  let micState = (typeof MicUI !== 'undefined' && MicUI && typeof MicUI.supported === 'function' && MicUI.supported()) ? 'idle' : 'unsupported';
+  let narrating = false;
+  let narrationPassageId = null;
+  let narrationSeq = 0;
+  let observer = null;
+  let originalSetView = null;
+  let wrappedSetView = null;
 
-  mount.innerHTML = `
-    ${PracticeUI.head({
-      title: 'Read aloud',
-      fantasy: 'Speaking Volcano',
-      subtitle: 'Practise pronunciation and fluency with short English passages.',
-      iconName: 'mic',
-      backView: 'speak',
-    })}
-    <div class="practice-toolbar">
-      <button class="ui-btn ui-btn--ghost ui-btn--sm" id="edit-volcano-interests-btn">${lucide('target', 16)} Customize interests</button>
-      <button class="ui-btn ui-btn--ghost ui-btn--sm" id="refresh-passages-btn">${lucide('activity', 16)} Show different passages</button>
-    </div>
-    <div class="passage-grid" id="passage-grid"></div>
-    <div id="practice-area" class="practice-area"></div>
-  `;
-  PracticeUI.bindBack(mount);
+  const raIcon = (name, size = 16) => (typeof lucide === 'function' ? lucide(name, size) : '');
+  const currentView = () => !disposed
+    && mount._daReadAloudToken === token
+    && !!rootEl
+    && document.contains(rootEl)
+    && (typeof S === 'undefined' || !S.view || S.view === 'read-aloud');
+  const reduceMotion = () => {
+    try { return !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches); } catch (_) { return false; }
+  };
+  const scrollBehavior = () => (reduceMotion() ? 'auto' : 'smooth');
 
-  const grid = $('#passage-grid');
-  if (!passages.length) {
-    grid.innerHTML = PracticeUI.empty({
-      title: 'No passages yet',
-      body: 'Load a fresh set of passages to start reading aloud.',
-      action: '<button class="ui-btn ui-btn--sm" id="empty-refresh">Load passages</button>',
-    });
-    $('#empty-refresh')?.addEventListener('click', () => VIEW_RENDERERS['read-aloud'](mount, { refresh: true }));
+  function announce(msg) {
+    if (!currentView() || !rootEl) return;
+    const live = rootEl.querySelector('#da-readaloud-live');
+    if (live) live.textContent = String(msg || '');
   }
 
-  passages.forEach((p) => {
-    const readingTime = p.estimatedReadingTime || `~${Math.max(1, Math.ceil((p.wordCount || 75) / 130))} min read`;
-    const primaryInterest = Array.isArray(p.interestKeys) && p.interestKeys[0] ? catMap.get(p.interestKeys[0]) : null;
-    const interestLabel = p.interestLabel || (primaryInterest ? primaryInterest.label : '');
-    const sourceText = p.sourceName ? `${p.sourceName}${p.license ? ` · ${p.license}` : ''}` : '';
-    grid.appendChild(el(`
-      <button type="button" class="passage-card" data-id="${p._id}">
-        <span class="passage-card__meta">
-          <span class="pill ${levelColor(p.level)}">${p.level}</span>
-          ${interestLabel ? `<span class="pill">${esc(interestLabel)}</span>` : ''}
-          <span class="passage-card__time">${readingTime}</span>
-        </span>
-        <span class="passage-card__title">${esc(p.title)}</span>
-        <span class="passage-card__foot">${p.wordCount || 75} words${sourceText ? ` · ${esc(sourceText)}` : ''}</span>
-      </button>`));
-  });
-  grid.querySelectorAll('[data-id]').forEach((card) => {
-    card.onclick = () => openReadAloudPractice(passages.find((p) => p._id === card.dataset.id));
-  });
+  function ensureRoot() {
+    if (rootEl && rootEl.isConnected && mount.contains(rootEl)) return;
+    mount.innerHTML = '<div class="da-readaloud" aria-labelledby="da-readaloud-title"><div class="da-readaloud-content"></div><span id="da-readaloud-live" class="da-readaloud-sr-only" role="status" aria-live="polite" aria-atomic="true"></span></div>';
+    rootEl = mount.querySelector('.da-readaloud');
+  }
 
-  const editInterestsBtn = $('#edit-volcano-interests-btn');
-  if (editInterestsBtn) {
-    editInterestsBtn.onclick = () => {
+  function paint(inner) {
+    ensureRoot();
+    const content = rootEl.querySelector('.da-readaloud-content');
+    if (content) content.innerHTML = inner;
+  }
+
+  function focusIfLostInRoot(hadFocus, target) {
+    if (!hadFocus) return;
+    const active = document.activeElement;
+    if (active && rootEl && rootEl.contains(active)) return;
+    const el = target && rootEl ? rootEl.querySelector(target) : null;
+    if (el && typeof el.focus === 'function') {
+      try { el.focus({ preventScroll: true }); } catch (_) {}
+    }
+  }
+
+  function heroMarkup({ subtitle = '', chips = [] } = {}) {
+    const chipItems = ['Read Aloud', 'Pronunciation scoring', ...chips]
+      .map((c) => `<span class="da-readaloud-chip" role="listitem">${esc(c)}</span>`)
+      .join('');
+    return `
+      <section class="da-readaloud-hero">
+        <button type="button" class="da-readaloud-back" data-back-view="speak">${raIcon('chevron-right', 16)}<span>Back to Speak</span></button>
+        <div class="da-readaloud-hero__row">
+          <div class="da-readaloud-hero__copy">
+            <p class="da-readaloud-eyebrow">Speak &middot; Speaking Volcano</p>
+            <h1 class="da-readaloud-title" id="da-readaloud-title" tabindex="-1">Speaking Volcano</h1>
+            <p class="da-readaloud-sub">${esc(subtitle || 'Practise pronunciation and fluency with short English passages.')}</p>
+          </div>
+          <span class="da-readaloud-hero__emblem" aria-hidden="true">${raIcon('mic', 28)}</span>
+        </div>
+        <div class="da-readaloud-chips" role="list">${chipItems}</div>
+      </section>`;
+  }
+
+  function clearWatchdog() {
+    if (stopWatchdog) {
+      clearTimeout(stopWatchdog);
+      stopWatchdog = null;
+    }
+  }
+
+  function paintListenButton(active) {
+    const b = rootEl && rootEl.querySelector('#da-readaloud-listen');
+    if (!b) return;
+    b.setAttribute('aria-pressed', active ? 'true' : 'false');
+    b.setAttribute('aria-label', active ? 'Stop narration' : 'Listen to passage');
+    b.classList.toggle('is-playing', Boolean(active));
+    b.innerHTML = active
+      ? `${raIcon('pause', 16)}<span>Stop narration</span>`
+      : `${raIcon('volume-2', 16)}<span>Listen to passage</span>`;
+  }
+
+  function stopNarration(force = false) {
+    const shouldStop = force || narrating || narrationPassageId !== null;
+    narrationSeq += 1;
+    narrating = false;
+    narrationPassageId = null;
+    if (shouldStop) {
+      try {
+        if (typeof SpeechOutput !== 'undefined' && SpeechOutput && typeof SpeechOutput.stop === 'function') SpeechOutput.stop();
+      } catch (_) {}
+    }
+    paintListenButton(false);
+  }
+
+  function cancelActiveRecording() {
+    clearWatchdog();
+    activeRecordingId = 0;
+    try {
+      if (typeof MicUI !== 'undefined' && MicUI && typeof MicUI.stopWaveform === 'function') MicUI.stopWaveform();
+    } catch (_) {}
+    try {
+      if (typeof SpeechInput !== 'undefined' && SpeechInput && SpeechInput.listening && typeof SpeechInput.stop === 'function') SpeechInput.stop();
+    } catch (_) {}
+  }
+
+  function resetWorkspace() {
+    cancelActiveRecording();
+    stopNarration();
+    panelSession += 1;
+    submitting = false;
+    selectedIndex = -1;
+    liveTranscript = '';
+    recordingStartedAt = 0;
+    recordingSeq = 0;
+    micState = (typeof MicUI !== 'undefined' && MicUI && typeof MicUI.supported === 'function' && MicUI.supported()) ? 'idle' : 'unsupported';
+  }
+
+  function renderLoading(message) {
+    const label = message || 'Loading passages...';
+    paint(`
+      ${heroMarkup()}
+      <section class="da-readaloud-library" aria-busy="true" aria-label="Passage library loading">
+        <div class="da-readaloud-section-head">
+          <h2 class="da-readaloud-section-title">Passage library</h2>
+          <span class="da-readaloud-status">${esc(label)}</span>
+        </div>
+        <div class="da-readaloud-grid" aria-hidden="true">
+          ${[0, 1, 2, 3].map(() => `
+            <div class="da-readaloud-skeleton-card">
+              <span class="da-readaloud-skeleton da-readaloud-skeleton--pill"></span>
+              <span class="da-readaloud-skeleton da-readaloud-skeleton--title"></span>
+              <span class="da-readaloud-skeleton da-readaloud-skeleton--line"></span>
+              <span class="da-readaloud-skeleton da-readaloud-skeleton--line da-readaloud-skeleton--short"></span>
+            </div>`).join('')}
+        </div>
+      </section>`);
+    PracticeUI.bindBack(mount);
+    announce('Loading Speaking Volcano passages.');
+  }
+
+  function renderLoadError(err, restoreFocus = false) {
+    const detail = (err && err.message) ? String(err.message) : 'The passage library did not respond.';
+    paint(`
+      ${heroMarkup()}
+      <section class="da-readaloud-state-card da-readaloud-state-card--error" aria-labelledby="da-readaloud-loaderror-title">
+        <div class="da-readaloud-state-icon" aria-hidden="true">${raIcon('triangle-alert', 26)}</div>
+        <h2 class="da-readaloud-state-title" id="da-readaloud-loaderror-title" tabindex="-1">Could not load passages</h2>
+        <p class="da-readaloud-state-body">${esc(detail)}</p>
+        <div class="da-readaloud-state-actions">
+          <button type="button" class="da-readaloud-btn da-readaloud-btn--primary" id="da-readaloud-retry-load">Try again</button>
+        </div>
+      </section>`);
+    PracticeUI.bindBack(mount);
+    announce('Could not load passages. ' + detail);
+    const retry = rootEl.querySelector('#da-readaloud-retry-load');
+    if (retry) retry.addEventListener('click', () => {
+      if (retry.disabled) return;
+      loadLibrary(initialRefresh, true);
+    });
+    focusIfLostInRoot(restoreFocus, '#da-readaloud-retry-load');
+  }
+
+  function renderEmpty(restoreFocus = false) {
+    paint(`
+      ${heroMarkup({ chips: ['0 passages available'] })}
+      <section class="da-readaloud-state-card" aria-labelledby="da-readaloud-empty-title">
+        <div class="da-readaloud-state-icon" aria-hidden="true">${raIcon('book-open', 26)}</div>
+        <h2 class="da-readaloud-state-title" id="da-readaloud-empty-title" tabindex="-1">No passages available right now</h2>
+        <p class="da-readaloud-state-body">No passages are currently available for your account. Load a fresh set or check back later.</p>
+        <div class="da-readaloud-state-actions">
+          <button type="button" class="da-readaloud-btn da-readaloud-btn--primary" id="da-readaloud-empty-refresh">Load fresh passages</button>
+        </div>
+      </section>`);
+    PracticeUI.bindBack(mount);
+    announce('No passages are currently available.');
+    const btn = rootEl.querySelector('#da-readaloud-empty-refresh');
+    if (btn) btn.addEventListener('click', () => {
+      if (btn.disabled) return;
+      loadLibrary(true, true);
+    });
+    focusIfLostInRoot(restoreFocus, '#da-readaloud-empty-refresh');
+  }
+
+  function levelClass(level) {
+    const l = String(level || '').toLowerCase();
+    if (l === 'beginner') return 'da-readaloud-level--beginner';
+    if (l === 'intermediate') return 'da-readaloud-level--intermediate';
+    if (l === 'advanced') return 'da-readaloud-level--advanced';
+    return 'da-readaloud-level--unknown';
+  }
+
+  function passageReadingTime(p) {
+    if (p && p.estimatedReadingTime) return String(p.estimatedReadingTime);
+    const wc = Number(p && p.wordCount);
+    if (Number.isFinite(wc) && wc > 0) return `~${Math.max(1, Math.ceil(wc / 130))} min read`;
+    return '';
+  }
+
+  function passageInterestLabel(p) {
+    if (p && p.interestLabel) return String(p.interestLabel);
+    const keys = p && Array.isArray(p.interestKeys) ? p.interestKeys : [];
+    for (const k of keys) {
+      const cat = catMap.get(k);
+      if (cat && cat.label) return String(cat.label);
+    }
+    return '';
+  }
+
+  function passageCardMarkup(p, idx) {
+    const title = (p && p.title && String(p.title).trim()) ? String(p.title) : 'Untitled passage';
+    const level = (p && p.level) ? String(p.level) : '';
+    const interest = passageInterestLabel(p);
+    const time = passageReadingTime(p);
+    const words = Number(p && p.wordCount);
+    const sourceText = p && p.sourceName ? `${p.sourceName}${p.license ? ' | ' + p.license : ''}` : '';
+    const id = p && p._id ? String(p._id) : '';
+    return `
+      <button type="button" class="da-readaloud-card" data-passage-idx="${idx}" data-passage-id="${esc(id)}" aria-label="${esc(title)}${level ? `, ${esc(level)} level` : ''}">
+        <span class="da-readaloud-card__top">
+          ${level ? `<span class="da-readaloud-level ${levelClass(level)}">${esc(level)}</span>` : ''}
+          ${interest ? `<span class="da-readaloud-tag">${esc(interest)}</span>` : ''}
+          ${time ? `<span class="da-readaloud-card__time">${esc(time)}</span>` : ''}
+        </span>
+        <span class="da-readaloud-card__title">${esc(title)}</span>
+        <span class="da-readaloud-card__meta">
+          ${Number.isFinite(words) && words > 0 ? `<span>${Math.round(words)} words</span>` : ''}
+          ${sourceText ? `<span>${esc(sourceText)}</span>` : ''}
+        </span>
+        <span class="da-readaloud-card__cta" aria-hidden="true"><span>Open reading workspace</span><span class="da-readaloud-icon-arrow">${raIcon('chevron-right', 16)}</span></span>
+      </button>`;
+  }
+
+  function renderLoaded() {
+    const countLabel = `${passages.length} ${passages.length === 1 ? 'passage' : 'passages'} available`;
+    paint(`
+      ${heroMarkup({ chips: [countLabel] })}
+      <section class="da-readaloud-library" aria-labelledby="da-readaloud-library-title">
+        <div class="da-readaloud-toolbar">
+          <div>
+            <h2 class="da-readaloud-section-title" id="da-readaloud-library-title" tabindex="-1">Passage library</h2>
+            <p class="da-readaloud-section-sub" id="da-readaloud-count">${esc(countLabel)}</p>
+          </div>
+          <div class="da-readaloud-toolbar-actions">
+            <button type="button" class="da-readaloud-btn da-readaloud-btn--ghost" id="da-readaloud-interests-btn">${raIcon('target', 16)}<span>Customize interests</span></button>
+            <button type="button" class="da-readaloud-btn da-readaloud-btn--ghost" id="da-readaloud-refresh">${raIcon('activity', 16)}<span>Show different passages</span></button>
+          </div>
+        </div>
+        <div class="da-readaloud-inline-error" id="da-readaloud-inline-error" hidden></div>
+        <div class="da-readaloud-grid" id="da-readaloud-grid">
+          ${passages.map((p, idx) => passageCardMarkup(p, idx)).join('')}
+        </div>
+      </section>
+      <section class="da-readaloud-workspace" id="da-readaloud-workspace" aria-label="Reading workspace"></section>`);
+    PracticeUI.bindBack(mount);
+
+    rootEl.querySelectorAll('.da-readaloud-card').forEach((card) => {
+      card.addEventListener('click', () => openPassage(Number(card.dataset.passageIdx)));
+    });
+
+    const interestsBtn = rootEl.querySelector('#da-readaloud-interests-btn');
+    if (interestsBtn) interestsBtn.addEventListener('click', () => {
+      if (submitting) return;
+      cancelActiveRecording();
+      stopNarration();
       if (typeof window.openEditInterestsModal === 'function') {
-        window.openEditInterestsModal({
-          onSaved: () => VIEW_RENDERERS['read-aloud'](mount, { refresh: true }),
-        });
+        window.openEditInterestsModal({ onSaved: () => VIEW_RENDERERS['read-aloud'](mount, { refresh: true }) });
       } else {
         setView('interests-onboarding');
       }
-    };
+    });
+
+    const refreshBtn = rootEl.querySelector('#da-readaloud-refresh');
+    if (refreshBtn) refreshBtn.addEventListener('click', () => {
+      if (refreshInFlight || submitting) return;
+      refreshLoadedLibrary();
+    });
   }
 
-  const refreshBtn = $('#refresh-passages-btn');
-  if (refreshBtn) {
-    refreshBtn.onclick = async () => {
-      Loader.button(refreshBtn, true, 'Scraping fresh passages…');
-      try {
-        await VIEW_RENDERERS['read-aloud'](mount, { refresh: true });
-      } catch (err) {
-        apiError(err);
-        Loader.button(refreshBtn, false);
-      }
-    };
+  function showInlineError(err, focusRetry = false) {
+    if (!rootEl) return;
+    const host = rootEl.querySelector('#da-readaloud-inline-error');
+    if (!host) return;
+    if (!err) {
+      host.hidden = true;
+      host.innerHTML = '';
+      return;
+    }
+    const detail = (err && err.message) ? String(err.message) : 'The passage library did not respond.';
+    host.hidden = false;
+    host.innerHTML = `
+      <div class="da-readaloud-inline-error__inner">
+        <span class="da-readaloud-inline-error__text">${raIcon('triangle-alert', 16)}<span>Could not refresh passages. ${esc(detail)}</span></span>
+        <button type="button" class="da-readaloud-btn da-readaloud-btn--ghost da-readaloud-btn--sm" id="da-readaloud-retry-refresh">Try again</button>
+      </div>`;
+    const retry = host.querySelector('#da-readaloud-retry-refresh');
+    if (retry) {
+      retry.addEventListener('click', () => {
+        if (refreshInFlight || submitting) return;
+        refreshLoadedLibrary();
+      });
+      if (focusRetry) { try { retry.focus(); } catch (_) {} }
+    }
   }
+
+  async function refreshLoadedLibrary() {
+    if (!currentView() || refreshInFlight || submitting) return;
+    if (activeRecordingId || micState === 'recording' || micState === 'processing') {
+      announce('Stop recording before loading new passages.');
+      if (typeof toast === 'function') toast('Stop recording before loading new passages.', 'info');
+      return;
+    }
+    stopNarration();
+    refreshInFlight = true;
+    const refreshBtn = rootEl.querySelector('#da-readaloud-refresh');
+    if (refreshBtn && typeof Loader !== 'undefined' && Loader && typeof Loader.button === 'function') {
+      Loader.button(refreshBtn, true, 'Finding fresh passages...');
+    } else if (refreshBtn) {
+      refreshBtn.disabled = true;
+      refreshBtn.textContent = 'Finding fresh passages...';
+    }
+    showInlineError(null);
+    announce('Loading fresh passages.');
+    try {
+      const [nextPassages, nextTaxonomy] = await Promise.all([
+        Api.passages(null, true),
+        Api.getInterestTaxonomy().catch(() => ({ categories: [] })),
+      ]);
+      if (!currentView()) return;
+      refreshInFlight = false;
+      const hadFocus = !!(rootEl && document.activeElement && rootEl.contains(document.activeElement));
+      passages = Array.isArray(nextPassages) ? nextPassages : [];
+      const cats = nextTaxonomy && Array.isArray(nextTaxonomy.categories) ? nextTaxonomy.categories : [];
+      catMap = new Map(cats.filter((c) => c && c.key).map((c) => [c.key, c]));
+      resetWorkspace();
+      if (!passages.length) {
+        renderEmpty(hadFocus);
+      } else {
+        renderLoaded();
+        focusIfLostInRoot(hadFocus, '#da-readaloud-library-title');
+        announce(`Loaded ${passages.length} ${passages.length === 1 ? 'passage' : 'passages'}.`);
+      }
+    } catch (err) {
+      if (!currentView()) return;
+      refreshInFlight = false;
+      const btnNow = rootEl.querySelector('#da-readaloud-refresh');
+      if (btnNow && typeof Loader !== 'undefined' && Loader && typeof Loader.button === 'function') Loader.button(btnNow, false);
+      else if (btnNow) btnNow.disabled = false;
+      showInlineError(err, true);
+      announce('Could not refresh passages. ' + ((err && err.message) ? String(err.message) : 'Please try again.'));
+    }
+  }
+
+  async function loadLibrary(useRefresh, forceFocus = false) {
+    const seq = ++loadSeq;
+    const hadFocusBeforeLoading = forceFocus || !!(rootEl && document.activeElement && rootEl.contains(document.activeElement));
+    renderLoading(useRefresh ? 'Loading fresh passages...' : 'Loading passages...');
+    focusIfLostInRoot(hadFocusBeforeLoading, '#da-readaloud-title');
+    let nextPassages;
+    let nextTaxonomy;
+    try {
+      [nextPassages, nextTaxonomy] = await Promise.all([
+        Api.passages(null, Boolean(useRefresh)),
+        Api.getInterestTaxonomy().catch(() => ({ categories: [] })),
+      ]);
+    } catch (err) {
+      if (!currentView() || seq !== loadSeq) return;
+      const restoreFocus = !!(rootEl && document.activeElement && rootEl.contains(document.activeElement));
+      renderLoadError(err, restoreFocus);
+      return;
+    }
+    if (!currentView() || seq !== loadSeq) return;
+    const hadFocus = !!(rootEl && document.activeElement && rootEl.contains(document.activeElement));
+    passages = Array.isArray(nextPassages) ? nextPassages : [];
+    const cats = nextTaxonomy && Array.isArray(nextTaxonomy.categories) ? nextTaxonomy.categories : [];
+    catMap = new Map(cats.filter((c) => c && c.key).map((c) => [c.key, c]));
+    resetWorkspace();
+    if (!passages.length) {
+      renderEmpty(hadFocus);
+    } else {
+      renderLoaded();
+      focusIfLostInRoot(hadFocus, '#da-readaloud-library-title');
+      announce(`Loaded ${passages.length} ${passages.length === 1 ? 'passage' : 'passages'}.`);
+    }
+  }
+
+  function returnToLibrary() {
+    if (!currentView() || !rootEl) return;
+    const grid = rootEl.querySelector('#da-readaloud-grid');
+    if (grid) grid.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    const active = rootEl.querySelector('.da-readaloud-card[aria-current="true"]');
+    if (active) active.focus({ preventScroll: true });
+    else {
+      const heading = rootEl.querySelector('#da-readaloud-library-title');
+      if (heading) heading.focus({ preventScroll: true });
+    }
+    announce('Returned to the passage library.');
+  }
+
+  function openPassage(index, options = {}) {
+    if (!currentView() || submitting) return;
+    if (!Number.isInteger(index) || index < 0 || index >= passages.length) return;
+    const ws = rootEl.querySelector('#da-readaloud-workspace');
+    if (!ws) return;
+    const shouldFocus = options.focus !== false;
+    const shouldScroll = options.scroll !== false;
+    if (index === selectedIndex && ws.querySelector('.da-readaloud-panel')) {
+      if (shouldScroll) ws.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+      if (shouldFocus) {
+        const sameTitle = rootEl.querySelector('#da-readaloud-passage-title');
+        if (sameTitle) { try { sameTitle.focus({ preventScroll: true }); } catch (_) {} }
+      }
+      return;
+    }
+    cancelActiveRecording();
+    stopNarration();
+    panelSession += 1;
+    submitting = false;
+    selectedIndex = index;
+    liveTranscript = '';
+    recordingStartedAt = 0;
+    recordingSeq = 0;
+    micState = (typeof MicUI !== 'undefined' && MicUI && typeof MicUI.supported === 'function' && MicUI.supported()) ? 'idle' : 'unsupported';
+    renderWorkspace({ focus: shouldFocus, scroll: shouldScroll });
+    rootEl.querySelectorAll('.da-readaloud-card').forEach((card) => {
+      const active = Number(card.dataset.passageIdx) === selectedIndex;
+      card.classList.toggle('is-selected', active);
+      if (active) card.setAttribute('aria-current', 'true');
+      else card.removeAttribute('aria-current');
+    });
+    const passage = passages[selectedIndex];
+    const title = (passage && passage.title && String(passage.title).trim()) ? String(passage.title) : 'Untitled passage';
+    announce(`Passage ${selectedIndex + 1} of ${passages.length}: ${title}.`);
+  }
+
+  function renderWorkspace({ focus = false, scroll = false } = {}) {
+    const passage = passages[selectedIndex];
+    const ws = rootEl && rootEl.querySelector('#da-readaloud-workspace');
+    if (!passage || !ws) return;
+    const session = panelSession;
+    const title = (passage.title && String(passage.title).trim()) ? String(passage.title) : 'Untitled passage';
+    const level = passage.level ? String(passage.level) : '';
+    const interest = passageInterestLabel(passage);
+    const time = passageReadingTime(passage);
+    const words = Number(passage.wordCount);
+    const total = passages.length;
+    const position = selectedIndex + 1;
+    const passageText = passage.text == null ? '' : String(passage.text);
+    const hasPassageText = passageText.trim().length > 0;
+    const safeSourceUrl = passage.sourceUrl && /^https?:\/\//i.test(String(passage.sourceUrl)) ? String(passage.sourceUrl) : '';
+    const sourceLine = passage.sourceName
+      ? `<div class="da-readaloud-source">${safeSourceUrl
+          ? `Source: <a href="${esc(safeSourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(String(passage.sourceName))}</a>`
+          : `Source: ${esc(String(passage.sourceName))}`}${passage.license ? ` (${esc(String(passage.license))})` : ''}</div>`
+      : '';
+
+    ws.innerHTML = `
+      <div class="da-readaloud-panel">
+        <div class="da-readaloud-panel__head">
+          <div class="da-readaloud-panel__nav">
+            <button type="button" class="da-readaloud-btn da-readaloud-btn--ghost da-readaloud-btn--sm" id="da-readaloud-prev" ${selectedIndex <= 0 ? 'disabled' : ''} aria-label="Previous passage"><span class="da-readaloud-icon-flip">${raIcon('chevron-right', 16)}</span><span>Previous</span></button>
+            <span class="da-readaloud-position">Passage ${position} of ${total}</span>
+            <button type="button" class="da-readaloud-btn da-readaloud-btn--ghost da-readaloud-btn--sm" id="da-readaloud-next" ${selectedIndex >= total - 1 ? 'disabled' : ''} aria-label="Next passage"><span>Next</span>${raIcon('chevron-right', 16)}</button>
+          </div>
+          <button type="button" class="da-readaloud-btn da-readaloud-btn--ghost da-readaloud-btn--sm" id="da-readaloud-library-return">${raIcon('library', 16)}<span>Return to library</span></button>
+        </div>
+
+        <div class="da-readaloud-meta">
+          ${level ? `<span class="da-readaloud-level ${levelClass(level)}">${esc(level)}</span>` : ''}
+          ${interest ? `<span class="da-readaloud-tag">${esc(interest)}</span>` : ''}
+          ${time ? `<span class="da-readaloud-meta__item">${esc(time)}</span>` : ''}
+          ${Number.isFinite(words) && words > 0 ? `<span class="da-readaloud-meta__item">${Math.round(words)} words</span>` : ''}
+        </div>
+        <h2 class="da-readaloud-passage-title" id="da-readaloud-passage-title" tabindex="-1">${esc(title)}</h2>
+        ${sourceLine}
+
+        <div class="da-readaloud-reading-block">
+          <div class="da-readaloud-reading-head">
+            <span class="da-readaloud-reading-label">Read the passage</span>
+          </div>
+          <div class="da-readaloud-passage" id="da-readaloud-passage-text" tabindex="0" role="region" aria-label="Passage text">${hasPassageText ? esc(passageText) : '<span class="da-readaloud-passage-empty">No passage text was provided for this passage.</span>'}</div>
+        </div>
+
+        <div class="da-readaloud-controls">
+          <button type="button" class="da-readaloud-btn da-readaloud-btn--listen" id="da-readaloud-listen" aria-pressed="false" aria-label="Listen to passage">${raIcon('volume-2', 16)}<span>Listen to passage</span></button>
+          <div id="da-readaloud-mic" class="da-readaloud-mic"></div>
+        </div>
+
+        <div class="da-readaloud-transcript-wrap">
+          <div class="da-readaloud-transcript-label">Live transcript</div>
+          <div class="da-readaloud-transcript" id="da-readaloud-transcript" aria-live="polite">Your speech will appear here as you read.</div>
+        </div>
+
+        <div id="da-readaloud-result" class="da-readaloud-result"></div>
+      </div>`;
+
+    const isPanelCurrent = (sess) => currentView()
+      && sess === panelSession
+      && !!rootEl
+      && !!rootEl.querySelector('#da-readaloud-workspace .da-readaloud-panel');
+
+    const prevBtn = rootEl.querySelector('#da-readaloud-prev');
+    if (prevBtn) prevBtn.addEventListener('click', () => {
+      if (submitting || !isPanelCurrent(session) || selectedIndex <= 0) return;
+      openPassage(selectedIndex - 1, { focus: true, scroll: false });
+    });
+    const nextBtn = rootEl.querySelector('#da-readaloud-next');
+    if (nextBtn) nextBtn.addEventListener('click', () => {
+      if (submitting || !isPanelCurrent(session) || selectedIndex >= passages.length - 1) return;
+      openPassage(selectedIndex + 1, { focus: true, scroll: false });
+    });
+    const returnBtn = rootEl.querySelector('#da-readaloud-library-return');
+    if (returnBtn) returnBtn.addEventListener('click', () => {
+      if (!isPanelCurrent(session)) return;
+      returnToLibrary();
+    });
+
+    const listenBtn = rootEl.querySelector('#da-readaloud-listen');
+    if (listenBtn) listenBtn.addEventListener('click', () => {
+      if (!isPanelCurrent(session) || submitting) return;
+      if (narrating || (typeof SpeechOutput !== 'undefined' && SpeechOutput && SpeechOutput.speaking)) {
+        stopNarration(true);
+        announce('Narration stopped.');
+        return;
+      }
+      if (activeRecordingId || micState === 'recording' || micState === 'processing') {
+        announce('Stop recording before listening to the passage.');
+        return;
+      }
+      const text = String(passage.text || '').trim();
+      if (!text) {
+        announce('This passage has no text to narrate.');
+        return;
+      }
+      if (typeof SpeechOutput === 'undefined' || !SpeechOutput || !SpeechOutput.supported || typeof SpeechOutput.speak !== 'function') {
+        if (typeof toast === 'function') toast('Text-to-speech is not supported in this browser', 'coral');
+        announce('Narration is not supported in this browser.');
+        return;
+      }
+      const narrSeq = ++narrationSeq;
+      narrating = true;
+      narrationPassageId = passage._id;
+      paintListenButton(true);
+      announce('Reading the passage aloud.');
+      try {
+        SpeechOutput.speak(text, {
+          onEnd: () => {
+            if (!isPanelCurrent(session) || narrSeq !== narrationSeq || narrationPassageId !== passage._id) return;
+            narrating = false;
+            narrationPassageId = null;
+            paintListenButton(false);
+          },
+        });
+      } catch (_) {
+        if (narrSeq === narrationSeq) {
+          narrating = false;
+          narrationPassageId = null;
+          paintListenButton(false);
+        }
+        if (typeof toast === 'function') toast('Could not start narration', 'coral');
+        announce('Could not start narration.');
+      }
+    });
+
+    function renderMic() {
+      const host = rootEl && rootEl.querySelector('#da-readaloud-mic');
+      if (!host) return;
+      if (typeof MicUI === 'undefined' || !MicUI || typeof MicUI.markup !== 'function') {
+        host.innerHTML = '';
+        return;
+      }
+      host.innerHTML = MicUI.markup(micState, {
+        idleLabel: 'Tap the mic and read the passage aloud',
+        resultLabel: 'Score ready. Tap to read again',
+      });
+      const action = host.querySelector('[data-mic-action]');
+      if (action) action.addEventListener('click', () => {
+        if (!isPanelCurrent(session) || submitting) return;
+        if (micState === 'recording') stopRecording();
+        else startRecording();
+      });
+      const lb = rootEl.querySelector('#da-readaloud-listen');
+      if (lb) lb.disabled = submitting || micState === 'recording' || micState === 'processing';
+    }
+
+    function syncBusyState() {
+      if (!isPanelCurrent(session)) return;
+      const prev = rootEl.querySelector('#da-readaloud-prev');
+      if (prev) prev.disabled = submitting || selectedIndex <= 0;
+      const next = rootEl.querySelector('#da-readaloud-next');
+      if (next) next.disabled = submitting || selectedIndex >= passages.length - 1;
+      const back = rootEl.querySelector('#da-readaloud-library-return');
+      if (back) back.disabled = submitting;
+      const lb = rootEl.querySelector('#da-readaloud-listen');
+      if (lb) lb.disabled = submitting || micState === 'recording' || micState === 'processing';
+      rootEl.querySelectorAll('.da-readaloud-card').forEach((c) => { c.disabled = submitting; });
+      ['#da-readaloud-refresh', '#da-readaloud-interests-btn'].forEach((sel) => {
+        const b = rootEl.querySelector(sel);
+        if (b && b.dataset.loading !== '1') b.disabled = submitting;
+      });
+      const retry = rootEl.querySelector('#da-readaloud-retry-submit');
+      if (retry) retry.disabled = submitting;
+    }
+
+    async function startRecording() {
+      if (!isPanelCurrent(session) || submitting) return;
+      if (activeRecordingId || micState === 'recording' || micState === 'processing') return;
+      if (typeof MicUI === 'undefined' || !MicUI || typeof MicUI.supported !== 'function' || !MicUI.supported()
+        || typeof SpeechInput === 'undefined' || !SpeechInput || typeof SpeechInput.start !== 'function') {
+        micState = 'unsupported';
+        renderMic();
+        syncBusyState();
+        announce('Speech recognition is not supported in this browser.');
+        return;
+      }
+      stopNarration();
+      micState = 'recording';
+      const recId = ++recordingSeq;
+      activeRecordingId = recId;
+      recordingStartedAt = Date.now();
+      liveTranscript = '';
+      const liveEl = rootEl.querySelector('#da-readaloud-transcript');
+      if (liveEl) liveEl.textContent = '';
+      const resultHost = rootEl.querySelector('#da-readaloud-result');
+      if (resultHost) resultHost.innerHTML = '';
+      renderMic();
+      syncBusyState();
+      announce('Recording started. Read the passage aloud, then stop recording.');
+
+      let wave;
+      try {
+        wave = await MicUI.startWaveform(rootEl.querySelector('#da-readaloud-mic'));
+      } catch (_) {
+        wave = { ok: false, reason: 'error' };
+      }
+      if (!isPanelCurrent(session) || activeRecordingId !== recId || micState !== 'recording') {
+        try { if (typeof MicUI.stopWaveform === 'function') MicUI.stopWaveform(); } catch (_) {}
+        if (isPanelCurrent(session) && activeRecordingId === recId) {
+          clearWatchdog();
+          activeRecordingId = 0;
+          micState = 'retry';
+          renderMic();
+          syncBusyState();
+          announce('No speech was captured. Tap the microphone and try again.');
+        }
+        return;
+      }
+      if (!wave || !wave.ok) {
+        activeRecordingId = 0;
+        if (wave && wave.reason === 'denied') micState = 'denied';
+        else if (wave && wave.reason === 'unsupported') micState = 'unsupported';
+        else micState = 'retry';
+        renderMic();
+        syncBusyState();
+        announce(micState === 'denied'
+          ? 'Microphone permission was denied. Allow microphone access and try again.'
+          : micState === 'unsupported'
+            ? 'Microphone access is not available in this browser.'
+            : 'Could not access the microphone. Check your audio input and try again.');
+        return;
+      }
+      try {
+        SpeechInput.start({
+          continuous: false,
+          maxRestarts: 2,
+          onResult: ({ final, interim }) => {
+            if (!isPanelCurrent(session) || recId !== activeRecordingId || micState !== 'recording') return;
+            if (typeof final === 'string' && final.trim()) liveTranscript = final.trim();
+            const display = `${liveTranscript} ${interim || ''}`.trim();
+            const el = rootEl.querySelector('#da-readaloud-transcript');
+            if (el) el.textContent = display;
+          },
+          onEnd: (finalTranscript) => {
+            if (!isPanelCurrent(session) || recId !== activeRecordingId) return;
+            try { if (typeof MicUI.stopWaveform === 'function') MicUI.stopWaveform(); } catch (_) {}
+            consumeRecording(finalTranscript, recId);
+          },
+          onError: (err) => {
+            if (!isPanelCurrent(session) || recId !== activeRecordingId) return;
+            activeRecordingId = 0;
+            clearWatchdog();
+            try { if (typeof MicUI.stopWaveform === 'function') MicUI.stopWaveform(); } catch (_) {}
+            micState = (typeof MicUI.classifyError === 'function') ? MicUI.classifyError(err) : 'retry';
+            renderMic();
+            syncBusyState();
+            if (micState === 'denied') announce('Microphone permission was denied. Allow microphone access and try again.');
+            else if (micState === 'unsupported') announce('Speech recognition is not supported in this browser.');
+            else announce('Speech recognition stopped. Tap the microphone and try again.');
+          },
+        });
+      } catch (_) {
+        if (recId === activeRecordingId) {
+          activeRecordingId = 0;
+          clearWatchdog();
+          try { if (typeof MicUI.stopWaveform === 'function') MicUI.stopWaveform(); } catch (_) {}
+          micState = 'retry';
+          renderMic();
+          syncBusyState();
+          announce('Could not start speech recognition. Tap the microphone and try again.');
+        }
+      }
+    }
+
+    function stopRecording() {
+      if (!isPanelCurrent(session) || !activeRecordingId || micState !== 'recording') return;
+      const recId = activeRecordingId;
+      micState = 'processing';
+      renderMic();
+      syncBusyState();
+      announce('Recording stopped. Scoring your reading.');
+      try { if (typeof MicUI.stopWaveform === 'function') MicUI.stopWaveform(); } catch (_) {}
+      clearWatchdog();
+      stopWatchdog = setTimeout(() => {
+        stopWatchdog = null;
+        if (!isPanelCurrent(session) || recId !== activeRecordingId || micState !== 'processing') return;
+        consumeRecording(liveTranscript, recId);
+      }, 3500);
+      try {
+        if (typeof SpeechInput !== 'undefined' && SpeechInput && SpeechInput.listening && typeof SpeechInput.stop === 'function') SpeechInput.stop();
+      } catch (_) {}
+    }
+
+    function consumeRecording(finalTranscript, recId) {
+      if (!isPanelCurrent(session) || recId !== activeRecordingId) return;
+      activeRecordingId = 0;
+      clearWatchdog();
+      const transcript = String(finalTranscript || liveTranscript || '').trim();
+      if (!transcript) {
+        micState = 'retry';
+        renderMic();
+        syncBusyState();
+        announce('No speech was captured. Tap the microphone and try again.');
+        return;
+      }
+      const seconds = Math.max(1, Math.round((Date.now() - (recordingStartedAt || Date.now())) / 1000));
+      submitAttempt(transcript, seconds);
+    }
+
+    function renderSubmitError(message, transcript, seconds) {
+      const host = rootEl && rootEl.querySelector('#da-readaloud-result');
+      if (!host) return;
+      host.innerHTML = `
+        <div class="da-readaloud-error-card">
+          <div class="da-readaloud-error-card__head">${raIcon('triangle-alert', 18)}<span>Could not score your reading</span></div>
+          <p class="da-readaloud-error-card__body">${esc(message || 'The scoring service did not respond.')}</p>
+          <button type="button" class="da-readaloud-btn da-readaloud-btn--primary da-readaloud-btn--sm" id="da-readaloud-retry-submit">Retry scoring</button>
+        </div>`;
+      const retry = host.querySelector('#da-readaloud-retry-submit');
+      if (retry) {
+        retry.addEventListener('click', () => {
+          if (!isPanelCurrent(session) || submitting) return;
+          retry.disabled = true;
+          submitAttempt(transcript, seconds);
+        });
+        try { retry.focus(); } catch (_) {}
+      }
+    }
+
+    function renderResult(attempt, xpGain, hasXp) {
+      const host = rootEl && rootEl.querySelector('#da-readaloud-result');
+      if (!host) return;
+      const scores = Array.isArray(attempt.wordScores) ? attempt.wordScores : [];
+      const good = scores.filter((w) => w && w.status === 'good').length;
+      const rawPScore = attempt.pronunciationScore ?? attempt.accuracy ?? (scores.length ? (good / scores.length) * 100 : 0);
+      const pNum = Number(rawPScore);
+      const pScore = Number.isFinite(pNum) ? Math.max(0, Math.min(100, Math.round(pNum))) : 0;
+      const rawFluency = attempt.fluency ?? attempt.accuracy ?? 0;
+      const fNum = Number(rawFluency);
+      const fluency = Number.isFinite(fNum) ? Math.max(0, Math.min(100, Math.round(fNum))) : 0;
+      const paceNum = Number(attempt.pace);
+      const pace = Number.isFinite(paceNum) && paceNum > 0 ? Math.round(paceNum) : 0;
+      const tip = attempt.pronunciationSuggestions || attempt.feedback || '';
+      const resultTitle = pScore >= 80 ? 'Strong reading' : pScore >= 60 ? 'Good attempt' : 'Needs another pass';
+      const sm = attempt.speechMetrics && typeof attempt.speechMetrics === 'object' ? attempt.speechMetrics : null;
+      const metricNum = (value) => { const n = Number(value); return Number.isFinite(n) ? n : 0; };
+      const smActiveSeconds = sm ? metricNum(sm.activeSpeechSeconds) : 0;
+      const smPauseCount = sm ? metricNum(sm.pauseCount) : 0;
+      const smLongPauseCount = sm ? metricNum(sm.longPauseCount) : 0;
+      const smMaxPause = sm ? metricNum(sm.maxPauseSeconds) : 0;
+      const smActiveWpm = sm ? metricNum(sm.articulationWpm) : 0;
+      const smModel = sm && sm.model ? String(sm.model).replace(/^Xenova\//, '') : '';
+      const hasSpeechMetrics = !!(sm && (smActiveSeconds > 0 || smPauseCount > 0));
+      const speechMetricsHtml = hasSpeechMetrics ? `
+        <div class="da-readaloud-result-chips" role="list" aria-label="Speech delivery metrics" style="margin:0 0 12px">
+          ${smPauseCount > 0 ? `<span class="da-readaloud-result-chip" role="listitem">Pauses ${esc(smPauseCount)}${smLongPauseCount > 0 ? ` · ${esc(smLongPauseCount)} long` : ''}</span>` : ''}
+          ${smMaxPause > 0 ? `<span class="da-readaloud-result-chip" role="listitem">Longest pause ${esc(smMaxPause)}s</span>` : ''}
+          ${smActiveWpm > 0 ? `<span class="da-readaloud-result-chip" role="listitem">Active pace ${esc(smActiveWpm)} wpm</span>` : ''}
+          ${smModel ? `<span class="da-readaloud-result-chip" role="listitem">${esc(smModel)}</span>` : ''}
+        </div>` : '';
+      const xpChip = hasXp
+        ? `<span class="da-readaloud-result-chip da-readaloud-result-chip--xp">${xpGain > 0 ? `+${xpGain} XP` : '0 XP'}</span>`
+        : '';
+      const ignis = typeof Ignis !== 'undefined' && Ignis && typeof Ignis.render === 'function'
+        ? `<div class="da-readaloud-ignis" aria-hidden="true">${Ignis.render(pScore >= 60 ? 'cheering' : 'encouraging', 104)}</div>`
+        : '';
+      const wordChips = scores.map((w) => {
+        const word = w && w.word != null ? String(w.word) : '';
+        const status = w && (w.status === 'good' || w.status === 'ok' || w.status === 'bad') ? w.status : 'bad';
+        const label = status === 'good' ? 'correct' : status === 'ok' ? 'near match' : 'missed';
+        return `<span class="da-readaloud-word da-readaloud-word--${status}" role="listitem" title="${label}" aria-label="${esc(word)}: ${label}">${esc(word)}</span>`;
+      }).join(' ');
+      host.innerHTML = `
+        <div class="da-readaloud-result-card" id="da-readaloud-result-card" tabindex="-1">
+          <div class="da-readaloud-result-top">
+            <div class="da-readaloud-score-ring ${pScore >= 60 ? 'is-pass' : 'is-retry'}" style="--da-ra-score:${pScore}" role="img" aria-label="Pronunciation score ${pScore} percent">
+              <span class="da-readaloud-score-ring__value" aria-hidden="true">${pScore}</span>
+            </div>
+            <div class="da-readaloud-result-summary">
+              <p class="da-readaloud-result-eyebrow">Reading result</p>
+              <h3 class="da-readaloud-result-title">${esc(resultTitle)}</h3>
+              <div class="da-readaloud-result-chips">
+                <span class="da-readaloud-result-chip">Accuracy ${pScore}%</span>
+                <span class="da-readaloud-result-chip">Fluency ${fluency}%</span>
+                ${pace ? `<span class="da-readaloud-result-chip">${pace} wpm</span>` : ''}
+                ${xpChip}
+              </div>
+            </div>
+            ${ignis}
+          </div>
+          ${speechMetricsHtml}
+          <div class="da-readaloud-bars" role="list" aria-label="Reading scores">
+            <div class="da-readaloud-bar" role="listitem">
+              <div class="da-readaloud-bar__head"><span>Reading accuracy</span><span>${pScore}%</span></div>
+              <div class="da-readaloud-bar__track"><div class="da-readaloud-bar__fill" style="width:${pScore}%"></div></div>
+            </div>
+            <div class="da-readaloud-bar" role="listitem">
+              <div class="da-readaloud-bar__head"><span>Fluency</span><span>${fluency}%</span></div>
+              <div class="da-readaloud-bar__track"><div class="da-readaloud-bar__fill da-readaloud-bar__fill--fluency" style="width:${fluency}%"></div></div>
+            </div>
+          </div>
+          <div class="da-readaloud-tip">${raIcon('sparkles', 16)}<span>${esc(tip || 'Read in short phrases and keep a steady pace.')}</span></div>
+          ${scores.length ? `
+            <div class="da-readaloud-words-block">
+              <div class="da-readaloud-words-title">Word-by-word feedback</div>
+              <div class="da-readaloud-words" role="list" aria-label="Word-by-word feedback">${wordChips}</div>
+              <div class="da-readaloud-legend">
+                <span class="da-readaloud-legend__item"><span class="da-readaloud-legend__dot da-readaloud-legend__dot--good" aria-hidden="true"></span>Correct</span>
+                <span class="da-readaloud-legend__item"><span class="da-readaloud-legend__dot da-readaloud-legend__dot--ok" aria-hidden="true"></span>Near match</span>
+                <span class="da-readaloud-legend__item"><span class="da-readaloud-legend__dot da-readaloud-legend__dot--bad" aria-hidden="true"></span>Missed</span>
+              </div>
+            </div>` : ''}
+          <div class="da-readaloud-result-actions">
+            <button type="button" class="da-readaloud-btn da-readaloud-btn--primary" id="da-readaloud-read-again">Read again</button>
+            <button type="button" class="da-readaloud-btn da-readaloud-btn--ghost" id="da-readaloud-choose-other">Choose another passage</button>
+          </div>
+        </div>`;
+      const readAgain = host.querySelector('#da-readaloud-read-again');
+      if (readAgain) readAgain.addEventListener('click', () => {
+        if (!isPanelCurrent(session) || submitting) return;
+        stopNarration();
+        cancelActiveRecording();
+        liveTranscript = '';
+        micState = (typeof MicUI !== 'undefined' && MicUI && typeof MicUI.supported === 'function' && MicUI.supported()) ? 'idle' : 'unsupported';
+        const transcriptEl = rootEl.querySelector('#da-readaloud-transcript');
+        if (transcriptEl) transcriptEl.textContent = 'Your speech will appear here as you read.';
+        host.innerHTML = '';
+        renderMic();
+        syncBusyState();
+        const micBtn = rootEl.querySelector('#da-readaloud-mic [data-mic-action]');
+        if (micBtn) micBtn.focus();
+        announce('Ready to read again. Tap the microphone to record.');
+      });
+      const chooseOther = host.querySelector('#da-readaloud-choose-other');
+      if (chooseOther) chooseOther.addEventListener('click', () => {
+        if (!isPanelCurrent(session)) return;
+        returnToLibrary();
+      });
+      const card = host.querySelector('#da-readaloud-result-card');
+      if (card) { try { card.focus(); } catch (_) {} }
+      const xpAnnounce = hasXp ? (xpGain > 0 ? ` Plus ${xpGain} XP.` : ' No XP awarded for this attempt.') : '';
+      announce(`Reading scored. ${resultTitle}.${xpAnnounce}`);
+    }
+
+    async function submitAttempt(transcript, seconds) {
+      if (!isPanelCurrent(session) || submitting) return;
+      const passageId = passage._id;
+      if (!passageId) {
+        micState = 'retry';
+        renderMic();
+        syncBusyState();
+        renderSubmitError('This passage is missing an identifier, so it cannot be scored.', transcript, seconds);
+        announce('This passage cannot be scored because it is missing an identifier.');
+        return;
+      }
+      submitting = true;
+      micState = 'processing';
+      renderMic();
+      syncBusyState();
+      announce('Scoring your reading.');
+      try {
+        const speechMetrics = (typeof SpeechInput !== 'undefined' && SpeechInput && SpeechInput.lastSpeechMetrics)
+          ? SpeechInput.lastSpeechMetrics
+          : undefined;
+        const res = await Api.submitReadAloud({ passageId, transcript, seconds, speechMetrics });
+        if (!isPanelCurrent(session)) return;
+        const attempt = (res && res.attempt && typeof res.attempt === 'object') ? res.attempt : {};
+        const rawXp = res ? res.xpGain : undefined;
+        const hasXp = rawXp !== undefined && rawXp !== null && rawXp !== '' && Number.isFinite(Number(rawXp));
+        const xpGain = hasXp ? Number(rawXp) : null;
+        submitting = false;
+        micState = 'result';
+        renderMic();
+        syncBusyState();
+        renderResult(attempt, xpGain, hasXp);
+        if (hasXp && xpGain > 0 && typeof addStudentXP === 'function') addStudentXP(xpGain);
+        const scores = Array.isArray(attempt.wordScores) ? attempt.wordScores : [];
+        const missed = scores
+          .filter((w) => w && (w.status === 'bad' || w.status === 'ok'))
+          .map((w) => w.word)
+          .filter((w) => typeof w === 'string' && w.trim());
+        if (missed.length && typeof Api.postWeakWordsBulk === 'function') {
+          Api.postWeakWordsBulk({ words: missed, source: 'read-aloud' }).catch(() => {});
+        }
+      } catch (err) {
+        if (!isPanelCurrent(session)) return;
+        submitting = false;
+        micState = 'retry';
+        renderMic();
+        syncBusyState();
+        renderSubmitError((err && err.message) ? String(err.message) : 'The scoring service did not respond.', transcript, seconds);
+        announce('Could not score your reading. ' + ((err && err.message) ? String(err.message) : 'Please try again.'));
+      }
+    }
+
+    renderMic();
+    syncBusyState();
+    if (scroll) ws.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    if (focus) {
+      const titleEl = rootEl.querySelector('#da-readaloud-passage-title');
+      if (titleEl) titleEl.focus({ preventScroll: true });
+    }
+  }
+
+  function onNavigationIntent() {
+    if (disposed) return;
+    cancelActiveRecording();
+    stopNarration();
+  }
+
+  const NAV_SELECTOR = 'a[href], [data-dest], [data-view], [data-back-view], [data-hub-back], [data-route], [data-module], .app-nav__item, #chatbot-open-full-btn, #me-signout';
+  function onDocumentClickCapture(ev) {
+    if (disposed) return;
+    const target = ev.target;
+    if (!target || !(target instanceof Element)) return;
+    if (rootEl && rootEl.contains(target)) {
+      if (target.closest('[data-back-view], a[href]')) onNavigationIntent();
+      return;
+    }
+    if (target.closest(NAV_SELECTOR)) onNavigationIntent();
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    cancelActiveRecording();
+    stopNarration();
+    try { document.removeEventListener('click', onDocumentClickCapture, true); } catch (_) {}
+    try { window.removeEventListener('popstate', onNavigationIntent); } catch (_) {}
+    try { window.removeEventListener('hashchange', onNavigationIntent); } catch (_) {}
+    try { window.removeEventListener('pagehide', onNavigationIntent); } catch (_) {}
+    try { window.removeEventListener('beforeunload', onNavigationIntent); } catch (_) {}
+    if (observer) {
+      try { observer.disconnect(); } catch (_) {}
+      observer = null;
+    }
+    if (wrappedSetView && originalSetView && window.setView === wrappedSetView) {
+      try { window.setView = originalSetView; } catch (_) {}
+    }
+    wrappedSetView = null;
+    originalSetView = null;
+    if (mount._daReadAloudCleanup === dispose) mount._daReadAloudCleanup = null;
+  }
+
+  mount._daReadAloudCleanup = dispose;
+
+  // Intercept navigation before app.js setView runs so recording/narration stop
+  // before MicUI.stopAll() can flush a late onEnd callback into a submission.
+  if (typeof window.setView === 'function') {
+    originalSetView = window.setView;
+    wrappedSetView = function (...args) {
+      const next = originalSetView;
+      if (!disposed) dispose();
+      return typeof next === 'function' ? next.apply(this, args) : undefined;
+    };
+    try {
+      window.setView = wrappedSetView;
+      if (window.setView !== wrappedSetView) {
+        wrappedSetView = null;
+        originalSetView = null;
+      }
+    } catch (_) {
+      wrappedSetView = null;
+      originalSetView = null;
+    }
+  }
+
+  document.addEventListener('click', onDocumentClickCapture, true);
+  window.addEventListener('popstate', onNavigationIntent);
+  window.addEventListener('hashchange', onNavigationIntent);
+  window.addEventListener('pagehide', onNavigationIntent);
+  window.addEventListener('beforeunload', onNavigationIntent);
+  if (typeof MutationObserver !== 'undefined') {
+    observer = new MutationObserver(() => {
+      if (!rootEl || !document.contains(rootEl)) dispose();
+    });
+    observer.observe(mount, { childList: true });
+  }
+  // Paint the skeleton and return promptly: app.js hides its delayed view loader
+  // once this render resolves. The pending fetch is guarded by token/session checks,
+  // so stale responses after navigation are ignored.
+  loadLibrary(initialRefresh).catch(() => {});
 };
 
-function openReadAloudPractice(passage) {
-  const area = $('#practice-area');
-  if (!area) return;
-
-  const sourceLine = passage.sourceName
-    ? `<div class="practice-source">
-         ${passage.interestLabel ? `<span class="pill">${esc(passage.interestLabel)}</span>` : ''}
-         Source: ${passage.sourceUrl
-           ? `<a href="${esc(passage.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(passage.sourceName)}</a>`
-           : esc(passage.sourceName)}${passage.license ? ` (${esc(passage.license)})` : ''}
-       </div>`
-    : '';
-
-  area.innerHTML = `
-    <div class="practice-panel">
-      <div class="practice-panel__head">
-        <div>
-          <h2 class="practice-panel__title">${esc(passage.title)}</h2>
-          ${sourceLine}
-        </div>
-        <button class="ui-btn ui-btn--ghost ui-btn--sm" id="listen-ref">${lucide('volume-2', 16)} Listen</button>
-      </div>
-      <div class="passage-box practice-passage" id="passage-text">${esc(passage.text)}</div>
-      <div id="mic-mount" class="mic-mount"></div>
-      <div id="live-transcript" class="practice-live" aria-live="polite"></div>
-      <div id="result-area"></div>
-    </div>`;
-  area.scrollIntoView({ behavior: 'smooth', block: 'start' });
-
-  const state = {
-    transcript: '',
-    startedAt: null,
-    micState: MicUI.supported() ? 'idle' : 'unsupported',
-    stopWatchdog: null,
-  };
-
-  $('#listen-ref').addEventListener('click', () => SpeechOutput.speak(passage.text));
-
-  function renderMic() {
-    const host = $('#mic-mount');
-    if (!host) return;
-    host.innerHTML = MicUI.markup(state.micState, {
-      idleLabel: 'Tap the mic and read the passage aloud',
-      resultLabel: 'Score ready · tap to read again',
-    });
-    host.querySelector('[data-mic-action]')?.addEventListener('click', () => {
-      if (state.micState === 'recording') stopRecording();
-      else startRecording();
-    });
-  }
-
-  async function startRecording() {
-    if (!MicUI.supported()) {
-      state.micState = 'unsupported';
-      renderMic();
-      return;
-    }
-    state.startedAt = Date.now();
-    state.transcript = '';
-    const live = $('#live-transcript');
-    if (live) live.textContent = '';
-    const resultArea = $('#result-area');
-    if (resultArea) resultArea.innerHTML = '';
-    state.micState = 'recording';
-    renderMic();
-
-    const wave = await MicUI.startWaveform($('#mic-mount'));
-    if (!wave.ok && wave.reason === 'denied') {
-      state.micState = 'denied';
-      renderMic();
-      return;
-    }
-
-    SpeechInput.start({
-      continuous: false,
-      maxRestarts: 2,
-      onResult: ({ final, interim }) => {
-        if (final) state.transcript = `${state.transcript} ${final}`.trim();
-        const liveEl = $('#live-transcript');
-        if (liveEl) liveEl.textContent = `${state.transcript} ${interim || ''}`.trim();
-      },
-      onEnd: (finalTranscript) => finishRecording(finalTranscript),
-      onError: (err) => {
-        MicUI.stopWaveform();
-        state.micState = MicUI.classifyError(err);
-        renderMic();
-      },
-    });
-  }
-
-  function stopRecording() {
-    state.micState = 'processing';
-    renderMic();
-    MicUI.stopWaveform();
-    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
-    // Watchdog: some browsers end the recognizer without firing onEnd.
-    clearTimeout(state.stopWatchdog);
-    state.stopWatchdog = setTimeout(() => {
-      if (!document.contains(area) || state.micState !== 'processing') return;
-      const transcript = String(state.transcript || '').trim();
-      if (transcript) {
-        const seconds = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000));
-        submitAttempt(transcript, seconds);
-      } else {
-        state.micState = 'retry';
-        renderMic();
-      }
-    }, 3500);
-  }
-
-  async function finishRecording(finalTranscript) {
-    if (!document.contains(area)) return; // navigated away: drop late transcript
-    clearTimeout(state.stopWatchdog);
-    MicUI.stopWaveform();
-    const transcript = String(finalTranscript || state.transcript || '').trim();
-    if (!transcript) {
-      state.micState = 'retry';
-      renderMic();
-      return;
-    }
-    const seconds = Math.max(1, Math.round((Date.now() - (state.startedAt || Date.now())) / 1000));
-    await submitAttempt(transcript, seconds);
-  }
-
-  async function submitAttempt(transcript, seconds) {
-    if (!document.contains(area)) return;
-    state.micState = 'processing';
-    renderMic();
-    try {
-      const { attempt, xpGain } = await Api.submitReadAloud({ passageId: passage._id, transcript, seconds });
-      state.micState = 'result';
-      renderMic();
-      renderResult(attempt, xpGain);
-      if (xpGain > 0) addStudentXP(xpGain);
-      const missed = (attempt.wordScores || []).filter((w) => w.status === 'bad' || w.status === 'ok').map((w) => w.word);
-      if (missed.length) Api.postWeakWordsBulk({ words: missed, source: 'read-aloud' }).catch(() => {});
-    } catch (err) {
-      state.micState = 'retry';
-      renderMic();
-      const host = $('#result-area');
-      if (host) {
-        host.innerHTML = PracticeUI.error({
-          title: 'Could not score your reading',
-          body: err.message || 'The scoring service did not respond.',
-          retry: '<button class="ui-btn ui-btn--sm" id="retry-read-submit">Retry scoring</button>',
-        });
-        $('#retry-read-submit')?.addEventListener('click', () => submitAttempt(transcript, seconds));
-      }
-    }
-  }
-
-  function renderResult(attempt, xpGain) {
-    const host = $('#result-area');
-    if (!host) return;
-    const scores = Array.isArray(attempt.wordScores) ? attempt.wordScores : [];
-    const good = scores.filter((w) => w.status === 'good').length;
-    const pScore = Math.round(attempt.pronunciationScore ?? attempt.accuracy ?? (scores.length ? (good / scores.length) * 100 : 0));
-    const fluency = Math.round(attempt.fluency ?? attempt.accuracy ?? 0);
-    const pace = Math.round(attempt.pace || 0);
-    const tip = attempt.pronunciationSuggestions || attempt.feedback || '';
-
-    host.innerHTML = `
-      <div class="result-ignis" aria-hidden="true">${typeof Ignis !== 'undefined' ? Ignis.render(pScore >= 60 ? 'cheering' : 'encouraging', 110) : ''}</div>
-      ${PracticeUI.result({
-        score: pScore,
-        passed: pScore >= 60,
-        title: pScore >= 80 ? 'Strong reading' : pScore >= 60 ? 'Good attempt' : 'Needs another pass',
-        subtitle: `Fluency ${fluency}%${pace ? ` · ${pace} wpm` : ''} · +${xpGain || 0} XP`,
-        bars: [
-          { label: 'Reading accuracy', value: pScore },
-          { label: 'Fluency', value: fluency },
-        ],
-        tip: tip || 'Read in short phrases and keep a steady pace.',
-        actions: `
-          <button class="ui-btn ui-btn--sm" id="read-again">Read again</button>
-          <button class="ui-btn ui-btn--ghost ui-btn--sm" id="read-other">Choose another passage</button>`,
-      })}
-      ${
-        scores.length
-          ? `<div class="practice-words-block">
-              <div class="practice-words" aria-label="Word-by-word feedback">
-                ${scores.map((w) => `<span class="word ${esc(w.status)}">${esc(w.word)}</span>`).join(' ')}
-              </div>
-              <div class="practice-legend">
-                <span><span class="practice-legend__dot practice-legend__dot--good"></span>Correct</span>
-                <span><span class="practice-legend__dot practice-legend__dot--ok"></span>Near match</span>
-                <span><span class="practice-legend__dot practice-legend__dot--bad"></span>Missed</span>
-              </div>
-            </div>`
-          : ''
-      }`;
-
-    $('#read-again')?.addEventListener('click', () => {
-      state.micState = 'idle';
-      renderMic();
-      host.innerHTML = '';
-      const live = $('#live-transcript');
-      if (live) live.textContent = '';
-    });
-    $('#read-other')?.addEventListener('click', () => $('#passage-grid')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
-  }
-
-  renderMic();
-}
 
 /* ---------------------------- VOCABULARY ---------------------------- */
 VIEW_RENDERERS['vocabulary'] = async (mount) => {
@@ -555,12 +1305,24 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
   let sessionXPEarned = 0;
   let quizQuestions = [];
   let assessmentResults = {};
+  let _vocabGen = 0;
+  let _countdownTimer = null;
+  const _mcqInFlight = new Set();
+  let _spokenInFlight = false;
+  const _nextVocabGen = () => { _vocabGen += 1; return _vocabGen; };
+  const _isVocabCurrent = (gen, mnt) => gen === _vocabGen && (!mnt || !mnt.querySelector || !!mnt.querySelector('.da-vocabulary'));
+  const _announce = (msg) => { const el = document.getElementById('vocab-live'); if (el) el.textContent = msg; };
+  const _clearCountdown = () => { if (_countdownTimer) { clearInterval(_countdownTimer); _countdownTimer = null; } };
+
+  const _entryGen = _nextVocabGen();
+  mount.innerHTML = `<div class="da-vocabulary"><div class="card da-vocabulary-loading" role="status" aria-live="polite"><p>Loading your vocabulary words…</p><div class="da-vocabulary-skeleton" aria-hidden="true"></div><div class="da-vocabulary-skeleton da-vocabulary-skeleton--short" aria-hidden="true"></div></div></div>`;
 
   try {
     const [allRes, dailyRes] = await Promise.all([
       Api.vocab().catch(() => []),
       Api.dailyVocab().catch(() => ({ dailyWords: [], quizQuestions: [] })),
     ]);
+    if (!_isVocabCurrent(_entryGen, mount)) return;
     allWords = Array.isArray(allRes) ? allRes : [];
     vocabData = dailyRes || { dailyWords: [], quizQuestions: [] };
     dailyWords = Array.isArray(vocabData.dailyWords) && vocabData.dailyWords.length
@@ -601,7 +1363,10 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
   }
 
   function renderVocabMain() {
+    _nextVocabGen();
+    _clearCountdown();
     mount.innerHTML = `
+    <div class="da-vocabulary">
       <!-- Header -->
       <div class="row" style="margin-bottom:14px;align-items:center">
         <div>
@@ -621,7 +1386,8 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       <!-- Step Content Area -->
       <div id="vocab-step-container"></div>
       <div id="vocab-transition-container"></div>
-    `;
+      <span id="vocab-live" class="da-vocabulary-sr-only" aria-live="polite" aria-atomic="true"></span>
+    </div>`;
 
     const weakBtn = $('#btn-vocab-weakwords');
     if (weakBtn) weakBtn.onclick = () => setView('weakwords');
@@ -631,6 +1397,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
     else if (currentStep === 2) renderStep2Assessment(container);
     else if (currentStep === 3) renderStep3Spoken(container);
     else if (currentStep === 4) renderStep4Summary(container);
+    _announce('Vocabulary step ' + currentStep + ' of 4');
   }
 
   // --- STEP 1: Interactive Flashcards Deck ---
@@ -678,7 +1445,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
           </div>
 
           <!-- Main Flashcard Box -->
-          <div class="flashcard" id="deck-card-element" style="min-height:220px;cursor:pointer;margin-bottom:18px">
+          <div class="flashcard da-vocabulary-card" id="deck-card-element" tabindex="0" role="button" aria-pressed="${isFlipped}" aria-label="Flashcard for ${esc(currentWord.word)}. ${isFlipped ? 'Showing definition. Activate to show word.' : 'Activate to reveal definition.'}" style="min-height:220px;cursor:pointer;margin-bottom:18px">
             ${renderFlashcardContent(currentWord, isFlipped)}
           </div>
 
@@ -708,13 +1475,16 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
         } else if (cardEl) {
           cardEl.innerHTML = renderFlashcardContent(currentWord, isFlipped);
         }
+        if (cardEl) cardEl.setAttribute('aria-pressed', String(isFlipped));
         const flipBtn = $('#deck-flip-btn');
         if (flipBtn) flipBtn.innerHTML = `🔄 ${isFlipped ? 'Show Word' : 'Flip for Meaning'}`;
       }
 
       if (cardEl) {
         cardEl.onclick = toggleFlip;
+        cardEl.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggleFlip(); } };
       }
+      _announce('Word ' + (currentIndex + 1) + ' of ' + dailyWords.length + ': ' + currentWord.word);
 
       $('#deck-flip-btn').onclick = toggleFlip;
 
@@ -754,13 +1524,13 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       return `
         <div class="flashcard-3d-scene ${w.mastered ? 'mastered-leaf-glow' : ''}">
           <div class="flashcard-3d-inner ${flipped ? 'flipped' : ''}">
-            <div class="flashcard-face flashcard-front col gap-xs" style="text-align:center;padding:28px 20px">
+            <div class="flashcard-face flashcard-front col gap-xs" aria-hidden="${flipped}" style="text-align:center;padding:28px 20px">
               <span class="pill voice" style="align-self:center;font-size:11.5px">${esc(w.partOfSpeech || 'word')}</span>
               <div style="font-size:36px;font-weight:800;letter-spacing:-0.5px;color:var(--color-text);margin:14px 0">${esc(w.word)}</div>
               <div style="font-size:13.5px;color:var(--cream-dim)">Tap card or flip button to reveal definition &amp; example</div>
               ${w.mastered ? '<div class="pill emerald" style="align-self:center;margin-top:10px;font-size:11px">🍃 Mastered Word</div>' : ''}
             </div>
-            <div class="flashcard-face flashcard-back col gap-sm" style="padding:22px">
+            <div class="flashcard-face flashcard-back col gap-sm" aria-hidden="${!flipped}" style="padding:22px">
               <div class="row gap-xs" style="align-items:center">
                 <span class="pill voice" style="font-size:11px">${esc(w.partOfSpeech || 'word')}</span>
                 <span class="pill sprout" style="font-size:11px">${esc(w.level || 'Intermediate')}</span>
@@ -799,7 +1569,9 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
 
       let timeLeft = 1.5;
       const countEl = $('#vocab-countdown');
+      const _cdGen = _vocabGen;
       const interval = setInterval(() => {
+        if (!_isVocabCurrent(_cdGen, mount)) { clearInterval(interval); if (_countdownTimer === interval) _countdownTimer = null; return; }
         timeLeft -= 0.5;
         if (countEl) countEl.textContent = timeLeft > 0 ? timeLeft.toFixed(1) : '0';
         if (timeLeft <= 0) {
@@ -809,9 +1581,11 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
           renderVocabMain();
         }
       }, 500);
+      _countdownTimer = interval;
 
       function closeModal() {
         clearInterval(interval);
+        if (_countdownTimer === interval) _countdownTimer = null;
         if (container) container.innerHTML = '';
       }
 
@@ -829,6 +1603,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
 
   // --- STEP 2: Varied Assessment Quiz ---
   async function renderStep2Assessment(area) {
+    const _qGen = _vocabGen;
     area.innerHTML = `
       <div class="card card-2" style="text-align:center;padding:40px;max-width:680px;margin:0 auto">
         <div style="font-size:24px;margin-bottom:10px">⚡ Preparing Assessment Quiz…</div>
@@ -840,12 +1615,14 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       try {
         const ids = dailyWords.map(w => w._id);
         const res = await Api.generateVocabQuiz(ids);
+        if (!_isVocabCurrent(_qGen, mount)) return;
         quizQuestions = res.quizQuestions || [];
       } catch (e) {
         quizQuestions = [];
       }
     }
 
+    if (!_isVocabCurrent(_qGen, mount)) return;
     if (!quizQuestions.length) {
       area.innerHTML = `
         <div class="card empty-state" style="padding:32px;text-align:center;max-width:680px;margin:0 auto">
@@ -935,7 +1712,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
                   </div>
 
                   <!-- Explanation -->
-                  <div id="vqa-feedback-${qIdx}" style="margin-top:10px">
+                  <div id="vqa-feedback-${qIdx}" style="margin-top:10px" role="status" aria-live="polite">
                     ${res ? `
                       <div class="pill ${res.isCorrect ? 'sprout' : 'coral'}" style="font-size:13px;display:inline-flex;align-items:center;gap:6px">
                         ${res.isCorrect ? '✔ Correct!' : '✖ Incorrect.'} ${esc(res.explanation || q.explanation)}
@@ -954,7 +1731,10 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
         btn.onclick = async () => {
           const qIdx = parseInt(btn.dataset.qidx, 10);
           const oIdx = parseInt(btn.dataset.oidx, 10);
-          if (assessmentResults[qIdx]) return;
+          if (assessmentResults[qIdx] || _mcqInFlight.has(qIdx)) return;
+          _mcqInFlight.add(qIdx);
+          const _qBtns = Array.from(area.querySelectorAll(`[data-qidx="${qIdx}"]`));
+          _qBtns.forEach((b) => { b.disabled = true; });
 
           const q = quizQuestions[qIdx];
           const selectedOpt = q.options[oIdx];
@@ -990,8 +1770,12 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
               masteredPill.textContent = `${res.masteredCount} / ${allWords.length} Words Mastered`;
             }
 
-            renderQuizQuestions();
+            _mcqInFlight.delete(qIdx);
+            if (_isVocabCurrent(_qGen, mount)) renderQuizQuestions();
+            _announce(assessmentResults[qIdx] ? (assessmentResults[qIdx].isCorrect ? 'Correct answer.' : 'Incorrect answer.') : 'Answer recorded.');
           } catch (err) {
+            _mcqInFlight.delete(qIdx);
+            _qBtns.forEach((b) => { if (b.isConnected && !assessmentResults[qIdx]) b.disabled = false; });
             apiError(err);
           }
         };
@@ -1045,11 +1829,11 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
           <div class="row gap-md" style="margin-top:14px">
             <button class="rec-btn" id="spoken-rec-btn">${ICONS.mic}</button>
             <div class="col" style="flex:1">
-              <div id="spoken-rec-status" style="font-weight:700;font-size:14.5px">Tap mic to speak your sentence</div>
+              <div id="spoken-rec-status" style="font-weight:700;font-size:14.5px" role="status" aria-live="polite">Tap mic to speak your sentence</div>
               <div id="spoken-rec-transcript" style="font-size:13.5px;color:var(--cream-dim);margin-top:4px"></div>
             </div>
           </div>
-          <div id="spoken-rec-result" style="margin-top:14px"></div>
+          <div id="spoken-rec-result" style="margin-top:14px" role="status" aria-live="polite"></div>
 
           <!-- Bottom Actions -->
           <div class="row gap-sm" style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px;align-items:center">
@@ -1081,6 +1865,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       const recBtn = $('#spoken-rec-btn');
       if (recBtn) {
         recBtn.onclick = () => {
+          if (_spokenInFlight) return;
           if (!SpeechInput.supported) { toast('Speech recognition not supported in browser.', 'coral'); return; }
           if (!SpeechInput.listening) {
             recBtn.classList.add('on');
@@ -1089,7 +1874,10 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
               onResult: ({ final, interim }) => { $('#spoken-rec-transcript').textContent = (final + ' ' + interim).trim(); },
               onEnd: async (finalTranscript) => {
                 recBtn.classList.remove('on');
+                if (_spokenInFlight) return;
                 if (!finalTranscript) { $('#spoken-rec-status').textContent = 'No speech captured — try again'; return; }
+                _spokenInFlight = true;
+                recBtn.disabled = true;
                 $('#spoken-rec-status').textContent = 'Evaluating with AI…';
                 try {
                   const res = await Api.submitVocabAssessment({ wordId: w._id, answerType: 'spoken', spokenSentence: finalTranscript });
@@ -1105,7 +1893,8 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
                     <div style="font-size:13.5px;color:var(--color-text);margin-top:8px">${esc(res.feedback || 'Good sentence structure.')}</div>
                   `;
                   $('#spoken-rec-status').textContent = 'Done!';
-                } catch (err) { apiError(err); }
+                  _announce(res.isCorrect ? 'Spoken answer passed.' : 'Spoken answer needs practice.');
+                } catch (err) { apiError(err); } finally { _spokenInFlight = false; if (recBtn.isConnected) recBtn.disabled = false; }
               },
               onError: (e) => { recBtn.classList.remove('on'); $('#spoken-rec-status').textContent = 'Mic error: ' + e; }
             });
@@ -1160,8 +1949,12 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
     `;
 
     $('#vocab-restart-btn').onclick = () => {
+      _clearCountdown();
       currentStep = 1;
       assessmentResults = {};
+      quizQuestions = [];
+      sessionXPEarned = 0;
+      wrongWords = [];
       renderVocabMain();
     };
 
@@ -1179,6 +1972,7 @@ VIEW_RENDERERS['peer'] = async (mount) => {
   let activeGdRoom = null;
   let pollInterval = null;
   let currentPeerTab = 'gd'; // 'gd' | '1-on-1'
+  let currentGdFilter = 'active'; // 'active' | 'completed'
 
   async function renderPeerMain() {
     if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
@@ -1190,6 +1984,45 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 
     const sessions = Array.isArray(sessionsRes) ? sessionsRes : [];
     const gdRooms = Array.isArray(gdRoomsRes) ? gdRoomsRes : [];
+    const activeGdRooms = gdRooms
+      .filter((r) => r.status !== 'COMPLETED')
+      .sort((a, b) => (a.status === 'IN_PROGRESS' ? -1 : 1) - (b.status === 'IN_PROGRESS' ? -1 : 1));
+    const completedGdRooms = gdRooms.filter((r) => r.status === 'COMPLETED');
+
+    function renderGdRoomCard(r) {
+      const currentCount = r.participants?.length || 0;
+      const isFull = currentCount >= r.maxStudents;
+      const userJoined = (r.participants || []).some((p) => (p._id || p) === (S.user?._id || S.user?.id));
+      let statusPill = `<span class="pill amber">⌛ Lobby Open</span>`;
+      if (r.status === 'IN_PROGRESS') statusPill = `<span class="pill sprout">🔴 Live In-Progress</span>`;
+      else if (r.status === 'COMPLETED') statusPill = `<span class="pill voice">✓ Completed</span>`;
+
+      return `
+        <div class="card card-2" style="background:var(--color-surface);border:1px solid var(--color-border);padding:18px">
+          <div class="row gap-sm" style="margin-bottom:8px">
+            <span class="pill voice">Max: ${r.maxStudents} Students</span>
+            ${statusPill}
+          </div>
+          <h3 style="font-size:18px;margin-bottom:6px;color:var(--color-text);line-height:1.35">${esc(r.topic)}</h3>
+          <div style="font-size:13px;color:var(--color-text-muted);margin-bottom:12px">
+            Host: <b>${esc(r.teacher?.name || 'Teacher')}</b> &middot; Target: ${r.targetDurationMinutes || 5} Mins
+          </div>
+          <div class="row gap-sm" style="align-items:center">
+            <div style="font-size:13.5px;font-weight:700;color:var(--color-text)">👥 ${currentCount} / ${r.maxStudents} Joined</div>
+            <div class="spacer"></div>
+            ${r.status === 'COMPLETED' ? `
+              <button class="btn btn-ghost btn-sm" data-gd-report="${r._id}">📊 View AI Report</button>
+            ` : userJoined ? `
+              <button class="btn btn-primary btn-sm btn-action" data-gd-enter="${r._id}" style="background:var(--color-success);color:var(--color-on-bright);font-weight:700">➡️ Enter Room</button>
+            ` : `
+              <button class="btn btn-primary btn-sm" data-gd-join="${r._id}" ${isFull ? 'disabled' : ''} style="font-weight:700">
+                ${isFull ? 'Room Full' : '🚪 Join Lobby'}
+              </button>
+            `}
+          </div>
+        </div>
+      `;
+    }
 
     mount.innerHTML = `
       <div class="row" style="margin-bottom:18px;align-items:center;flex-wrap:wrap;gap:12px">
@@ -1212,54 +2045,40 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       <!-- Teacher-Led GD Rooms Section -->
       <div id="peer-gd-section" style="${currentPeerTab === 'gd' ? '' : 'display:none;'}">
         <div class="card card-2" style="margin-bottom:24px;border:1px solid var(--color-border);background:var(--color-surface);padding:22px">
-          <div class="row gap-sm" style="margin-bottom:12px;align-items:center">
+          <div class="row gap-sm" style="margin-bottom:14px;align-items:center;flex-wrap:wrap">
             <div>
-              <div style="font-size:17px;font-weight:700;color:var(--color-text)">👥 Teacher-Led Group Discussion (GD) Rooms (${gdRooms.length})</div>
+              <div style="font-size:17px;font-weight:700;color:var(--color-text)">👥 Teacher-Led Group Discussion (GD) Rooms</div>
               <div style="font-size:13.5px;color:var(--color-text-muted);margin-top:2px">
-                Teachers create GD rooms with specified student limits. Enter the lobby, participate in live speech, and receive a comprehensive AI evaluation report.
+                Join live or open GD lobbies, or review AI evaluation reports from completed sessions.
               </div>
             </div>
             <div class="spacer"></div>
-            <button class="btn btn-ghost btn-sm" id="refresh-gd-rooms-btn">🔄 Refresh Rooms</button>
+            <div class="role-tabs" role="tablist" aria-label="GD Status Filter" style="margin-bottom:0;background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:99px;padding:3px;display:inline-flex;gap:3px">
+              <button class="role-tab ${currentGdFilter === 'active' ? 'active' : ''}" id="gd-filter-active" type="button" style="border:none;outline:none;border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer">
+                Active (${activeGdRooms.length})
+              </button>
+              <button class="role-tab ${currentGdFilter === 'completed' ? 'active' : ''}" id="gd-filter-completed" type="button" style="border:none;outline:none;border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer">
+                Completed (${completedGdRooms.length})
+              </button>
+            </div>
+            <button class="btn btn-ghost btn-sm" id="refresh-gd-rooms-btn">🔄 Refresh</button>
           </div>
 
-          <div class="grid grid-2 gap-md" id="gd-rooms-container" style="margin-top:14px">
-            ${gdRooms.map((r) => {
-              const currentCount = r.participants?.length || 0;
-              const isFull = currentCount >= r.maxStudents;
-              const userJoined = (r.participants || []).some(p => (p._id || p) === (S.user?._id || S.user?.id));
-              let statusPill = `<span class="pill amber">⌛ Lobby Open</span>`;
-              if (r.status === 'IN_PROGRESS') statusPill = `<span class="pill sprout">🔴 Live In-Progress</span>`;
-              else if (r.status === 'COMPLETED') statusPill = `<span class="pill voice">✓ Completed</span>`;
-
-              return `
-                <div class="card card-2" style="background:var(--color-surface);border:1px solid var(--color-border);padding:18px">
-                  <div class="row gap-sm" style="margin-bottom:8px">
-                    <span class="pill voice">Max: ${r.maxStudents} Students</span>
-                    ${statusPill}
-                  </div>
-                  <h3 style="font-size:18px;margin-bottom:6px;color:var(--color-text);line-height:1.35">${esc(r.topic)}</h3>
-                  <div style="font-size:13px;color:var(--color-text-muted);margin-bottom:12px">
-                    Host: <b>${esc(r.teacher?.name || 'Teacher')}</b> &middot; Target: ${r.targetDurationMinutes || 5} Mins
-                  </div>
-                  <div class="row gap-sm" style="align-items:center">
-                    <div style="font-size:13.5px;font-weight:700;color:var(--color-text)">👥 ${currentCount} / ${r.maxStudents} Joined</div>
-                    <div class="spacer"></div>
-                    ${r.status === 'COMPLETED' ? `
-                      <button class="btn btn-ghost btn-sm" data-gd-report="${r._id}">📊 View AI Report</button>
-                    ` : userJoined ? `
-                      <button class="btn btn-primary btn-sm" data-gd-enter="${r._id}" class="btn-action" style="background:var(--color-success);color:var(--color-on-bright);font-weight:700">➡️ Enter Room</button>
-                    ` : `
-                      <button class="btn btn-primary btn-sm" data-gd-join="${r._id}" ${isFull ? 'disabled' : ''} style="font-weight:700">
-                        ${isFull ? 'Room Full' : '🚪 Join Lobby'}
-                      </button>
-                    `}
-                  </div>
-                </div>
-              `;
-            }).join('')}
+          <div id="gd-active-pane" style="${currentGdFilter === 'active' ? '' : 'display:none;'}">
+            ${activeGdRooms.length ? `
+              <div class="grid grid-2 gap-md" id="gd-active-rooms-container" style="margin-top:10px">
+                ${activeGdRooms.map(renderGdRoomCard).join('')}
+              </div>
+            ` : `<div class="empty-state" style="padding:28px 16px;text-align:center">No active or open GD rooms right now. Ask your teacher to open a lobby, or check the Completed tab for past reports.</div>`}
           </div>
-          ${!gdRooms.length ? `<div class="empty-state" style="padding:28px 16px;text-align:center">No teacher GD rooms created yet. Ask your teacher to open a GD room lobby!</div>` : ''}
+
+          <div id="gd-completed-pane" style="${currentGdFilter === 'completed' ? '' : 'display:none;'}">
+            ${completedGdRooms.length ? `
+              <div class="grid grid-2 gap-md" id="gd-completed-rooms-container" style="margin-top:10px">
+                ${completedGdRooms.map(renderGdRoomCard).join('')}
+              </div>
+            ` : `<div class="empty-state" style="padding:28px 16px;text-align:center">No completed GD rooms yet.</div>`}
+          </div>
         </div>
       </div>
 
@@ -1278,9 +2097,9 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 
         <div class="grid grid-2 gap-md" id="peer-1on1-grid" style="margin-bottom:20px">
           <div class="card" id="peer-match-card" style="background:var(--color-surface);border:1px solid var(--color-border);padding:22px">
-            <div class="section-title" style="margin-bottom:10px">${ICONS.target} Find Practice Partner</div>
-            <div class="col gap-xs" style="margin-bottom:16px">
-              <label class="field-label" style="font-size:13px;font-weight:600;color:var(--color-text)">Topic for Discussion</label>
+            <div class="section-title" style="margin-bottom:10px">${ICONS.target} Enter 1-on-1 Practice Duel</div>
+            <div class="col gap-xs" style="margin-bottom:14px">
+              <label class="field-label" style="font-size:13px;font-weight:600;color:var(--color-text)">Duel Topic</label>
               <select id="peer-topic-select" class="input-field" style="background:var(--color-surface-2);color:var(--color-text);padding:10px 12px;border-radius:8px;border:1px solid var(--color-border);font-size:14px" aria-label="Peer practice topic">
                 <option value="Everyday Life &amp; Personal Hobbies">Everyday Life &amp; Personal Hobbies</option>
                 <option value="Campus Life &amp; Student Activities">Campus Life &amp; Student Activities</option>
@@ -1288,27 +2107,36 @@ VIEW_RENDERERS['peer'] = async (mount) => {
                 <option value="General Free Speech">General Free Conversation</option>
               </select>
             </div>
-            <button class="btn btn-primary" id="start-peer-btn" style="width:100%;font-weight:700">
-              ${ICONS.users} Find Peer &amp; Start 1-on-1 Call
-            </button>
+            <div class="col gap-xs">
+              <button class="btn btn-primary" id="start-peer-btn" style="width:100%;font-weight:700">
+                ${ICONS.users} Match With Online Classmate
+              </button>
+              <button class="btn btn-outline" id="start-peer-ai-btn" style="width:100%;font-weight:700">
+                🐉 Instant Duel vs Anonymized AI Partner
+              </button>
+            </div>
           </div>
 
           <div class="card" style="background:var(--color-surface);border:1px solid var(--color-border);padding:22px">
-            <div class="section-title" style="margin-bottom:10px">${ICONS.activity} Your Recent Peer Sessions</div>
+            <div class="section-title" style="margin-bottom:10px">${ICONS.activity} Your Recent Peer Duels</div>
             ${sessions && sessions.length ? `
-              <div class="col gap-xs" style="max-height:220px;overflow-y:auto">
+              <div class="col gap-xs" style="max-height:240px;overflow-y:auto">
                 ${sessions.map(s => `
                   <div class="row gap-sm" style="padding:10px 0;border-bottom:1px solid var(--color-border);align-items:center">
-                    <div>
-                      <div style="font-weight:700;font-size:14px;color:var(--color-text)">${esc(s.topic || 'Peer Practice Call')}</div>
-                      <div style="font-size:12px;color:var(--color-text-muted)">Duration: ${s.durationSeconds || 120}s &middot; ${timeAgo(s.createdAt)}</div>
+                    <div style="min-width:0;flex:1">
+                      <div style="font-weight:700;font-size:14px;color:var(--color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.topic || 'Peer Practice Duel')}</div>
+                      <div style="font-size:12px;color:var(--color-text-muted)">
+                        ${s.mode === 'ai_sparring' ? 'AI Partner' : 'Classmate'} &middot; ${(s.turns || []).length} turns &middot; ${s.durationSeconds || 0}s${s.myXpEarned ? ` &middot; +${s.myXpEarned} XP` : ''}
+                      </div>
                     </div>
-                    <div class="spacer"></div>
-                    <span class="pill sprout" style="font-size:11px">Completed</span>
+                    ${s.evaluation && s.evaluation.overall != null
+                      ? `<span class="pill sprout" style="font-size:11.5px;font-weight:700">${s.evaluation.overall}%</span>`
+                      : `<span class="pill voice" style="font-size:11px">${esc(s.status || 'completed')}</span>`
+                    }
                   </div>
                 `).join('')}
               </div>
-            ` : `<div class="empty-state" style="padding:24px 12px;text-align:center">No peer practice calls yet. Tap "Find Peer" to begin!</div>`}
+            ` : `<div class="empty-state" style="padding:24px 12px;text-align:center">No peer duels yet. Match a classmate or launch an AI Duel to begin!</div>`}
           </div>
         </div>
 
@@ -1340,6 +2168,23 @@ VIEW_RENDERERS['peer'] = async (mount) => {
     if (tabGd) tabGd.onclick = () => switchTab('gd');
     if (tab1on1) tab1on1.onclick = () => switchTab('1-on-1');
 
+    // GD Active / Completed filter toggle
+    const gdFilterActive = $('#gd-filter-active');
+    const gdFilterCompleted = $('#gd-filter-completed');
+    const gdActivePane = $('#gd-active-pane');
+    const gdCompletedPane = $('#gd-completed-pane');
+
+    function switchGdFilter(filter) {
+      currentGdFilter = filter;
+      gdFilterActive?.classList.toggle('active', filter === 'active');
+      gdFilterCompleted?.classList.toggle('active', filter === 'completed');
+      if (gdActivePane) gdActivePane.style.display = filter === 'active' ? 'block' : 'none';
+      if (gdCompletedPane) gdCompletedPane.style.display = filter === 'completed' ? 'block' : 'none';
+    }
+
+    if (gdFilterActive) gdFilterActive.onclick = () => switchGdFilter('active');
+    if (gdFilterCompleted) gdFilterCompleted.onclick = () => switchGdFilter('completed');
+
     // Attach Refresh & GD Action Listeners
     const refreshBtn = $('#refresh-gd-rooms-btn');
     if (refreshBtn) refreshBtn.onclick = () => renderPeerMain();
@@ -1368,44 +2213,83 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       };
     });
 
-    // 1-on-1 Match
+    // 1-on-1 Match (Real Classmate Polling + Instant AI Sparring Duel)
     const startBtn = $('#start-peer-btn');
+    const startAiBtn = $('#start-peer-ai-btn');
     const matchCard = $('#peer-match-card');
+
+    if (startAiBtn) {
+      startAiBtn.onclick = async () => {
+        const topic = $('#peer-topic-select').value;
+        startAiBtn.disabled = true;
+        if (startBtn) startBtn.disabled = true;
+        try {
+          const res = await Api.joinPeerQueue(topic, 'ai_sparring');
+          if (res.session) openPeerRoom(res.session, topic);
+        } catch (err) {
+          apiError(err);
+          renderPeerMain();
+        }
+      };
+    }
+
     if (startBtn) {
       startBtn.onclick = async () => {
         const topic = $('#peer-topic-select').value;
         startBtn.disabled = true;
+        if (startAiBtn) startAiBtn.disabled = true;
         matchCard.innerHTML = `
-          <div class="col gap-sm" style="text-align:center;padding:20px 0;align-items:center">
+          <div class="col gap-sm" style="text-align:center;padding:18px 0;align-items:center">
             <div class="badge-ic" style="font-size:32px;animation:pulse 1.5s infinite">${ICONS.users}</div>
-            <h3 style="font-size:18px">Searching for an anonymized peer partner…</h3>
+            <h3 style="font-size:18px">Waiting for an online classmate…</h3>
             <div style="font-size:13.5px;color:var(--cream-dim)">Topic: <b>${esc(topic)}</b></div>
-            <div style="font-size:12.5px;color:var(--purple);margin-top:4px">&#x1F9E0; Applying Sub-Band Voice Anonymization Filter</div>
-            <button class="btn btn-ghost btn-sm" id="cancel-queue-btn" style="margin-top:12px">Cancel Queue</button>
+            <div style="font-size:12.5px;color:var(--purple);margin-top:4px">&#x1F9E0; Voice Anonymization Active · Checking queue every 1.5s</div>
+            <div class="row gap-xs" style="margin-top:12px;flex-wrap:wrap;justify-content:center">
+              <button class="btn btn-primary btn-sm" id="switch-peer-ai-btn">🐉 Duel AI Partner Instead</button>
+              <button class="btn btn-ghost btn-sm" id="cancel-queue-btn">Cancel Queue</button>
+            </div>
           </div>
         `;
         $('#cancel-queue-btn').onclick = async () => {
+          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
           try { await Api.leavePeerQueue(); } catch (e) {}
           renderPeerMain();
         };
+        $('#switch-peer-ai-btn').onclick = async () => {
+          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+          try {
+            const aiRes = await Api.switchPeerQueueToAi(topic);
+            if (aiRes.session) openPeerRoom(aiRes.session, topic);
+          } catch (err) {
+            apiError(err);
+            renderPeerMain();
+          }
+        };
 
         try {
-          const res = await Api.joinPeerQueue(topic);
+          const res = await Api.joinPeerQueue(topic, 'human');
           if (res.matched && res.session) {
             openPeerRoom(res.session, topic);
           } else {
-            setTimeout(async () => {
-              const demoSession = {
-                _id: 'demo_peer_' + Date.now(),
-                topic: topic,
-                roomToken: 'room_' + Math.random().toString(36).slice(2),
-                participants: ['Peer Student', S.user?.name || 'You'],
-                startedAt: new Date(),
-              };
-              openPeerRoom(demoSession, topic);
-            }, 2500);
+            pollInterval = setInterval(async () => {
+              if (!document.getElementById('cancel-queue-btn')) {
+                clearInterval(pollInterval);
+                pollInterval = null;
+                return;
+              }
+              try {
+                const statusRes = await Api.peerQueueStatus();
+                if (statusRes.matched && statusRes.session) {
+                  clearInterval(pollInterval);
+                  pollInterval = null;
+                  toast('Matched with an anonymized classmate!', 'sprout');
+                  openPeerRoom(statusRes.session, statusRes.session.topic || topic);
+                }
+              } catch (_e) {}
+            }, 1500);
           }
         } catch (err) {
+          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
           apiError(err);
           renderPeerMain();
         }
@@ -1877,73 +2761,211 @@ VIEW_RENDERERS['peer'] = async (mount) => {
   }
 
   function openPeerRoom(session, topic) {
+    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
     activeSession = session;
     currentPeerTab = '1-on-1';
     const roomArea = $('#peer-room-area');
     const matchGrid = $('#peer-1on1-grid') || $('#peer-match-card');
     if (matchGrid) matchGrid.style.display = 'none';
 
+    let duelSeconds = 0;
+    let voiceAutoPlay = true;
+    let rtcConnected = false;
+    let rtcStateLabel = activeSession.mode === 'human' ? 'Connecting P2P voice…' : 'AI Voice (TTS)';
+    let turnStartTime = Date.now();
+    let timerHandle = null;
+    let signalFastTimer = null;
+
+    function formatElapsed(s) {
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function stopRoomTimers() {
+      if (timerHandle) { clearInterval(timerHandle); timerHandle = null; }
+      if (signalFastTimer) { clearInterval(signalFastTimer); signalFastTimer = null; }
+      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+      if (typeof window.PeerWebRTC !== 'undefined') window.PeerWebRTC.disconnect(true);
+      if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
+      if (typeof SpeechOutput !== 'undefined') SpeechOutput.stop();
+    }
+
+    function speakPartnerLine(text) {
+      if (rtcConnected) return; // Real live WebRTC audio is already active
+      if (!voiceAutoPlay || typeof SpeechOutput === 'undefined' || !SpeechOutput.supported || !text) return;
+      SpeechOutput.speak(text, { pitch: 0.88, rate: 1.02 });
+    }
+
+    function renderTurnsHtml(turns) {
+      const feed = document.getElementById('peer-turns-feed');
+      const roundBadge = document.getElementById('peer-round-badge');
+      if (!feed) return;
+      const list = Array.isArray(turns) ? turns : [];
+      if (roundBadge) {
+        roundBadge.textContent = `${list.length} / ${activeSession.roundTarget || 6} Turns`;
+      }
+      if (list.length === 0) {
+        feed.innerHTML = `<div class="empty-state" style="padding:24px;text-align:center">Your anonymized duel is live! Speak into the mic or type below to start.</div>`;
+        return;
+      }
+      feed.innerHTML = list.map((t) => `
+        <div style="display:flex;flex-direction:column;align-items:${t.isMe ? 'flex-end' : 'flex-start'}">
+          <div style="font-size:11px;font-weight:700;color:var(--color-text-muted);margin-bottom:3px">${esc(t.alias || 'Peer')}</div>
+          <div style="max-width:85%;padding:10px 14px;border-radius:14px;font-size:14px;line-height:1.5;background:${t.isMe ? 'var(--color-primary-soft, rgba(139,92,246,0.16))' : 'var(--color-surface)'};border:1px solid ${t.isMe ? 'var(--color-primary)' : 'var(--color-border)'}">
+            ${esc(t.text)}
+            ${t.isMe && t.grammarCorrection ? `<div style="margin-top:5px;font-size:11.5px;color:var(--amber)">💡 Polish: "${esc(t.grammarCorrection)}"</div>` : ''}
+          </div>
+        </div>
+      `).join('');
+      feed.scrollTop = feed.scrollHeight;
+    }
+
+    const starterPrompts = (activeSession.promptCards && activeSession.promptCards.length)
+      ? activeSession.promptCards
+      : [
+          `Share your perspective on "${topic}" with a quick example.`,
+          `What challenge or surprise comes up most often in this topic?`,
+        ];
+
     roomArea.innerHTML = `
-      <div style="max-width: 860px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; animation: fadeIn 0.25s ease;">
-        <div class="card card-2" style="border: 2px solid var(--color-primary); background: var(--color-surface); padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-          <div class="row gap-sm" style="align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--color-border); padding-bottom: 12px;">
+      <div style="max-width: 880px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 14px; animation: fadeIn 0.25s ease;">
+        <div class="card card-2" style="border: 2px solid var(--color-primary); background: var(--color-surface); padding: 20px;">
+          <div class="row gap-sm" style="align-items: center; margin-bottom: 14px; border-bottom: 1px solid var(--color-border); padding-bottom: 12px; flex-wrap: wrap;">
             <div>
-              <div class="pill voice" style="font-size: 12px; font-weight: 700;">&#x1F507; Voice Anonymization Active</div>
-              <h3 style="font-size: 20px; margin-top: 4px; color: var(--color-text);">Connected: Anonymized Voice Call</h3>
-              <div style="font-size: 13.5px; color: var(--color-text-muted);">Discussion Topic: <b>${esc(topic)}</b></div>
+              <div class="row gap-xs" style="align-items:center;margin-bottom:4px">
+                <span class="pill voice" style="font-size: 11.5px; font-weight: 700;">&#x1F507; Voice Anonymized</span>
+                <span class="pill sprout" id="peer-timer-badge" style="font-size:11.5px;font-weight:700">⏱ 00:00</span>
+                <span class="pill amber" id="peer-round-badge" style="font-size:11.5px;font-weight:700">0 / ${activeSession.roundTarget || 6} Turns</span>
+              </div>
+              <h3 style="font-size: 19px; margin: 2px 0; color: var(--color-text);">${esc(topic || activeSession.topic)}</h3>
             </div>
             <div class="spacer"></div>
-            <button class="btn btn-coral btn-sm" id="end-peer-session-btn" style="font-weight: 700;">${ICONS.x} End Call &amp; Rate</button>
+            ${activeSession.mode === 'human' ? `
+              <button type="button" class="btn btn-ghost btn-sm" id="peer-rtc-mute-btn">🎙️ Mic: ON</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="peer-rtc-mask-btn">🎭 Mask: ON</button>
+            ` : ''}
+            <button type="button" class="btn btn-ghost btn-sm" id="peer-voice-toggle-btn">🔊 Partner Audio: ON</button>
+            <button type="button" class="btn btn-coral btn-sm" id="end-peer-session-btn" style="font-weight: 700;">${ICONS.x} Finish Duel &amp; Score</button>
           </div>
 
-          <div class="grid grid-2 gap-md" style="margin-bottom: 16px;">
-            <div class="card card-2" style="text-align: center; padding: 20px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
-              <div class="avatar" style="width: 54px; height: 54px; margin: 0 auto 8px; background: var(--purple); font-size: 20px; font-weight: 700; color: #fff;">YOU</div>
-              <div style="font-weight: 700; font-size: 15px; color: var(--color-text);">${esc(S.user?.name || 'You')} (Anonymized)</div>
-              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x2714; Mic Connected</div>
+          ${activeSession.mode === 'human' ? `
+            <div id="peer-rtc-banner" class="row gap-xs" style="align-items:center;margin-bottom:12px;padding:8px 12px;border-radius:10px;background:var(--color-surface-2);border:1px solid var(--color-border);font-size:12.5px">
+              <span class="pill voice" id="peer-rtc-status-pill">🔄 Connecting WebRTC…</span>
+              <span id="peer-rtc-status-text" style="color:var(--color-text-muted)">${esc(rtcStateLabel)}</span>
             </div>
-            <div class="card card-2" style="text-align: center; padding: 20px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
-              <div class="avatar" style="width: 54px; height: 54px; margin: 0 auto 8px; background: var(--amber); font-size: 20px; font-weight: 700; color: #fff;">PEER</div>
-              <div style="font-weight: 700; font-size: 15px; color: var(--color-text);">Peer Student (Anonymized)</div>
-              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x26A1; Voice Stream Filtered</div>
+            <div id="peer-rtc-audio-host"></div>
+          ` : ''}
+
+          <div class="grid grid-2 gap-sm" style="margin-bottom: 14px;">
+            <div class="card card-2" style="text-align: center; padding: 14px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
+              <div style="font-weight: 700; font-size: 14.5px; color: var(--color-text);">${esc(activeSession.myAlias || 'You')} (You · Anonymized)</div>
+              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x2714; Identity Masked</div>
+            </div>
+            <div class="card card-2" style="text-align: center; padding: 14px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
+              <div style="font-weight: 700; font-size: 14.5px; color: var(--color-text);">${esc(activeSession.partnerAlias || 'Peer (Anonymized)')}</div>
+              <div style="font-size: 12px; color: var(--emerald); margin-top: 2px;">&#x26A1; ${activeSession.mode === 'ai_sparring' ? 'AI Sparring Partner' : 'Live Classmate'}</div>
             </div>
           </div>
 
-          <div class="card card-2" style="margin-bottom: 16px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px; padding: 16px;">
-            <div class="section-title" style="font-size: 14px; margin-bottom: 8px;">&#x1F4A1; Conversation Starter Prompts</div>
-            <ul style="padding-left: 20px; margin: 0; font-size: 13.5px; color: var(--color-text); line-height: 1.6;">
-              <li>"What is an exciting project, hobby, or goal you worked on recently?"</li>
-              <li>"How do you prepare for campus placement interviews and group discussions?"</li>
-              <li>"What is your favorite travel destination or memorable life experience?"</li>
-            </ul>
+          <div style="margin-bottom: 12px; display:flex; flex-wrap:wrap; gap:6px; align-items:center">
+            <span style="font-size:11.5px;font-weight:700;color:var(--color-text-muted)">Starters:</span>
+            ${starterPrompts.map((sp) => `<span class="pill" style="font-size:11.5px;background:var(--color-surface-2);border:1px solid var(--color-border)">${esc(sp)}</span>`).join('')}
           </div>
 
-          <div class="card card-2" style="background: var(--color-surface-2); border: 1.5px solid var(--color-primary); border-radius: 12px; padding: 16px 20px;">
-            <div class="row gap-md" style="align-items: center;">
-              <button class="rec-btn" id="peer-mic-btn" style="width: 52px; height: 52px; flex-shrink: 0;">${ICONS.mic}</button>
+          <div id="peer-turns-feed" style="min-height: 220px; max-height: 340px; overflow-y: auto; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 10px; margin-bottom: 14px;"></div>
+
+          <div class="card card-2" style="background: var(--color-surface-2); border: 1.5px solid var(--color-primary); border-radius: 12px; padding: 14px;">
+            <div class="row gap-sm" style="align-items: center; margin-bottom: 10px;">
+              <button type="button" class="rec-btn" id="peer-mic-btn" style="width: 48px; height: 48px; flex-shrink: 0;">${ICONS.mic}</button>
               <div class="col" style="flex: 1; min-width: 0;">
-                <div id="peer-status" style="font-weight: 700; font-size: 15px; color: var(--color-text);">Tap mic to speak to your peer</div>
-                <div id="peer-transcript" style="font-size: 13.5px; color: var(--color-primary); margin-top: 3px; min-height: 18px;"></div>
+                <div id="peer-status" style="font-weight: 700; font-size: 14px; color: var(--color-text);">Tap mic to speak your turn (voice pitch anonymized)</div>
+                <div id="peer-transcript" style="font-size: 13px; color: var(--color-primary); margin-top: 2px; min-height: 18px;"></div>
               </div>
+            </div>
+            <div class="row gap-xs">
+              <input type="text" id="peer-typed-input" class="input-field" aria-label="Type your response" placeholder="Or type your response and press Enter…" style="flex:1;padding:9px 12px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);font-size:13.5px" />
+              <button type="button" class="btn btn-primary btn-sm" id="peer-send-turn-btn">Send Turn</button>
             </div>
           </div>
         </div>
       </div>
     `;
 
+    renderTurnsHtml(activeSession.turns || []);
+    if (activeSession.mode === 'ai_sparring' && activeSession.turns && activeSession.turns[0]) {
+      speakPartnerLine(activeSession.turns[0].text);
+    }
+
+    timerHandle = setInterval(() => {
+      const badge = document.getElementById('peer-timer-badge');
+      if (!badge) {
+        stopRoomTimers();
+        return;
+      }
+      duelSeconds += 1;
+      badge.textContent = `⏱ ${formatElapsed(duelSeconds)}`;
+    }, 1000);
+
+    async function dispatchTurn(text) {
+      const clean = String(text || '').trim();
+      if (!clean) return;
+      const sendBtn = $('#peer-send-turn-btn');
+      const statusEl = $('#peer-status');
+      const typedInput = $('#peer-typed-input');
+      if (sendBtn) sendBtn.disabled = true;
+      if (statusEl) statusEl.textContent = 'Sending turn…';
+      try {
+        const dur = Math.max(1, Math.round((Date.now() - turnStartTime) / 1000));
+        const res = await Api.submitPeerTurn(activeSession._id, { text: clean, durationSeconds: dur });
+        turnStartTime = Date.now();
+        if (res.session) {
+          activeSession = res.session;
+          renderTurnsHtml(activeSession.turns);
+        }
+        if (typedInput) typedInput.value = '';
+        $('#peer-transcript').textContent = '';
+        if (res.aiReply) speakPartnerLine(res.aiReply);
+        if (statusEl) statusEl.textContent = 'Your turn submitted! Tap mic or reply again.';
+      } catch (err) {
+        apiError(err);
+        if (statusEl) statusEl.textContent = 'Tap mic to speak your turn';
+      } finally {
+        if (sendBtn) sendBtn.disabled = false;
+      }
+    }
+
+    $('#peer-voice-toggle-btn').onclick = (e) => {
+      voiceAutoPlay = !voiceAutoPlay;
+      e.target.textContent = voiceAutoPlay ? '🔊 Partner Audio: ON' : '🔇 Partner Audio: OFF';
+      if (!voiceAutoPlay && typeof SpeechOutput !== 'undefined') SpeechOutput.stop();
+    };
+
+    $('#peer-send-turn-btn').onclick = () => {
+      dispatchTurn($('#peer-typed-input')?.value || '');
+    };
+    $('#peer-typed-input').onkeydown = (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        dispatchTurn(e.target.value);
+      }
+    };
+
     const micBtn = $('#peer-mic-btn');
     micBtn.onclick = () => {
-      if (!SpeechInput.supported) { toast('Speech recognition not supported in browser.', 'coral'); return; }
+      if (!SpeechInput.supported) { toast('Speech recognition not supported — type your response below.', 'coral'); return; }
       if (!SpeechInput.listening) {
         micBtn.classList.add('on');
-        $('#peer-status').textContent = 'Speaking (Voice anonymized)...';
+        $('#peer-status').textContent = 'Listening (Voice anonymized)… tap mic to send';
         SpeechInput.start({
           onResult: ({ final, interim }) => { $('#peer-transcript').textContent = (final + ' ' + interim).trim(); },
-          onEnd: (finalTranscript) => {
+          onEnd: async (finalTranscript) => {
             micBtn.classList.remove('on');
-            $('#peer-status').textContent = 'Tap mic to speak again';
-            if (finalTranscript) {
-              toast('Spoken audio sent over anonymized channel');
+            const text = (finalTranscript || $('#peer-transcript')?.textContent || '').trim();
+            if (text) {
+              await dispatchTurn(text);
+            } else {
+              $('#peer-status').textContent = 'Tap mic to speak your turn';
             }
           },
           onError: (e) => { micBtn.classList.remove('on'); $('#peer-status').textContent = 'Mic error: ' + e; },
@@ -1953,16 +2975,176 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       }
     };
 
-    $('#end-peer-session-btn').onclick = async () => {
-      try {
-        if (activeSession && activeSession._id && !activeSession._id.startsWith('demo_')) {
-          await Api.endPeerSession(activeSession._id);
-          await Api.ratePeerSession(activeSession._id, { score: 5, comment: 'Great peer practice call!' });
+    if (activeSession.mode === 'human') {
+      const rtcPill = document.getElementById('peer-rtc-status-pill');
+      const rtcText = document.getElementById('peer-rtc-status-text');
+      const muteBtn = document.getElementById('peer-rtc-mute-btn');
+      const maskBtn = document.getElementById('peer-rtc-mask-btn');
+
+      if (muteBtn && typeof window.PeerWebRTC !== 'undefined') {
+        muteBtn.onclick = () => {
+          const next = !window.PeerWebRTC.muted;
+          window.PeerWebRTC.setMuted(next);
+          muteBtn.textContent = next ? '🔇 Mic: MUTED' : '🎙️ Mic: ON';
+        };
+      }
+      if (maskBtn && typeof window.PeerWebRTC !== 'undefined') {
+        maskBtn.onclick = () => {
+          const next = !window.PeerWebRTC.masked;
+          window.PeerWebRTC.setMasked(next);
+          maskBtn.textContent = next ? '🎭 Mask: ON' : '🎭 Mask: OFF';
+        };
+      }
+
+      if (typeof window.PeerWebRTC !== 'undefined') {
+        window.PeerWebRTC.connect({
+          sessionId: activeSession._id,
+          role: activeSession.webrtcRole || 'answerer',
+          iceServers: activeSession.iceServers || [],
+          audioMount: document.getElementById('peer-rtc-audio-host'),
+          sendSignal: (type, payload) => Api.sendPeerSignal(activeSession._id, type, payload),
+          onStatus: (state, msg) => {
+            rtcConnected = state === 'connected';
+            if (rtcPill) {
+              rtcPill.textContent =
+                state === 'connected' ? '🟢 Live P2P Voice' :
+                state === 'connecting' || state === 'reconnecting' ? '🔄 Connecting Voice…' :
+                '💬 Transcript + TTS Mode';
+              rtcPill.className = `pill ${state === 'connected' ? 'sprout' : state === 'fallback' ? 'amber' : 'voice'}`;
+            }
+            if (rtcText) rtcText.textContent = msg || '';
+            if (state === 'connected' && signalFastTimer) {
+              clearInterval(signalFastTimer);
+              signalFastTimer = null;
+            }
+          },
+        });
+      }
+
+      const pollRoomState = async () => {
+        if (!document.getElementById('peer-turns-feed')) {
+          stopRoomTimers();
+          return;
         }
-      } catch (e) {}
-      addStudentXP(25);
-      toast('Peer session completed! +25 XP earned', 'sprout');
-      renderPeerMain();
+        try {
+          const sinceId = typeof window.PeerWebRTC !== 'undefined' ? window.PeerWebRTC.lastSignalId : null;
+          const fresh = await Api.getPeerSession(activeSession._id, sinceId);
+          if (fresh && Array.isArray(fresh.signals) && fresh.signals.length && typeof window.PeerWebRTC !== 'undefined') {
+            await window.PeerWebRTC.handleSignals(fresh.signals);
+          }
+          if (fresh && fresh.session) {
+            const oldLen = (activeSession.turns || []).length;
+            const newTurns = fresh.session.turns || [];
+            if (fresh.session.status === 'ended') {
+              stopRoomTimers();
+              const endOut = await Api.endPeerSession(activeSession._id);
+              renderPeerSummary(endOut);
+              return;
+            }
+            if (newTurns.length !== oldLen) {
+              activeSession = fresh.session;
+              renderTurnsHtml(newTurns);
+              const latest = newTurns[newTurns.length - 1];
+              if (latest && !latest.isMe) speakPartnerLine(latest.text);
+            }
+          }
+        } catch (_e) {}
+      };
+
+      // Fast handshake polling (750ms) until P2P WebRTC connects, plus steady 1.5s turn polling
+      signalFastTimer = setInterval(pollRoomState, 750);
+      pollInterval = setInterval(pollRoomState, 1500);
+    }
+
+    function renderPeerSummary(out) {
+      const ev = out.evaluation || {};
+      const sess = out.session || activeSession;
+      let selectedRating = 5;
+
+      roomArea.innerHTML = `
+        <div style="max-width: 820px; margin: 0 auto; width: 100%; animation: fadeIn 0.25s ease;">
+          <div class="card card-2" style="border: 2px solid var(--color-success); padding: 24px;">
+            <div class="row gap-sm" style="align-items:center;margin-bottom:14px;flex-wrap:wrap">
+              <div>
+                <div class="eyebrow" style="color:var(--emerald)">PEER PRACTICE DUEL COMPLETED</div>
+                <h2 style="margin:4px 0;font-size:22px">${esc(sess.topic || 'Peer Practice Duel')}</h2>
+              </div>
+              <div class="spacer"></div>
+              <span class="pill sprout" style="font-size:15px;font-weight:800">${ev.overall ?? 75}/100</span>
+              <span class="pill amber" style="font-size:13px;font-weight:700">+${out.xpEarned ?? 0} XP</span>
+            </div>
+
+            ${out.badgesUnlocked && out.badgesUnlocked.length ? `
+              <div class="card card-2" style="margin-bottom:14px;border:1.5px solid var(--amber);background:rgba(245,158,11,0.12);padding:12px">
+                <strong>🏅 New Badge Unlocked!</strong>
+                ${out.badgesUnlocked.map((b) => `<div style="font-size:13px;margin-top:3px"><b>${esc(b.name)}</b> (+${b.bonusXp} XP) — ${esc(b.description)}</div>`).join('')}
+              </div>
+            ` : ''}
+
+            <div class="grid grid-4 gap-xs" style="margin-bottom:16px">
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Fluency</div><strong style="font-size:18px;color:${scoreColor(ev.fluency)}">${ev.fluency ?? 75}%</strong></div>
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Vocabulary</div><strong style="font-size:18px;color:${scoreColor(ev.vocabulary)}">${ev.vocabulary ?? 75}%</strong></div>
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Coherence</div><strong style="font-size:18px;color:${scoreColor(ev.coherence)}">${ev.coherence ?? 75}%</strong></div>
+              <div class="card card-2" style="text-align:center;padding:10px"><div class="eyebrow" style="font-size:10px">Turn-Taking</div><strong style="font-size:18px;color:${scoreColor(ev.turnTaking)}">${ev.turnTaking ?? 75}%</strong></div>
+            </div>
+
+            <div style="font-size:13.5px;margin-bottom:14px;line-height:1.55">
+              ${(ev.strengths || []).length ? `<div><strong style="color:var(--emerald)">Strengths:</strong> ${(ev.strengths || []).map(esc).join(' ')}</div>` : ''}
+              ${(ev.improvements || []).length ? `<div style="margin-top:6px"><strong style="color:var(--amber)">Coaching Tip:</strong> ${(ev.improvements || []).map(esc).join(' ')}</div>` : ''}
+            </div>
+
+            <div class="card card-2" style="background:var(--color-surface-2);padding:14px;margin-bottom:14px">
+              <div style="font-size:13px;font-weight:700;margin-bottom:8px">Rate Your Anonymized Partner Experience</div>
+              <div class="row gap-xs" id="peer-rating-stars" style="margin-bottom:8px">
+                ${[1, 2, 3, 4, 5].map((st) => `<button type="button" class="btn btn-sm ${st === 5 ? 'btn-primary' : 'btn-ghost'}" data-peer-star="${st}">${st} ★</button>`).join('')}
+              </div>
+              <div class="row gap-xs">
+                <input type="text" id="peer-rating-comment" aria-label="Optional feedback for your partner" placeholder="Optional feedback for your partner…" style="flex:1;padding:8px 10px;border-radius:8px;border:1px solid var(--color-border);background:var(--color-surface);color:var(--color-text);font-size:13px" />
+                <button type="button" class="btn btn-primary btn-sm" id="peer-submit-rating-btn">Submit Rating</button>
+              </div>
+            </div>
+
+            <button type="button" class="btn btn-ghost" id="peer-back-hub-btn">&larr; Back to Peer Practice Hub</button>
+          </div>
+        </div>
+      `;
+
+      roomArea.querySelectorAll('[data-peer-star]').forEach((btn) => {
+        btn.onclick = () => {
+          selectedRating = Number(btn.dataset.peerStar) || 5;
+          roomArea.querySelectorAll('[data-peer-star]').forEach((b) => {
+            b.className = `btn btn-sm ${Number(b.dataset.peerStar) <= selectedRating ? 'btn-primary' : 'btn-ghost'}`;
+          });
+        };
+      });
+      roomArea.querySelector('#peer-submit-rating-btn').onclick = async (e) => {
+        try {
+          await Api.ratePeerSession(sess._id, selectedRating, $('#peer-rating-comment')?.value || '');
+          e.target.disabled = true;
+          e.target.textContent = '✓ Rated';
+          toast('Rating saved!', 'sprout');
+        } catch (err) { apiError(err); }
+      };
+      roomArea.querySelector('#peer-back-hub-btn').onclick = () => renderPeerMain();
+    }
+
+    $('#end-peer-session-btn').onclick = async () => {
+      stopRoomTimers();
+      const btn = $('#end-peer-session-btn');
+      btn.disabled = true;
+      btn.textContent = 'Scoring Duel…';
+      try {
+        const out = await Api.endPeerSession(activeSession._id);
+        if (S.user && out.totalUserXp != null) {
+          S.user.xp = out.totalUserXp;
+          if (out.streak != null) S.user.streak = out.streak;
+        }
+        toast(`Duel completed! +${out.xpEarned || 0} XP awarded`, 'sprout');
+        renderPeerSummary(out);
+      } catch (err) {
+        apiError(err);
+        renderPeerMain();
+      }
     };
   }
 
@@ -1971,210 +3153,542 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 
 /* ---------------------------- LISTENING ---------------------------- */
 VIEW_RENDERERS['listening'] = async (mount) => {
-  const clips = await Api.listeningClips();
-  
+  const escHtml = (v) => (typeof esc === 'function' ? esc(v) : String(v ?? ''));
+  const icon = (name, fallback = '') => (window.ICONS && window.ICONS[name]) ? window.ICONS[name] : fallback;
   mount.innerHTML = `
-    <div class="row" style="margin-bottom:14px;align-items:center">
-      <div>
-        <div class="section-title" style="margin-bottom:2px">${ICONS.headphones} Listening Comprehension</div>
-        <div style="font-size:14px;color:var(--cream-dim)">Train your ear for natural spoken English.</div>
+    <div class="da-listening">
+      <div class="da-listening__hero">
+        <div class="da-listening__eyebrow"><span class="da-listening__eyebrow-dot" aria-hidden="true"></span>Listening Observatory</div>
+        <div class="da-listening__hero-row">
+          <div class="da-listening__hero-copy">
+            <h1 class="da-listening__title">Listening Ocean</h1>
+            <p class="da-listening__sub">Train your ear for natural spoken English. Play a clip, listen closely, then answer by voice or text.</p>
+          </div>
+          <div class="da-listening__hero-actions">
+            <button class="ui-btn ui-btn--secondary da-listening__refresh" id="refresh-listening-btn" type="button">${icon('activity','↻')} Show different clips</button>
+          </div>
+        </div>
+        <div class="da-listening__notice" role="note">
+          <span class="da-listening__notice-icon" aria-hidden="true">${icon('headphones','🎧')}</span>
+          <span>Audio is played using your device&apos;s text-to-speech voice for the clip script. Your answer is scored from the transcript you submit.</span>
+        </div>
       </div>
-      <div class="spacer"></div>
-      <button class="btn btn-ghost btn-sm" id="refresh-listening-btn">${ICONS.activity} Show different audio clips</button>
-    </div>
-    <div class="col gap-md" id="listen-list"></div>
-  `;
-  const list = $('#listen-list');
-  clips.forEach(c=>{
-    const card = el(`
-      <div class="card">
-        <div class="row" style="margin-bottom:10px;align-items:center;flex-wrap:wrap;gap:8px">
-          <div class="row gap-sm" style="align-items:center">
-            <span class="pill ${levelColor(c.level)}">${c.level}</span>
+      <div id="listen-loading" class="da-listening__loading" aria-live="polite">
+        <div class="da-listening__skeleton"></div>
+        <div class="da-listening__skeleton"></div>
+        <div class="da-listening__skeleton da-listening__skeleton--short"></div>
+      </div>
+      <div id="listen-error" class="da-listening__state da-listening__state--error" hidden>
+        <div class="da-listening__state-title">Could not load listening clips</div>
+        <p class="da-listening__state-text" id="listen-error-text">Check your connection and try again.</p>
+        <button class="ui-btn ui-btn--primary" id="listen-retry-btn" type="button">Try again</button>
+      </div>
+      <div id="listen-empty" class="da-listening__state" hidden>
+        <div class="da-listening__state-title">No listening clips available</div>
+        <p class="da-listening__state-text">There are no clips to show right now. Try refreshing in a moment.</p>
+      </div>
+      <div class="da-listening__list" id="listen-list" aria-label="Listening clips"></div>
+    </div>`;
+
+  const list = mount.querySelector('#listen-list');
+  const loadingEl = mount.querySelector('#listen-loading');
+  const errorEl = mount.querySelector('#listen-error');
+  const errorText = mount.querySelector('#listen-error-text');
+  const emptyEl = mount.querySelector('#listen-empty');
+  const refreshBtn = mount.querySelector('#refresh-listening-btn');
+  const retryBtn = mount.querySelector('#listen-retry-btn');
+
+  const setLoading = (on) => { if (loadingEl) loadingEl.hidden = !on; loadingEl && loadingEl.style && (loadingEl.style.display = on ? '' : 'none'); };
+  const showError = (msg) => { if (errorText) errorText.textContent = msg || 'Check your connection and try again.'; if (errorEl) errorEl.hidden = false; };
+  const clearStates = () => { if (errorEl) errorEl.hidden = true; if (emptyEl) emptyEl.hidden = true; };
+
+  async function loadClips() {
+    clearStates();
+    list.innerHTML = '';
+    setLoading(true);
+    try {
+      const clips = await Api.listeningClips();
+      setLoading(false);
+      if (!Array.isArray(clips) || clips.length === 0) {
+        if (emptyEl) emptyEl.hidden = false;
+        return;
+      }
+      clips.forEach((c, index) => renderClip(c, index));
+    } catch (err) {
+      setLoading(false);
+      showError((err && err.message) ? err.message : 'Could not load listening clips.');
+      if (typeof apiError === 'function') { /* keep console/toast behavior available but don't double-break UI */ }
+    }
+  }
+
+  function renderClip(c, index) {
+    const card = document.createElement('article');
+    card.className = 'da-listening-card';
+    card.innerHTML = `
+      <div class="da-listening-card__top">
+        <div class="da-listening-card__meta">
+          <span class="da-listening-card__index">Clip ${index + 1}</span>
+          <span class="pill ${escHtml(typeof levelColor === 'function' ? levelColor(c.level) : '')} da-listening-card__level">${escHtml(c.level || 'Beginner')}</span>
+        </div>
+        <div class="da-listening-card__controls">
+          <div class="da-listening-speed" role="group" aria-label="Playback speed">
+            <span class="da-listening-speed__label">Tide</span>
+            <button class="tide-btn da-listening-speed__btn" data-speed="0.75" type="button" aria-pressed="false" title="Slow (0.75x)">0.75x</button>
+            <button class="tide-btn da-listening-speed__btn active" data-speed="1.0" type="button" aria-pressed="true" title="Normal (1.0x)">1.0x</button>
+            <button class="tide-btn da-listening-speed__btn" data-speed="1.25" type="button" aria-pressed="false" title="Fast (1.25x)">1.25x</button>
           </div>
-          <div class="spacer"></div>
-          <!-- Tide Speed Levels (0.75x, 1.0x, 1.25x) -->
-          <div class="tide-speed-selector row gap-xs" style="align-items:center;background:rgba(2,132,199,0.14);border:1px solid rgba(56,189,248,0.35);border-radius:20px;padding:3px 10px">
-            <span style="font-size:11px;color:#38BDF8;font-weight:700">🌊 Tide:</span>
-            <button class="tide-btn" data-speed="0.75" style="background:none;border:none;color:#94A3B8;cursor:pointer;font-size:11px;font-weight:700;padding:2px 5px" title="Low Tide: 0.75x Speed">0.75x</button>
-            <button class="tide-btn active" data-speed="1.0" style="background:none;border:none;color:#38BDF8;cursor:pointer;font-size:11px;font-weight:700;padding:2px 5px" title="Mid Tide: Normal Speed">1.0x</button>
-            <button class="tide-btn" data-speed="1.25" style="background:none;border:none;color:#94A3B8;cursor:pointer;font-size:11px;font-weight:700;padding:2px 5px" title="High Tide: 1.25x Speed">1.25x</button>
-          </div>
-          <button class="btn btn-ghost btn-sm" data-play>${ICONS.play} Play audio</button>
-          <!-- Ocean Waveform Visualizer -->
-          <div class="ocean-waveform" data-waveform style="display:none;align-items:center;gap:3px;height:20px;padding:0 6px">
+          <button class="ui-btn ui-btn--secondary ui-btn--sm da-listening-play" data-play type="button" aria-pressed="false">${icon('play','▶')} <span class="da-listening-play__text">Play audio</span></button>
+          <div class="ocean-waveform da-listening-waveform" data-waveform aria-hidden="true">
             <span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span>
           </div>
         </div>
-        <h3 style="font-size:17px;margin-bottom:8px">${esc(c.title)}</h3>
-        <p style="font-size:15px;color:var(--cream-dim);margin:0 0 14px">${esc(c.question)}</p>
-        <div class="row gap-md">
-          <button class="rec-btn" data-rec style="width:52px;height:52px">${ICONS.mic}</button>
-          <div class="col" style="flex:1"><div data-status style="font-weight:700;font-size:14.5px">Play the audio, then record your answer</div><div data-transcript style="font-size:13.5px;color:var(--cream-dim);margin-top:4px"></div></div>
+      </div>
+      <h3 class="da-listening-card__title">${escHtml(c.title || 'Listening clip')}</h3>
+      <div class="da-listening-question">
+        <div class="da-listening-question__label">Question</div>
+        <p class="da-listening-question__text">${escHtml(c.question || '')}</p>
+      </div>
+      <div class="da-listening-answer">
+        <div class="da-listening-answer__head">
+          <div>
+            <div class="da-listening-answer__label">Your answer</div>
+            <div class="da-listening-answer__hint">Speak your answer, or type it below. Both use the same submission.</div>
+          </div>
+          <div class="da-listening-answer__mode" aria-label="Answer mode">
+            <span class="da-listening-badge" data-answer-mode>Speech or text</span>
+          </div>
         </div>
-        <div data-result style="margin-top:12px"></div>
-      </div>`);
+        <div class="da-listening-answer__grid">
+          <div class="da-listening-speech">
+            <button class="rec-btn da-listening-rec" data-rec type="button" aria-label="Record answer" aria-pressed="false">${icon('mic','🎤')}</button>
+            <div class="da-listening-speech__body">
+              <div class="da-listening-status" data-status role="status" aria-live="polite">Play the audio, then record or type your answer.</div>
+              <div class="da-listening-transcript" data-transcript aria-live="polite"></div>
+            </div>
+          </div>
+          <div class="da-listening-text">
+            <label class="da-listening-text__label" for="listen-text-${index}">Type your answer (optional)</label>
+            <textarea class="ui-input da-listening-text__input" id="listen-text-${index}" data-text rows="3" aria-label="Type what you heard or your answer to the question" placeholder="Type what you heard or your answer to the question..."></textarea>
+            <div class="da-listening-text__actions">
+              <button class="ui-btn ui-btn--primary ui-btn--sm da-listening-submit" data-submit-text type="button">Submit typed answer</button>
+              <span class="da-listening-text__note">Press submit to send your typed answer.</span>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="da-listening-result" data-result aria-live="polite"></div>
+    `;
 
     let currentSpeed = 1.0;
+    let isPlaying = false;
+    let isSubmitting = false;
+    let lastTranscript = '';
     const tideBtns = card.querySelectorAll('.tide-btn');
-    tideBtns.forEach(btn => {
+    const waveformEl = card.querySelector('[data-waveform]');
+    const playBtn = card.querySelector('[data-play]');
+    const playText = card.querySelector('.da-listening-play__text');
+    const recBtn = card.querySelector('[data-rec]');
+    const statusEl = card.querySelector('[data-status]');
+    const transcriptEl = card.querySelector('[data-transcript]');
+    const resultEl = card.querySelector('[data-result]');
+    const textInput = card.querySelector('[data-text]');
+    const submitTextBtn = card.querySelector('[data-submit-text]');
+
+    const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
+    const setWaveform = (on) => { if (waveformEl) waveformEl.style.display = on ? 'inline-flex' : 'none'; };
+    const setPlaying = (on) => {
+      isPlaying = !!on;
+      if (playBtn) { playBtn.setAttribute('aria-pressed', String(isPlaying)); playBtn.disabled = false; }
+      if (playText) playText.textContent = isPlaying ? 'Playing...' : 'Play audio';
+      setWaveform(isPlaying);
+    };
+
+    tideBtns.forEach((btn) => {
       btn.onclick = () => {
-        tideBtns.forEach(b => {
-          b.style.color = '#94A3B8';
-          b.classList.remove('active');
-        });
-        btn.style.color = '#38BDF8';
+        tideBtns.forEach((b) => { b.classList.remove('active'); b.setAttribute('aria-pressed', 'false'); b.style.color = ''; });
         btn.classList.add('active');
+        btn.setAttribute('aria-pressed', 'true');
         currentSpeed = parseFloat(btn.dataset.speed) || 1.0;
       };
     });
 
-    const waveformEl = card.querySelector('[data-waveform]');
-    card.querySelector('[data-play]').onclick = () => {
-      if (waveformEl) waveformEl.style.display = 'inline-flex';
-      SpeechOutput.speak(c.script, {
-        rate: currentSpeed,
-        onEnd: () => {
-          if (waveformEl) waveformEl.style.display = 'none';
-        }
-      });
-    };
-    const recBtn = card.querySelector('[data-rec]');
-    let startTime;
-    recBtn.onclick = ()=>{
-      if (!SpeechInput.supported){ toast('Speech recognition not supported in this browser.', 'coral'); return; }
-      if (!SpeechInput.listening){
-        recBtn.classList.add('on'); startTime = Date.now();
-        card.querySelector('[data-status]').textContent = 'Listening…';
-        SpeechInput.start({
-          onResult: ({final,interim})=>{ card.querySelector('[data-transcript]').textContent = (final+' '+interim).trim(); },
-          onEnd: async (finalTranscript)=>{
-            recBtn.classList.remove('on');
-            if (!finalTranscript){ card.querySelector('[data-status]').textContent='No speech captured — try again'; return; }
-            card.querySelector('[data-status]').textContent = 'Grading…';
-            try{
-              const { attempt } = await Api.submitListening({ clipId: c._id, answerTranscript: finalTranscript });
-              card.querySelector('[data-result]').innerHTML = `<div class="pill" style="color:${scoreColor(attempt.score)};border-color:transparent">${attempt.score}/100</div><p style="font-size:14.5px;margin-top:8px">${esc(attempt.feedback)}</p>`;
-              card.querySelector('[data-status]').textContent = 'Done — tap to try again';
-            } catch(err){ apiError(err); }
-          },
-          onError:(e)=>{ recBtn.classList.remove('on'); card.querySelector('[data-status]').textContent='Mic error: '+e; },
+    playBtn.onclick = () => {
+      if (isPlaying) return;
+      setPlaying(true);
+      setStatus('Listening to the clip...');
+      try {
+        SpeechOutput.speak(c.script, {
+          rate: currentSpeed,
+          onEnd: () => { setPlaying(false); setStatus('Audio finished. Record or type your answer.'); },
         });
-      } else SpeechInput.stop();
+      } catch (e) {
+        setPlaying(false);
+        setStatus('Audio could not play on this device.');
+      }
     };
+
+    async function submitAnswer(transcript, source) {
+      const answerTranscript = String(transcript || '').trim();
+      if (!answerTranscript) {
+        setStatus(source === 'text' ? 'Type your answer before submitting.' : 'No speech captured — try again, or type your answer.');
+        return;
+      }
+      if (isSubmitting) return;
+      isSubmitting = true;
+      recBtn.disabled = true;
+      submitTextBtn.disabled = true;
+      playBtn.disabled = true;
+      setStatus('Grading your answer...');
+      try {
+        const resp = await Api.submitListening({ clipId: c._id, answerTranscript });
+        const attempt = resp && resp.attempt ? resp.attempt : resp;
+        const score = attempt && typeof attempt.score === 'number' ? attempt.score : null;
+        const feedback = attempt && attempt.feedback ? attempt.feedback : 'Answer submitted.';
+        const safeScore = score == null ? '—' : Math.max(0, Math.min(100, Math.round(score)));
+        const color = typeof scoreColor === 'function' ? scoreColor(safeScore) : 'var(--da-cobalt)';
+        resultEl.innerHTML = `
+          <div class="da-listening-result__card">
+            <div class="da-listening-result__top">
+              <div class="da-listening-result__score" style="color:${color};border-color:${color}">${escHtml(String(safeScore))}<span class="da-listening-result__score-max">/100</span></div>
+              <div class="da-listening-result__label">${source === 'text' ? 'Typed answer scored' : 'Spoken answer scored'}</div>
+            </div>
+            <p class="da-listening-result__feedback">${escHtml(feedback)}</p>
+            <p class="da-listening-result__note">You can try again with a new recording or edited text. Each submission is saved as a new attempt.</p>
+          </div>`;
+        setStatus('Done — you can try again.');
+      } catch (err) {
+        const msg = (err && err.message) ? err.message : 'Could not submit your answer.';
+        resultEl.innerHTML = `<div class="da-listening-result__error" role="alert">${escHtml(msg)}</div>`;
+        setStatus('Submission failed. Please try again.');
+        if (typeof apiError === 'function') apiError(err);
+      } finally {
+        isSubmitting = false;
+        recBtn.disabled = false;
+        submitTextBtn.disabled = false;
+        playBtn.disabled = false;
+      }
+    }
+
+    recBtn.onclick = () => {
+      if (isSubmitting) return;
+      if (!SpeechInput || !SpeechInput.supported) {
+        toast('Speech recognition is not supported in this browser. Type your answer instead.', 'coral');
+        if (textInput) textInput.focus();
+        return;
+      }
+      if (!SpeechInput.listening) {
+        if (isPlaying && typeof SpeechOutput !== 'undefined' && SpeechOutput.stop) { try { SpeechOutput.stop(); } catch (_) {} setPlaying(false); }
+        recBtn.classList.add('on');
+        recBtn.setAttribute('aria-pressed', 'true');
+        recBtn.setAttribute('aria-label', 'Stop recording');
+        setStatus('Listening... speak your answer clearly.');
+        lastTranscript = '';
+        SpeechInput.start({
+          onResult: ({ final, interim }) => {
+            lastTranscript = (final || '').trim();
+            if (transcriptEl) transcriptEl.textContent = ((final || '') + ' ' + (interim || '')).trim();
+          },
+          onEnd: async (finalTranscript) => {
+            recBtn.classList.remove('on');
+            recBtn.setAttribute('aria-pressed', 'false');
+            recBtn.setAttribute('aria-label', 'Record answer');
+            const finalText = String(finalTranscript || lastTranscript || (transcriptEl ? transcriptEl.textContent : '') || '').trim();
+            if (!finalText) {
+              setStatus('No speech captured — try again, or type your answer.');
+              return;
+            }
+            await submitAnswer(finalText, 'speech');
+          },
+          onError: (e) => {
+            recBtn.classList.remove('on');
+            recBtn.setAttribute('aria-pressed', 'false');
+            recBtn.setAttribute('aria-label', 'Record answer');
+            setStatus('Mic error: ' + (e || 'unknown') + '. You can type your answer instead.');
+          },
+        });
+      } else {
+        SpeechInput.stop();
+      }
+    };
+
+    submitTextBtn.onclick = async () => {
+      if (isSubmitting) return;
+      if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) {
+        try { SpeechInput.stop(); } catch (_) {}
+        recBtn.classList.remove('on');
+        recBtn.setAttribute('aria-pressed', 'false');
+      }
+      const typed = textInput ? textInput.value.trim() : '';
+      if (!typed) {
+        setStatus('Type your answer before submitting.');
+        if (textInput) textInput.focus();
+        return;
+      }
+      if (transcriptEl) transcriptEl.textContent = typed;
+      await submitAnswer(typed, 'text');
+    };
+
     list.appendChild(card);
-  });
-  $('#refresh-listening-btn').onclick = () => setView('listening');
+  }
+
+  if (refreshBtn) refreshBtn.onclick = () => setView('listening');
+  if (retryBtn) retryBtn.onclick = () => loadClips();
+  await loadClips();
 };
 
 /* ---------------------------- STORY CONTINUATION ---------------------------- */
 VIEW_RENDERERS['story'] = async (mount) => {
+  const _token = {};
+  mount._daStoryToken = _token;
+  const _isCurrent = () => mount._daStoryToken === _token && !!mount.querySelector('.da-story');
+  const announce = (msg) => { const el = document.getElementById('da-story-live'); if (el) el.textContent = msg; };
   let prompts = [];
-  try {
-    prompts = await Api.storyPrompts();
-  } catch (err) {
-    prompts = [];
+  let currentIndex = 0;
+  let _grading = false;
+
+  function stopNarration() {
+    try {
+      if (typeof SpeechOutput !== 'undefined' && SpeechOutput.stop) SpeechOutput.stop();
+    } catch (_) {}
+  }
+  function stopMic() {
+    try {
+      if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop();
+    } catch (_) {}
   }
 
-  let currentIndex = 0;
-  renderStoryView();
+  function renderLoading() {
+    mount.innerHTML = `
+      <div class="da-story">
+        <div class="card da-story-loading" role="status" aria-live="polite">
+          <p>Loading story prompts…</p>
+          <div class="da-story-skeleton" aria-hidden="true"></div>
+          <div class="da-story-skeleton da-story-skeleton--short" aria-hidden="true"></div>
+        </div>
+        <span id="da-story-live" class="da-story-sr-only" aria-live="polite" aria-atomic="true"></span>
+      </div>`;
+  }
+
+  function renderError(err) {
+    mount.innerHTML = `
+      <div class="da-story">
+        <div class="card da-story-state" role="alert">
+          <h3 class="da-story-state__title">Could not load stories</h3>
+          <p>${esc(err && err.message ? err.message : 'Network error')}</p>
+          <button type="button" class="btn btn-primary btn-sm" id="da-story-retry">Try again</button>
+        </div>
+        <span id="da-story-live" class="da-story-sr-only" aria-live="polite" aria-atomic="true"></span>
+      </div>`;
+    const retry = mount.querySelector('#da-story-retry');
+    if (retry) retry.onclick = () => VIEW_RENDERERS['story'](mount);
+    announce('Could not load stories. Please try again.');
+  }
+
+  function renderEmpty() {
+    mount.innerHTML = `
+      <div class="da-story">
+        <div class="card empty-state da-story-state">
+          <h3>No Stories Available Yet</h3>
+          <p>Story prompts will appear here once they are published for your level.</p>
+        </div>
+        <span id="da-story-live" class="da-story-sr-only" aria-live="polite" aria-atomic="true"></span>
+      </div>`;
+  }
+
+  const setStatus = (msg) => { const el = document.getElementById('story-status'); if (el) el.textContent = msg; };
+
+  async function gradeStory(transcript, source) {
+    if (_grading) return;
+    const prompt = prompts[currentIndex];
+    const text = String(transcript || '').trim();
+    if (!prompt || !prompt._id) {
+      setStatus('No story is loaded, so there is nothing to submit yet.');
+      announce('No story is loaded, so there is nothing to submit yet.');
+      return;
+    }
+    if (!text) {
+      setStatus(source === 'text' ? 'Type your story continuation before submitting.' : 'No speech captured — tap the microphone and try again, or type your continuation below.');
+      announce('Please provide a story continuation before submitting.');
+      if (source === 'text') { const ta = document.getElementById('da-story-text'); if (ta) ta.focus(); }
+      return;
+    }
+    _grading = true;
+    const micBtn = document.getElementById('story-rec');
+    const textBtn = document.getElementById('da-story-submit-text');
+    if (micBtn) micBtn.disabled = true;
+    if (textBtn) { textBtn.disabled = true; textBtn.textContent = 'Grading…'; }
+    setStatus('Grading your story…');
+    announce('Grading your story.');
+    try {
+      const res = await Api.submitStory({ promptId: prompt._id, transcript: text });
+      if (!_isCurrent()) return;
+      const report = (res && res.attempt) || {};
+      const scores = report.scores || {};
+      const xpDirect = Number(res.xpEarned) || 0;
+      const xpProg = Number(res.progression && res.progression.xpAwarded) || 0;
+      const xpTotal = xpDirect + xpProg;
+      const resultEl = document.getElementById('story-result');
+      if (resultEl) {
+        resultEl.innerHTML = `
+          <div class="card card-2 da-story-result" tabindex="-1" id="da-story-result-card">
+            <div class="row gap-sm" style="margin-bottom:14px;flex-wrap:wrap">
+              <span class="pill sprout" style="font-size:14px;font-weight:700">Overall Score: ${scores.overall ?? 0}/100</span>
+              ${xpTotal > 0
+                ? `<span class="pill voice" style="font-size:13px;font-weight:700">+${xpTotal} XP earned</span>`
+                : `<span class="pill" style="font-size:13px;font-weight:700">No XP awarded for this attempt</span>`}
+            </div>
+            ${xpDirect > 0 && xpProg > 0 ? `<div class="da-story-xp-breakdown">Story XP +${xpDirect} · First-completion bonus +${xpProg}</div>` : ''}
+            <div class="grid grid-4 gap-xs" style="margin-bottom:14px">
+              <div class="card da-story-score" style="text-align:center;padding:8px">
+                <div class="eyebrow">Creativity</div>
+                <div style="font-size:18px;font-weight:700;color:var(--purple)">${scores.creativity ?? 0}%</div>
+              </div>
+              <div class="card da-story-score" style="text-align:center;padding:8px">
+                <div class="eyebrow">Coherence</div>
+                <div style="font-size:18px;font-weight:700;color:var(--emerald)">${scores.coherence ?? 0}%</div>
+              </div>
+              <div class="card da-story-score" style="text-align:center;padding:8px">
+                <div class="eyebrow">Vocabulary</div>
+                <div style="font-size:18px;font-weight:700;color:var(--amber)">${scores.vocabulary ?? 0}%</div>
+              </div>
+              <div class="card da-story-score" style="text-align:center;padding:8px">
+                <div class="eyebrow">Grammar Flow</div>
+                <div style="font-size:18px;font-weight:700;color:var(--voice-blue)">${scores.grammarFlow ?? 0}%</div>
+              </div>
+            </div>
+            <div style="font-size:14px;color:var(--color-text);line-height:1.5">${esc(report.feedback || '')}</div>
+          </div>`;
+      }
+      if (xpTotal > 0 && typeof addStudentXP === 'function') addStudentXP(xpTotal);
+      setStatus('Done! You can record or type another continuation.');
+      announce('Story graded. Overall score ' + (scores.overall ?? 0) + ' out of 100.' + (xpTotal > 0 ? ' You earned ' + xpTotal + ' XP.' : ''));
+      const rc = document.getElementById('da-story-result-card');
+      if (rc) rc.focus();
+    } catch (err) {
+      if (_isCurrent()) {
+        setStatus('Could not grade your story. Please try again.');
+        announce('Could not grade your story. Please try again.');
+        apiError(err);
+        if (source === 'text') { const ta = document.getElementById('da-story-text'); if (ta) ta.focus(); }
+        else if (micBtn) micBtn.focus();
+      }
+    } finally {
+      _grading = false;
+      const micNow = document.getElementById('story-rec');
+      const textNow = document.getElementById('da-story-submit-text');
+      if (micNow) micNow.disabled = false;
+      if (textNow) { textNow.disabled = false; textNow.textContent = 'Submit typed continuation'; }
+    }
+  }
 
   function renderStoryView() {
-    const prompt = prompts.length && prompts[currentIndex]
-      ? prompts[currentIndex]
-      : prompts[0] || {
-          prompt: 'You are walking home when you find a lost package with an incomplete address. Explain how you locate the recipient.',
-          title: 'The Lost Package',
-          theme: 'Everyday Life',
-          level: 'Beginner',
-          openingNarration: 'The evening streets were quiet as a cold breeze blew fallen leaves across the sidewalk. On the bottom step of an apartment block sat a brown cardboard parcel with a smeared postal stamp.',
-          suggestedWords: ['examined', 'inquired', 'delivered'],
-        };
+    stopNarration();
+    stopMic();
+    const prompt = prompts[currentIndex];
+    if (!prompt) { renderEmpty(); return; }
 
     mount.innerHTML = `
-      <div class="col gap-md">
-        <!-- Header -->
-        <div class="row" style="margin-bottom:8px;align-items:center">
-          <div>
-            <div class="section-title" style="margin:0">${ICONS.book} Story Continuation &amp; Speaking Practice</div>
-            <div style="font-size:13.5px;color:var(--cream-dim)">Listen to the opening narration, prepare your thoughts, and record your spoken continuation.</div>
+      <div class="da-story">
+        <div class="da-story-hero">
+          <p class="da-story-eyebrow">Reading Grimoires</p>
+          <h1 class="da-story-title">Story Continuation</h1>
+          <p class="da-story-sub">Listen to the opening narration, prepare your thoughts, and record or type your spoken continuation.</p>
+          <div class="da-story-stats">
+            <span class="da-story-stat">${prompts.length ? `${currentIndex + 1} of ${prompts.length} Stories` : 'Stories'}</span>
+            <span class="da-story-stat">${esc(prompt.theme || 'Everyday Life')}</span>
+            <span class="da-story-stat">${esc(prompt.level || 'Beginner')}</span>
           </div>
-          <div class="spacer"></div>
-          <span class="pill voice" style="font-size:12.5px">${prompts.length ? `${currentIndex + 1} of ${prompts.length} Stories` : 'Curated Bank'}</span>
         </div>
+        <span id="da-story-live" class="da-story-sr-only" aria-live="polite" aria-atomic="true"></span>
 
-        <!-- Active Story Card -->
-        <div class="card">
-          <div class="row gap-sm" style="margin-bottom:12px;align-items:center">
-            <span class="pill voice">${esc(prompt.theme || 'Everyday Life')}</span>
-            <span class="pill sprout">${esc(prompt.level || 'Beginner')}</span>
-            <div class="spacer"></div>
+        <div class="card da-story-card">
+          <div class="row gap-sm da-story-navrow">
             <div class="row gap-xs">
-              <button class="btn btn-ghost btn-sm" id="prev-story-btn" ${currentIndex === 0 ? 'disabled' : ''}>⬅️ Previous Story</button>
-              <button class="btn btn-ghost btn-sm" id="next-story-btn" ${currentIndex >= prompts.length - 1 ? 'disabled' : ''}>Next Story ➡️</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="prev-story-btn" ${currentIndex === 0 ? 'disabled' : ''} aria-label="Previous story">Previous Story</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="next-story-btn" ${currentIndex >= prompts.length - 1 ? 'disabled' : ''} aria-label="Next story">Next Story</button>
             </div>
           </div>
 
-          <h3 style="font-size:22px;color:var(--color-text);margin-bottom:12px;font-weight:800">${esc(prompt.title)}</h3>
+          <h2 class="da-story-card-title" tabindex="-1" id="da-story-title">${esc(prompt.title || 'Untitled Story')}</h2>
 
           ${prompt.openingNarration ? `
-            <div style="background:var(--panel-2);padding:16px 18px;border-radius:12px;border:1px solid var(--white-border);margin-bottom:14px">
-              <div class="eyebrow" style="margin-bottom:6px">📖 Opening Story Narration</div>
-              <div style="font-size:15px;line-height:1.65;color:var(--color-text)">${esc(prompt.openingNarration)}</div>
-              <button class="btn btn-outline btn-sm" id="play-narration-btn" style="margin-top:10px">🔊 Listen to Opening Narration</button>
+            <div class="da-story-narration">
+              <div class="eyebrow" style="margin-bottom:6px">Opening Story Narration</div>
+              <div class="da-story-narration-text">${esc(prompt.openingNarration)}</div>
+              <button type="button" class="btn btn-outline btn-sm" id="da-story-listen" aria-pressed="false" aria-label="Listen to opening narration" style="margin-top:10px">Listen to Opening Narration</button>
             </div>
           ` : ''}
 
-          <div class="passage-box" style="margin-bottom:14px">
-            <div class="eyebrow" style="margin-bottom:6px">🎯 Your Narration Task</div>
+          <div class="passage-box da-story-task">
+            <div class="eyebrow" style="margin-bottom:6px">Your Narration Task</div>
             <div style="font-size:15px;line-height:1.55">${esc(prompt.prompt)}</div>
           </div>
 
           ${prompt.suggestedWords && prompt.suggestedWords.length ? `
             <div class="row gap-xs" style="align-items:center;margin-bottom:16px;flex-wrap:wrap">
               <span style="font-size:12.5px;color:var(--cream-dim);font-weight:600">Suggested vocabulary:</span>
-              ${prompt.suggestedWords.map(w => `<span class="pill sprout" style="font-size:11.5px">${esc(w)}</span>`).join('')}
+              ${prompt.suggestedWords.map(w => `<span class="pill sprout">${esc(w)}</span>`).join('')}
             </div>
           ` : ''}
 
-          <div class="row gap-md" style="margin-top:16px">
-            <button class="rec-btn" id="story-rec">${ICONS.mic}</button>
-            <div class="col" style="flex:1">
-              <div id="story-status" style="font-weight:700;font-size:15px">Tap mic to speak your story continuation</div>
-              <div id="story-transcript" style="font-size:14px;color:var(--cream-dim);margin-top:4px"></div>
+          <div class="row gap-md da-story-speakrow">
+            <button type="button" class="rec-btn" id="story-rec" aria-label="Record story continuation" aria-pressed="false">${ICONS.mic}</button>
+            <div class="col" style="flex:1;min-width:0">
+              <div id="story-status" style="font-weight:700;font-size:15px" role="status" aria-live="polite">Tap mic to speak your story continuation</div>
+              <div id="story-transcript" style="font-size:14px;color:var(--cream-dim);margin-top:4px" aria-hidden="true"></div>
             </div>
           </div>
-          <div id="story-result" style="margin-top:18px"></div>
+
+          <div class="da-story-textwrap">
+            <label class="da-story-textlabel" for="da-story-text">Or type your continuation</label>
+            <textarea id="da-story-text" class="da-story-textarea" rows="4" placeholder="Type your story continuation here and submit it for grading."></textarea>
+            <div class="da-story-textactions">
+              <button type="button" class="btn btn-primary btn-sm" id="da-story-submit-text">Submit typed continuation</button>
+              <span class="da-story-textnote">Typed answers are graded the same way as spoken ones.</span>
+            </div>
+          </div>
+
+          <div id="story-result" style="margin-top:18px" role="status" aria-live="polite"></div>
         </div>
       </div>
     `;
 
-    // Prev / Next Handlers
     const prevBtn = $('#prev-story-btn');
     if (prevBtn) {
       prevBtn.onclick = () => {
-        if (currentIndex > 0) {
-          currentIndex--;
-          renderStoryView();
-        }
+        if (currentIndex > 0) { currentIndex--; renderStoryView(); announce('Story ' + (currentIndex + 1) + ' of ' + prompts.length + '.'); }
       };
     }
-
     const nextBtn = $('#next-story-btn');
     if (nextBtn) {
       nextBtn.onclick = () => {
-        if (currentIndex < prompts.length - 1) {
-          currentIndex++;
-          renderStoryView();
-        }
+        if (currentIndex < prompts.length - 1) { currentIndex++; renderStoryView(); announce('Story ' + (currentIndex + 1) + ' of ' + prompts.length + '.'); }
       };
     }
 
-    // TTS
-    const playBtn = $('#play-narration-btn');
-    if (playBtn) {
-      playBtn.onclick = () => {
-        if ('speechSynthesis' in window) {
+    const listenBtn = $('#da-story-listen');
+    if (listenBtn) {
+      listenBtn.onclick = () => {
+        const promptIdAtListen = prompt._id;
+        if (typeof SpeechOutput !== 'undefined' && SpeechOutput.speaking) {
+          SpeechOutput.stop();
+          listenBtn.setAttribute('aria-pressed', 'false');
+          listenBtn.textContent = 'Listen to Opening Narration';
+          return;
+        }
+        if (typeof SpeechOutput !== 'undefined' && SpeechOutput.supported) {
+          listenBtn.setAttribute('aria-pressed', 'true');
+          listenBtn.textContent = 'Stop Narration';
+          SpeechOutput.speak(prompt.openingNarration, {
+            rate: 0.95,
+            onEnd: () => {
+              if (!_isCurrent()) return;
+              if ((prompts[currentIndex] || {})._id !== promptIdAtListen) return;
+              const b = document.getElementById('da-story-listen');
+              if (b) { b.setAttribute('aria-pressed', 'false'); b.textContent = 'Listen to Opening Narration'; }
+            },
+          });
+        } else if ('speechSynthesis' in window) {
           window.speechSynthesis.cancel();
           const u = new SpeechSynthesisUtterance(prompt.openingNarration);
           u.rate = 0.95;
@@ -2186,68 +3700,50 @@ VIEW_RENDERERS['story'] = async (mount) => {
       };
     }
 
-    // Mic Recording & Scoring
+    const textBtn = $('#da-story-submit-text');
+    if (textBtn) {
+      textBtn.onclick = () => {
+        const ta = document.getElementById('da-story-text');
+        gradeStory(ta ? ta.value : '', 'text');
+      };
+    }
+
     const recBtn = $('#story-rec');
     if (recBtn) {
       recBtn.onclick = () => {
-        if (!SpeechInput.supported) {
-          toast('Speech recognition not supported in browser.', 'coral');
+        if (typeof SpeechInput === 'undefined' || !SpeechInput.supported) {
+          toast('Speech recognition not supported in browser. Type your continuation instead.', 'coral');
+          const ta = document.getElementById('da-story-text');
+          if (ta) ta.focus();
           return;
         }
         if (!SpeechInput.listening) {
+          stopNarration();
           recBtn.classList.add('on');
-          $('#story-status').textContent = 'Listening to your story…';
+          recBtn.setAttribute('aria-pressed', 'true');
+          setStatus('Listening to your story…');
           SpeechInput.start({
             onResult: ({ final, interim }) => {
-              $('#story-transcript').textContent = (final + ' ' + interim).trim();
+              const el = document.getElementById('story-transcript');
+              if (el && _isCurrent()) el.textContent = (final + ' ' + interim).trim();
             },
             onEnd: async (finalTranscript) => {
               recBtn.classList.remove('on');
+              recBtn.setAttribute('aria-pressed', 'false');
+              if (!_isCurrent()) return;
+              if (_grading) return;
               if (!finalTranscript) {
-                $('#story-status').textContent = 'No speech captured — tap to try again';
+                setStatus('No speech captured — tap to try again, or type your continuation below.');
                 return;
               }
-              $('#story-status').textContent = 'Grading story with Local AI…';
-              try {
-                const res = await Api.submitStory({ promptId: prompt._id, transcript: finalTranscript });
-                const report = res.attempt;
-                $('#story-result').innerHTML = `
-                  <div class="card card-2" style="background:var(--color-surface-2);border:1px solid var(--line);margin-top:14px">
-                    <div class="row gap-sm" style="margin-bottom:12px;align-items:center">
-                      <span class="pill sprout" style="font-size:14px;font-weight:700">Overall Score: ${report.scores.overall}/100</span>
-                      <span class="pill voice" style="font-size:13px;font-weight:700">+20 XP Earned</span>
-                    </div>
-                    <div class="grid grid-4 gap-xs" style="margin-bottom:14px">
-                      <div class="card" style="text-align:center;padding:8px">
-                        <div class="eyebrow">Creativity</div>
-                        <div style="font-size:18px;font-weight:700;color:var(--purple)">${report.scores.creativity}%</div>
-                      </div>
-                      <div class="card" style="text-align:center;padding:8px">
-                        <div class="eyebrow">Coherence</div>
-                        <div style="font-size:18px;font-weight:700;color:var(--emerald)">${report.scores.coherence}%</div>
-                      </div>
-                      <div class="card" style="text-align:center;padding:8px">
-                        <div class="eyebrow">Vocabulary</div>
-                        <div style="font-size:18px;font-weight:700;color:var(--amber)">${report.scores.vocabulary}%</div>
-                      </div>
-                      <div class="card" style="text-align:center;padding:8px">
-                        <div class="eyebrow">Grammar Flow</div>
-                        <div style="font-size:18px;font-weight:700;color:var(--voice-blue)">${report.scores.grammarFlow}%</div>
-                      </div>
-                    </div>
-                    <div style="font-size:14px;color:var(--color-text);line-height:1.5">${esc(report.feedback)}</div>
-                  </div>
-                `;
-                addStudentXP(20);
-                $('#story-status').textContent = 'Done! Tap to record again.';
-              } catch (err) {
-                apiError(err);
-                $('#story-status').textContent = 'Error evaluating story.';
-              }
+              await gradeStory(finalTranscript, 'speech');
             },
             onError: (e) => {
               recBtn.classList.remove('on');
-              $('#story-status').textContent = 'Mic error: ' + e;
+              recBtn.setAttribute('aria-pressed', 'false');
+              if (!_isCurrent()) return;
+              setStatus('Mic error: ' + e);
+              announce('Microphone error. You can type your continuation instead.');
             },
           });
         } else {
@@ -2256,6 +3752,20 @@ VIEW_RENDERERS['story'] = async (mount) => {
       };
     }
   }
+
+  renderLoading();
+  let loaded;
+  try {
+    loaded = await Api.storyPrompts();
+  } catch (err) {
+    if (_isCurrent()) renderError(err);
+    return;
+  }
+  if (!_isCurrent()) return;
+  prompts = Array.isArray(loaded) ? loaded : [];
+  if (!prompts.length) { renderEmpty(); return; }
+  currentIndex = 0;
+  renderStoryView();
 };
 
 /* ---------------------------- DEBATE ---------------------------- */
@@ -2295,10 +3805,13 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
   // Practice mode: 'manual' (Choose my side) vs 'assigned' (Assign me a side)
   let practiceMode = localStorage.getItem('lingrow_debate_mode') || 'manual';
+  let arenaMode = 'ai'; // 'ai' (vs Veritas-Drake) | 'live' (1v1 Student WebRTC Voice)
 
   // Timers state & intervals
   let prepInterval = null;
   let speakInterval = null;
+  let arenaPollInterval = null;
+  let arenaQueuePoll = null;
   let prepSecondsRemaining = 120; // 2 minutes prep timer
   let targetDurationSeconds = 120; // 60, 120, or 180 seconds
   let speakingStartTime = null;
@@ -2309,6 +3822,41 @@ VIEW_RENDERERS['debate'] = async (mount) => {
   function clearAllTimers() {
     if (prepInterval) { clearInterval(prepInterval); prepInterval = null; }
     if (speakInterval) { clearInterval(speakInterval); speakInterval = null; }
+    if (arenaPollInterval) { clearInterval(arenaPollInterval); arenaPollInterval = null; }
+    if (arenaQueuePoll) { clearInterval(arenaQueuePoll); arenaQueuePoll = null; }
+    if (typeof window !== 'undefined' && window.PeerWebRTC && typeof window.PeerWebRTC.disconnect === 'function') {
+      try { window.PeerWebRTC.disconnect(true); } catch (_) {}
+    }
+  }
+
+  function renderArenaModeSwitcher(active = arenaMode) {
+    return `
+      <div class="debate-segmented" id="arena-mode-switcher" role="tablist" aria-label="Debate Mode">
+        <button type="button" id="btn-arena-ai" class="debate-seg-btn ${active === 'ai' ? 'active' : ''}">🐉 vs Veritas-Drake</button>
+        <button type="button" id="btn-arena-live" class="debate-seg-btn ${active === 'live' ? 'active' : ''}">⚔️ Live Peer Voice</button>
+      </div>
+    `;
+  }
+
+  function bindArenaModeSwitcher() {
+    const btnAi = $('#btn-arena-ai');
+    const btnLive = $('#btn-arena-live');
+    if (btnAi) {
+      btnAi.onclick = () => {
+        if (arenaMode === 'ai') return;
+        arenaMode = 'ai';
+        clearAllTimers();
+        renderDebateView();
+      };
+    }
+    if (btnLive) {
+      btnLive.onclick = () => {
+        if (arenaMode === 'live') return;
+        arenaMode = 'live';
+        clearAllTimers();
+        renderLiveDebateHub();
+      };
+    }
   }
 
   function formatTimer(sec) {
@@ -2540,9 +4088,13 @@ VIEW_RENDERERS['debate'] = async (mount) => {
     }
   }
 
-  window.addEventListener('hashchange', debateCancelSpeechSynthesis);
-  window.addEventListener('popstate', debateCancelSpeechSynthesis);
-  window.addEventListener('beforeunload', debateCancelSpeechSynthesis);
+  function handleDebateLeave() {
+    debateCancelSpeechSynthesis();
+    clearAllTimers();
+  }
+  window.addEventListener('hashchange', handleDebateLeave);
+  window.addEventListener('popstate', handleDebateLeave);
+  window.addEventListener('beforeunload', handleDebateLeave);
 
   renderDebateView();
 
@@ -2645,250 +4197,191 @@ VIEW_RENDERERS['debate'] = async (mount) => {
     // Track input mode: Speech mic vs Typed input
     let isTypedInputMode = !SpeechInput.supported;
 
-    mount.innerHTML = `
-      <div class="col gap-md">
-        <!-- Header & Stats Card -->
-        <div class="card card-white-accent">
-          <div class="row" style="align-items:center;flex-wrap:wrap;gap:10px">
-            <div>
-              <div class="section-title" style="margin:0">${ICONS.mic} Collegiate Debate Practice</div>
-              <div style="font-size:13.5px;color:var(--cream-dim)">Structured reasoning, stance agility, and persuasive speaking with AI rubric evaluation.</div>
-            </div>
-            <div class="spacer"></div>
-            <div class="row gap-xs" style="align-items:center">
-              <span class="pill sprout" id="unseen-pill">⚡ ${topicData.unattemptedRemaining || 0} Topics Need Practice</span>
-              ${topicData.fullyPracticedCount !== undefined ? `<span class="pill voice" title="Topics practiced on both FOR and AGAINST">✨ ${topicData.fullyPracticedCount} Fully Practiced</span>` : ''}
-            </div>
-          </div>
+    const hasContext = Boolean(topic.context);
+    const hasTerms = Array.isArray(topic.keyTerms) && topic.keyTerms.length > 0;
+    const defaultPrepTab = 'arguments';
 
-          <!-- Department Filter Bar (Item 5) -->
-          <div style="margin-top:14px;padding-top:12px;border-top:1px solid var(--white-border)">
-            <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
-              <span class="eyebrow" style="margin-right:6px">Department:</span>
-              <div class="row gap-xs" id="dept-pills-row" style="flex-wrap:wrap">
-                ${DEPARTMENTS.map(dept => `
-                  <button class="pill ${dept === activeDept ? 'sprout font-bold' : ''}" data-dept="${dept}" style="cursor:pointer;background:${dept === activeDept ? 'var(--emerald-glow)' : 'transparent'};border:1px solid ${dept === activeDept ? 'var(--emerald)' : 'var(--white-border)'};color:${dept === activeDept ? 'var(--cream-bright)' : 'var(--cream-dim)'};padding:4px 10px;border-radius:20px;font-size:12px">
-                    ${dept}
-                  </button>
-                `).join('')}
-              </div>
+    mount.innerHTML = `
+      <div class="debate-shell">
+        <!-- Unified Top Header Bar -->
+        <div class="debate-topbar">
+          <div class="debate-brand">
+            ${typeof DragonMascot !== 'undefined' && typeof DragonMascot.render === 'function' ? DragonMascot.render({ mood: 'idle', size: 'sm', xp: S.user?.xp || 1500 }) : '<span style="font-size:26px">🐉</span>'}
+            <div>
+              <h2 class="debate-brand-title">Dragon Debate Arena</h2>
+              <div class="debate-brand-sub">Opening &rarr; Counter-Rebuttal &rarr; Closing Verdict</div>
             </div>
+            ${renderArenaModeSwitcher('ai')}
+          </div>
+          <div class="debate-topbar-right">
+            <span class="debate-stats-line" id="unseen-pill">
+              <strong>${topicData.unattemptedRemaining || 0}</strong> left${topicData.fullyPracticedCount !== undefined ? ` &middot; ${topicData.fullyPracticedCount} mastered` : ''}
+            </span>
+            <button class="btn btn-outline btn-sm" id="btn-toggle-debate-history" title="View your debate history and skill trends">📊 Trends</button>
+            <button class="btn btn-outline btn-sm" id="skip-topic-btn" title="Rotate to next available topic">🔄 Next</button>
+          </div>
+        </div>
+
+        <!-- Subtle Department Filter Strip -->
+        <div class="debate-dept-strip">
+          <span class="debate-dept-label">Department</span>
+          <div class="row gap-xs" id="dept-pills-row" style="flex-wrap:nowrap">
+            ${DEPARTMENTS.map(dept => `
+              <button type="button" class="debate-dept-chip ${dept === activeDept ? 'active' : ''}" data-dept="${dept}">${dept}</button>
+            `).join('')}
           </div>
         </div>
 
         <!-- Mastered Pool / Retry Banner (Item 4) -->
         ${topicData.retry ? `
-          <div class="card" style="background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(16,185,129,0.08));border:1.5px solid var(--amber);padding:14px 18px">
+          <div class="card" style="background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(16,185,129,0.08));border:1px solid var(--amber);padding:12px 16px">
             <div class="row gap-sm" style="align-items:center">
-              <span style="font-size:24px">🏆</span>
-              <div>
-                <strong style="color:var(--amber);font-size:15px">Mastered Department Pool!</strong>
-                <div style="font-size:13.5px;color:var(--cream-bright);margin-top:2px">
-                  You have argued both sides of all available topics in this department!
-                  ${topicData.previousBestScore ? `Challenge: <strong>Beat your previous score of ${topicData.previousBestScore}/100</strong> on this topic.` : 'Try this topic again to polish your delivery!'}
-                </div>
+              <span style="font-size:20px">🏆</span>
+              <div style="font-size:13px;color:var(--cream-bright)">
+                <strong style="color:var(--amber)">Mastered ${esc(activeDept)} Pool!</strong>
+                ${topicData.previousBestScore ? ` Beat your previous best of <strong>${topicData.previousBestScore}/100</strong>.` : ' Re-practice to sharpen your delivery.'}
               </div>
             </div>
           </div>
         ` : ''}
 
-        <!-- Active Debate Card -->
-        <div class="card">
-          <div class="row gap-sm" style="margin-bottom:12px;align-items:center;flex-wrap:wrap">
-            <span class="pill voice">Debate Arena</span>
-            <span class="pill ${difficultyClass}">${esc(difficultyLabel)}</span>
-            ${topic.department && topic.department !== 'General' ? `<span class="pill warn">${esc(topic.department)}</span>` : ''}
-            ${topicData.bestScoreOnTopic != null ? `<span class="pill sprout" style="font-weight:700" title="Your best previous score on this topic">🎯 Your Best: ${topicData.bestScoreOnTopic}/100</span>` : ''}
-            ${(topic.tags || []).map(tag => `<span class="pill" style="font-size:11px;border-color:var(--line);color:var(--cream-dim)">#${esc(tag)}</span>`).join('')}
-            <div class="spacer"></div>
-            <button class="btn btn-outline btn-sm" id="btn-toggle-debate-history" title="View your debate history and skill trends">📊 Skill Trends</button>
-            <button class="btn btn-outline btn-sm" id="skip-topic-btn" title="Rotate to next available topic">🔄 Next Topic</button>
-          </div>
-
-          <h3 style="font-size:22px;color:var(--color-text);margin-bottom:12px;line-height:1.35">${esc(topic.topic)}</h3>
-
-          ${topic.context ? `
-            <div style="background:var(--panel-2);padding:14px 16px;border-radius:12px;border:1px solid var(--white-border);margin-bottom:16px">
-              <div class="eyebrow" style="margin-bottom:4px">💡 Debate Background &amp; Context</div>
-              <div style="font-size:14.5px;line-height:1.6;color:var(--color-text)">${esc(topic.context)}</div>
+        <!-- Main 2-Column Workspace -->
+        <div class="debate-workspace">
+          <!-- Left: Action Stage -->
+          <section class="debate-stage">
+            <div>
+              <div class="debate-meta-row" style="margin-bottom:10px">
+                ${topic.department && topic.department !== 'General' ? `<span class="pill warn">${esc(topic.department)}</span>` : ''}
+                <span class="pill ${difficultyClass}">${esc(difficultyLabel)}</span>
+                ${topicData.bestScoreOnTopic != null ? `<span class="pill sprout" title="Your best previous score on this topic">Best ${topicData.bestScoreOnTopic}/100</span>` : ''}
+                ${practiceMode === 'assigned' ? `<span class="pill warn">🎲 Assigned: ${selectedStance.toUpperCase()}</span>` : ''}
+              </div>
+              <h3 class="debate-motion">${esc(topic.topic)}</h3>
             </div>
-          ` : ''}
 
-          <!-- Key Terminology Card -->
-          ${topic.keyTerms && topic.keyTerms.length > 0 ? `
-            <div style="background:rgba(255,255,255,0.02);padding:12px 14px;border-radius:10px;border:1px solid var(--line);margin-bottom:16px">
-              <div class="eyebrow" style="margin-bottom:8px">📚 Recommended Key Vocabulary &amp; Terms</div>
-              <div class="grid grid-2 gap-xs">
+            <!-- Compact Stance + Practice Mode Row -->
+            <div class="debate-controls-row">
+              <div class="debate-stance-group">
+                <span class="debate-control-caption">Stance</span>
+                <button class="btn ${selectedStance === 'for' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-for" data-stance="for" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>👍 Argue FOR</button>
+                <button class="btn ${selectedStance === 'against' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-against" data-stance="against" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>👎 Argue AGAINST</button>
+              </div>
+              <div class="row gap-xs" role="group" aria-label="Practice Mode">
+                <button class="btn btn-sm ${practiceMode === 'manual' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-manual" title="Pick whichever side you want">✋ Choose Side</button>
+                <button class="btn btn-sm ${practiceMode === 'assigned' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-assigned" title="Get randomly assigned FOR or AGAINST">🎲 Assign Side</button>
+              </div>
+            </div>
+
+            <!-- Speaking Controls + Mic Stage -->
+            <div class="debate-speak-panel">
+              <div class="debate-toolbar">
+                <div class="debate-limit-group" id="limit-pills-row">
+                  <span class="debate-control-caption">Limit</span>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 60 ? 'sprout font-bold' : ''}" data-target-sec="60">1m</button>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 120 ? 'sprout font-bold' : ''}" data-target-sec="120">2m</button>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 180 ? 'sprout font-bold' : ''}" data-target-sec="180">3m</button>
+                </div>
+                <div class="row gap-xs" style="align-items:center">
+                  <button class="btn btn-outline btn-sm" id="btn-prep-timer" title="Start 2-minute prep timer to structure your thoughts">⏱️ Prep 2:00</button>
+                  <button class="btn btn-ghost btn-sm" id="btn-skip-prep" style="display:none">⏭️ Skip Prep</button>
+                  ${SpeechInput.supported ? `
+                    <button class="btn btn-ghost btn-sm" id="btn-toggle-input-mode" title="Toggle between Speech Mic and Typed Text input">⌨️ Type</button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <!-- Active Countdown Status Bar -->
+              <div id="timer-countdown-bar" style="display:none;padding:8px 12px;background:var(--panel-2);border-radius:10px;border:1px solid var(--cyan);align-items:center;gap:8px">
+                <span id="countdown-icon">⏳</span>
+                <span id="countdown-text" style="font-size:13px;font-weight:700;color:var(--cyan)">Prep Remaining: 02:00</span>
+                <div class="spacer"></div>
+                <span id="countdown-sub" style="font-size:12px;color:var(--cream-dim)">Outline your 3 points</span>
+              </div>
+
+              ${!SpeechInput.supported ? `
+                <div style="background:rgba(239,68,68,0.08);border:1px solid var(--coral);padding:10px 14px;border-radius:10px;font-size:13px;color:var(--cream-bright)">
+                  🎙️ Speech Recognition isn't supported in this browser — type your argument below.
+                </div>
+              ` : ''}
+
+              <!-- Speech Mic Input Section -->
+              <div id="speech-input-section" style="${isTypedInputMode ? 'display:none;' : ''}">
+                <div class="debate-mic-stage">
+                  <button class="rec-btn" id="debate-rec">${ICONS.mic}</button>
+                  <div id="debate-status" class="debate-mic-status">Tap mic to start your opening argument</div>
+                  <div id="debate-live-transcript" class="debate-live-transcript"></div>
+                </div>
+              </div>
+
+              <!-- Typed Text Input Section (Phase 3 Item 2) -->
+              <div id="typed-input-section" style="${!isTypedInputMode ? 'display:none;' : ''}">
+                <div style="margin-bottom:8px;display:flex;align-items:center">
+                  <label class="field-label" style="margin:0;font-size:12.5px">Your Argument</label>
+                  <div class="spacer"></div>
+                  <span id="typed-word-counter" class="pill coral" style="font-size:11.5px">0 / 40 min words</span>
+                </div>
+                <textarea id="debate-typed-text" rows="5" placeholder="Draft your collegiate debate argument here… (minimum 40 words)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:var(--panel-2);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.6;resize:vertical" aria-label="Debate argument draft"></textarea>
+                <div class="row gap-sm" style="margin-top:10px;align-items:center;flex-wrap:wrap">
+                  <button class="btn btn-primary btn-sm" id="btn-submit-typed" disabled>🚀 Submit Argument</button>
+                  ${SpeechInput.supported ? `<button class="btn btn-ghost btn-sm" id="btn-back-to-mic">🎙️ Use Mic</button>` : ''}
+                </div>
+              </div>
+
+              <!-- Transcript Review Mode (Phase 3 Item 3) -->
+              <div id="transcript-review-box" style="display:none;background:var(--panel-2);padding:14px 16px;border-radius:12px;border:1.5px solid var(--cyan)">
+                <div class="row" style="align-items:center;margin-bottom:8px">
+                  <strong style="color:var(--cyan);font-size:13.5px">Review &amp; Edit Transcript</strong>
+                  <div class="spacer"></div>
+                  <span id="review-word-count-badge" class="pill sprout" style="font-size:11.5px">0 words</span>
+                </div>
+                <textarea id="debate-review-textarea" rows="4" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.55;resize:vertical" aria-label="Debate argument review"></textarea>
+                <div id="review-error-box" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(239,68,68,0.12);border:1px solid var(--coral);border-radius:6px;font-size:12.5px;color:var(--coral)"></div>
+                <div class="row gap-sm" style="margin-top:12px;align-items:center;flex-wrap:wrap">
+                  <button class="btn btn-primary btn-sm" id="btn-submit-review">🚀 Submit for Evaluation</button>
+                  <button class="btn btn-outline btn-sm" id="btn-re-record">🔄 Re-record</button>
+                </div>
+              </div>
+
+              <!-- Evaluation Results Section -->
+              <div id="debate-result"></div>
+            </div>
+          </section>
+
+          <!-- Right: Tabbed Prep Brief (no nested box stack) -->
+          <aside class="debate-prep" aria-label="Debate Prep Brief">
+            <div class="debate-prep-tabs" role="tablist">
+              <button type="button" class="debate-prep-tab ${defaultPrepTab === 'arguments' ? 'active' : ''}" data-prep-tab="arguments">Arguments</button>
+              ${hasContext ? `<button type="button" class="debate-prep-tab" data-prep-tab="context">Context</button>` : ''}
+              ${hasTerms ? `<button type="button" class="debate-prep-tab" data-prep-tab="terms">Key Terms (${topic.keyTerms.length})</button>` : ''}
+            </div>
+
+            <div class="debate-prep-pane ${defaultPrepTab === 'arguments' ? 'active' : ''}" data-prep-pane="arguments" id="stance-hints-box">
+              <div class="eyebrow" id="hints-title" style="margin-bottom:4px">
+                ${selectedStance === 'for' ? 'Suggested Key Arguments (FOR)' : 'Suggested Key Arguments (AGAINST)'}
+              </div>
+              <ul id="hints-list" class="debate-prep-list">
+                ${((selectedStance === 'for' ? topic.forKeyPoints : topic.againstKeyPoints) || ['Articulate your points with clear evidence and logical progression.']).map(p => `<li>${esc(p)}</li>`).join('')}
+              </ul>
+            </div>
+
+            ${hasContext ? `
+              <div class="debate-prep-pane" data-prep-pane="context">
+                <div class="eyebrow" style="margin-bottom:6px">Background &amp; Context</div>
+                <p style="margin:0;color:var(--color-text)">${esc(topic.context)}</p>
+              </div>
+            ` : ''}
+
+            ${hasTerms ? `
+              <div class="debate-prep-pane" data-prep-pane="terms">
                 ${topic.keyTerms.map(kt => `
-                  <div style="background:var(--card-sub);padding:8px 10px;border-radius:8px;font-size:13px;border-left:2px solid var(--cyan)">
-                    <strong style="color:var(--cyan)">${esc(kt.term)}:</strong>
-                    <span style="color:var(--cream-dim);margin-left:4px">${esc(kt.meaning)}</span>
+                  <div class="debate-term-item">
+                    <div class="debate-term-word">${esc(kt.term)}</div>
+                    <div class="debate-term-meaning">${esc(kt.meaning)}</div>
                   </div>
                 `).join('')}
               </div>
-            </div>
-          ` : ''}
-
-          <!-- Mode Toggle: Choose side vs Assign side -->
-          <div style="background:var(--panel-2);padding:12px 16px;border-radius:12px;border:1px solid var(--white-border);margin-bottom:16px">
-            <div class="row gap-md" style="align-items:center;flex-wrap:wrap">
-              <div>
-                <label class="field-label" style="margin:0;font-size:13.5px">Practice Mode:</label>
-                <div style="font-size:12px;color:var(--cream-dim)">Choose your preferred stance or test your agility with an assigned stance.</div>
-              </div>
-              <div class="spacer"></div>
-              <div class="row gap-xs">
-                <button class="btn btn-sm ${practiceMode === 'manual' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-manual">
-                  ✋ Choose My Side
-                </button>
-                <button class="btn btn-sm ${practiceMode === 'assigned' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-assigned">
-                  🎲 Assign Me a Side
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Stance Selection & Status -->
-          <div class="col gap-xs" style="margin-bottom:18px">
-            <div class="row" style="align-items:center">
-              <label class="field-label" style="margin-bottom:0">Debate Stance:</label>
-              <div class="spacer"></div>
-              ${practiceMode === 'assigned' ? `
-                <span class="pill warn" style="font-size:12px;font-weight:700">🎲 Randomly Assigned (${selectedStance.toUpperCase()})</span>
-              ` : `
-                <span style="font-size:12px;color:var(--cream-dim)">Select which side you will defend:</span>
-              `}
-            </div>
-
-            <div class="row gap-sm" style="margin-top:6px">
-              <button class="btn ${selectedStance === 'for' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-for" data-stance="for" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>
-                👍 Argue FOR (Support)
-              </button>
-              <button class="btn ${selectedStance === 'against' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-against" data-stance="against" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>
-                👎 Argue AGAINST (Oppose)
-              </button>
-            </div>
-          </div>
-
-          <!-- Suggested Arguments Card -->
-          <div id="stance-hints-box" style="background:var(--card-sub);padding:14px 16px;border-radius:10px;margin-bottom:18px;border-left:3px solid var(--cyan)">
-            <div class="eyebrow" id="hints-title">
-              ${selectedStance === 'for' ? 'Suggested Key Arguments (FOR)' : 'Suggested Key Arguments (AGAINST)'}
-            </div>
-            <ul id="hints-list" style="margin:6px 0 0 18px;padding:0;font-size:13.5px;color:var(--cream-dim);line-height:1.6">
-              ${((selectedStance === 'for' ? topic.forKeyPoints : topic.againstKeyPoints) || ['Articulate your points with clear evidence and logical progression.']).map(p => `<li>${esc(p)}</li>`).join('')}
-            </ul>
-          </div>
-
-          <!-- Timed Format Controls -->
-          <div style="background:rgba(255,255,255,0.02);padding:12px 16px;border-radius:10px;border:1px solid var(--line);margin-bottom:18px">
-            <div class="row gap-md" style="align-items:center;flex-wrap:wrap">
-              <div>
-                <span class="field-label" style="font-size:13px;display:block">Speaking Limit:</span>
-                <div class="row gap-xs" style="margin-top:4px" id="limit-pills-row">
-                  <button class="pill ${targetDurationSeconds === 60 ? 'sprout font-bold' : ''}" data-target-sec="60" style="cursor:pointer">1 Min (60s)</button>
-                  <button class="pill ${targetDurationSeconds === 120 ? 'sprout font-bold' : ''}" data-target-sec="120" style="cursor:pointer">2 Min (120s)</button>
-                  <button class="pill ${targetDurationSeconds === 180 ? 'sprout font-bold' : ''}" data-target-sec="180" style="cursor:pointer">3 Min (180s)</button>
-                </div>
-              </div>
-              <div class="spacer"></div>
-              <!-- Prep Timer Controls -->
-              <div class="row gap-xs" style="align-items:center">
-                <button class="btn btn-outline btn-sm" id="btn-prep-timer" title="Start 2-minute prep timer to structure your thoughts">
-                  ⏱️ Prep Timer (2:00)
-                </button>
-                <button class="btn btn-ghost btn-sm" id="btn-skip-prep" style="display:none">
-                  ⏭️ Skip Prep &amp; Speak
-                </button>
-                ${SpeechInput.supported ? `
-                  <button class="btn btn-ghost btn-sm" id="btn-toggle-input-mode" title="Toggle between Speech Mic and Typed Text input">
-                    ⌨️ Type Input
-                  </button>
-                ` : ''}
-              </div>
-            </div>
-
-            <!-- Active Countdown Status Bar -->
-            <div id="timer-countdown-bar" style="display:none;margin-top:10px;padding:8px 12px;background:var(--panel-2);border-radius:8px;border:1px solid var(--cyan);align-items:center;gap:8px">
-              <span id="countdown-icon">⏳</span>
-              <span id="countdown-text" style="font-size:13.5px;font-weight:700;color:var(--cyan)">Prep Remaining: 02:00</span>
-              <div class="spacer"></div>
-              <span id="countdown-sub" style="font-size:12px;color:var(--cream-dim)">Organize your opening hook and 3 arguments</span>
-            </div>
-          </div>
-
-          <!-- Browser Support Alert (Phase 3 Item 2) -->
-          ${!SpeechInput.supported ? `
-            <div class="card" style="background:rgba(239,68,68,0.08);border:1px solid var(--coral);padding:12px 16px;margin-bottom:16px">
-              <div class="row gap-sm" style="align-items:center">
-                <span style="font-size:20px">🎙️</span>
-                <div style="font-size:13.5px;color:var(--cream-bright)">
-                  <strong>Speech Recognition is unavailable in this browser.</strong> (Chrome or Edge recommended).
-                  You can type your collegiate argument in the text area below.
-                </div>
-              </div>
-            </div>
-          ` : ''}
-
-          <!-- Speech Mic Input Section -->
-          <div id="speech-input-section" style="${isTypedInputMode ? 'display:none;' : ''}">
-            <div class="row gap-md" style="margin-top:10px;align-items:center">
-              <button class="rec-btn" id="debate-rec">${ICONS.mic}</button>
-              <div class="col" style="flex:1">
-                <div id="debate-status" style="font-weight:700;font-size:15px;color:var(--cream-bright)">
-                  Tap mic to record your speech (or use Prep Timer above)
-                </div>
-                <div id="debate-live-transcript" style="font-size:14px;color:var(--cream-dim);margin-top:4px;max-height:80px;overflow-y:auto"></div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Typed Text Input Section (Phase 3 Item 2) -->
-          <div id="typed-input-section" style="${!isTypedInputMode ? 'display:none;' : ''}margin-top:12px">
-            <div style="margin-bottom:8px;display:flex;align-items:center">
-              <label class="field-label" style="margin:0;font-size:13.5px">Type Your Debate Argument:</label>
-              <div class="spacer"></div>
-              <span id="typed-word-counter" class="pill coral" style="font-size:12px">0 / 40 min words</span>
-            </div>
-            <textarea id="debate-typed-text" rows="5" placeholder="Draft your collegiate debate argument here... (minimum 40 words required for scoring)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:var(--panel-2);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical" aria-label="Debate argument draft"></textarea>
-            <div class="row gap-sm" style="margin-top:10px;align-items:center">
-              <button class="btn btn-primary btn-sm" id="btn-submit-typed" disabled>
-                🚀 Submit Argument for Scoring
-              </button>
-              ${SpeechInput.supported ? `
-                <button class="btn btn-ghost btn-sm" id="btn-back-to-mic">
-                  🎙️ Switch to Microphone
-                </button>
-              ` : ''}
-              <div class="spacer"></div>
-              <span style="font-size:12px;color:var(--cream-dim)">Timer defaults to 120s standard when typing</span>
-            </div>
-          </div>
-
-          <!-- Transcript Review Mode (Phase 3 Item 3) -->
-          <div id="transcript-review-box" style="display:none;margin-top:16px;background:var(--panel-2);padding:14px 18px;border-radius:12px;border:1.5px solid var(--cyan)">
-            <div class="row" style="align-items:center;margin-bottom:8px">
-              <strong style="color:var(--cyan);font-size:14.5px">📝 Review &amp; Edit Your Speech Transcript</strong>
-              <div class="spacer"></div>
-              <span id="review-word-count-badge" class="pill sprout" style="font-size:12px">0 words</span>
-            </div>
-            <div style="font-size:13px;color:var(--cream-dim);margin-bottom:10px">
-              Review and correct any misrecognitions before submitting for collegiate AI scoring.
-            </div>
-            <textarea id="debate-review-textarea" rows="4" style="width:100%;box-sizing:border-box;padding:10px 14px;border-radius:8px;background:var(--card-sub);color:var(--cream-bright);border:1px solid var(--line);font-size:14.5px;line-height:1.6;resize:vertical" aria-label="Debate argument review"></textarea>
-            <div id="review-error-box" style="display:none;margin-top:8px;padding:8px 12px;background:rgba(239,68,68,0.12);border:1px solid var(--coral);border-radius:6px;font-size:13px;color:var(--coral)"></div>
-            <div class="row gap-sm" style="margin-top:14px;align-items:center;flex-wrap:wrap">
-              <button class="btn btn-primary btn-sm" id="btn-submit-review">
-                🚀 Submit for Collegiate AI Evaluation
-              </button>
-              <button class="btn btn-outline btn-sm" id="btn-re-record">
-                🔄 Discard &amp; Record Again
-              </button>
-            </div>
-          </div>
-
-          <!-- Evaluation Results Section -->
-          <div id="debate-result" style="margin-top:20px"></div>
+            ` : ''}
+          </aside>
         </div>
       </div>
     `;
@@ -2908,7 +4401,15 @@ VIEW_RENDERERS['debate'] = async (mount) => {
       };
     });
 
-    // 2. Next / Skip Topic Handler
+    // 2. Next / Skip Topic Handler + Prep Brief Tabs
+    bindArenaModeSwitcher();
+    $$('[data-prep-tab]').forEach((tabBtn) => {
+      tabBtn.onclick = () => {
+        const target = tabBtn.dataset.prepTab;
+        $$('[data-prep-tab]').forEach((b) => b.classList.toggle('active', b === tabBtn));
+        $$('[data-prep-pane]').forEach((pane) => pane.classList.toggle('active', pane.dataset.prepPane === target));
+      };
+    });
     $('#skip-topic-btn').onclick = () => {
       toast('Loading next unattempted topic…', 'sprout');
       previousAttemptReport = null;
@@ -3837,8 +5338,89 @@ VIEW_RENDERERS['debate'] = async (mount) => {
                 </div>
               ` : ''}
             </div>
+
+            <!-- Round 3: Closing Statement & Arena Match Verdict -->
+            <div id="debate-closing-stage" style="margin-top:16px;padding-top:14px;border-top:1px dashed var(--line)">
+              <div class="row" style="align-items:center;margin-bottom:8px;gap:8px;flex-wrap:wrap">
+                <strong style="font-size:14.5px;color:var(--amber)">🔥 Round 3: Final Closing Statement (Up to +15 XP Bonus)</strong>
+                <span class="pill voice" style="font-size:11px">Optional Arena Finale</span>
+              </div>
+              <p style="font-size:12.5px;color:var(--cream-dim);margin:0 0 10px">
+                Summarize in 12+ words why your case outweighs Veritas-Drake's counter-argument to seal the match verdict.
+              </p>
+              <textarea id="debate-closing-input" rows="3" aria-label="Closing statement" placeholder="Speak or write your closing statement (e.g. 'Ultimately, the evidence proves that...')"></textarea>
+              <div class="row gap-xs" style="margin-top:8px;flex-wrap:wrap">
+                ${SpeechInput.supported ? `<button type="button" class="btn btn-outline btn-sm" id="btn-closing-mic">${ICONS.mic} Dictate Closing</button>` : ''}
+                <button type="button" class="btn btn-primary btn-sm" id="btn-submit-closing">⚔️ Deliver Closing &amp; Seal Verdict</button>
+              </div>
+              <div id="debate-closing-result" style="margin-top:12px"></div>
+            </div>
           </div>
         `;
+
+        const closingMic = targetEl.querySelector('#btn-closing-mic');
+        const closingInput = targetEl.querySelector('#debate-closing-input');
+        const submitClosingBtn = targetEl.querySelector('#btn-submit-closing');
+        const closingResultEl = targetEl.querySelector('#debate-closing-result');
+        const closingStart = Date.now();
+
+        if (closingMic && closingInput) {
+          closingMic.onclick = () => {
+            if (!SpeechInput.listening) {
+              closingMic.textContent = '⏹ Stop Mic';
+              SpeechInput.start({
+                onResult: ({ final, interim }) => { closingInput.value = (final + ' ' + interim).trim(); },
+                onEnd: (finalT) => {
+                  closingMic.textContent = '🎙️ Dictate Closing';
+                  if (finalT) closingInput.value = finalT;
+                },
+                onError: () => { closingMic.textContent = '🎙️ Dictate Closing'; },
+              });
+            } else {
+              SpeechInput.stop();
+            }
+          };
+        }
+
+        if (submitClosingBtn) {
+          submitClosingBtn.onclick = async () => {
+            const text = (closingInput?.value || '').trim();
+            submitClosingBtn.disabled = true;
+            submitClosingBtn.textContent = 'Judging Match Verdict…';
+            try {
+              const res = await Api.submitDebateClosing({
+                rebuttalId: reb._id,
+                transcript: text,
+                durationSeconds: Math.round((Date.now() - closingStart) / 1000),
+                mode: closingMic ? 'timed' : 'typed',
+              });
+              if (S.user && res.totalUserXp != null) S.user.xp = res.totalUserXp;
+              const mr = res.matchResult || {};
+              const winnerLabel = mr.winner === 'user' ? '🏆 VICTORY OVER VERITAS-DRAKE' : mr.winner === 'ai' ? '🐉 VERITAS-DRAKE EDGED THIS MATCH' : '⚖️ ARENA DRAW';
+              closingResultEl.innerHTML = `
+                <div class="card card-2" style="background:linear-gradient(135deg, rgba(16,185,129,0.14), rgba(245,158,11,0.10));border:1.5px solid ${mr.winner === 'user' ? 'var(--emerald)' : 'var(--amber)'};padding:14px">
+                  <div class="row gap-sm" style="align-items:center;flex-wrap:wrap;margin-bottom:8px">
+                    <strong style="font-size:15px">${winnerLabel}</strong>
+                    <div class="spacer"></div>
+                    <span class="pill sprout">Closing: ${res.closingScore}%</span>
+                    <span class="pill amber">+${res.closingXpAwarded || 0} XP</span>
+                  </div>
+                  <div style="font-size:13.5px;margin-bottom:6px">
+                    Final Match Score — <strong>You: ${mr.userScore ?? '-'}/100</strong> vs <strong>Veritas-Drake: ${mr.aiScore ?? '-'}/100</strong>
+                  </div>
+                  <div style="font-size:13px;color:var(--cream-dim)">${esc(res.closingFeedback?.verdictNote || '')}</div>
+                </div>
+              `;
+              submitClosingBtn.style.display = 'none';
+              if (closingMic) closingMic.style.display = 'none';
+              toast(`Arena verdict sealed! +${res.closingXpAwarded || 0} XP`, 'sprout');
+            } catch (err) {
+              apiError(err);
+              submitClosingBtn.disabled = false;
+              submitClosingBtn.textContent = '⚔️ Deliver Closing & Seal Verdict';
+            }
+          };
+        }
       }
 
       // Handler: Try Again with These Fixes (Phase 3 Item 5)
@@ -3879,6 +5461,612 @@ VIEW_RENDERERS['debate'] = async (mount) => {
         $('#debate-status').textContent = `Ready to argue ${oppositeStance.toUpperCase()}! Review suggested arguments above and begin.`;
         toast(`Flipped to ${oppositeStance.toUpperCase()}! Defend the counter-perspective.`, 'sprout');
       };
+    }
+  }
+
+  /* ------------------- LIVE 1v1 PEER DEBATE ARENA (WEBRTC VOICE) ------------------- */
+  async function renderLiveDebateHub() {
+    clearAllTimers();
+    debateCancelSpeechSynthesis();
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) {
+      SpeechInput.stop();
+    }
+
+    mount.innerHTML = `
+      <div class="col gap-md">
+        ${renderArenaModeSwitcher('live')}
+        <div class="card">${wave(5)}</div>
+      </div>
+    `;
+    bindArenaModeSwitcher();
+
+    let matches = [];
+    let queueStatus = { queued: false, matched: false };
+    try {
+      const [mRes, qRes] = await Promise.all([
+        Api.myLiveDebateMatches().catch(() => []),
+        Api.liveDebateQueueStatus().catch(() => ({ queued: false, matched: false })),
+      ]);
+      matches = Array.isArray(mRes) ? mRes : [];
+      queueStatus = qRes || { queued: false, matched: false };
+    } catch (err) {
+      toast(err.message || 'Could not load Live Debate lobby', 'coral');
+    }
+
+    if (queueStatus.matched && queueStatus.match && queueStatus.match.status === 'active') {
+      openLiveDebateMatch(queueStatus.match);
+      return;
+    }
+
+    mount.innerHTML = `
+      <div class="debate-shell">
+        <div class="debate-topbar">
+          <div class="debate-brand">
+            ${typeof DragonMascot !== 'undefined' && typeof DragonMascot.render === 'function' ? DragonMascot.render({ mood: 'encouraging', size: 'sm', xp: S.user?.xp || 1500 }) : '<span style="font-size:26px">⚔️</span>'}
+            <div>
+              <h2 class="debate-brand-title">Dragon Debate Arena</h2>
+              <div class="debate-brand-sub">Live 1v1 WebRTC Voice &bull; Masked Audio &bull; AI Judge</div>
+            </div>
+            ${renderArenaModeSwitcher('live')}
+          </div>
+          <div class="debate-topbar-right">
+            <span class="pill sprout">🎭 Voice Mask Ready</span>
+          </div>
+        </div>
+
+        <div class="debate-dept-strip">
+          <span class="debate-dept-label">Department</span>
+          <div class="row gap-xs" id="live-dept-pills" style="flex-wrap:nowrap">
+            ${DEPARTMENTS.map((dept) => `
+              <button type="button" class="debate-dept-chip ${dept === activeDept ? 'active' : ''}" data-live-dept="${dept}">${dept}</button>
+            `).join('')}
+          </div>
+        </div>
+
+        <div class="debate-stage" style="gap:14px">
+          <div class="row" style="align-items:center;flex-wrap:wrap;gap:12px">
+            <div style="flex:1;min-width:220px">
+              <div style="font-size:15px;font-weight:800;color:var(--color-text)">Match with a Fellow Student</div>
+              <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px">Paired opposite stances (FOR vs AGAINST) across 3 timed rounds with pitch-masked P2P audio.</div>
+            </div>
+            <div id="live-queue-box">
+              ${queueStatus.queued ? `
+                <div class="row gap-sm" style="align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid var(--emerald)">
+                  <strong style="color:var(--emerald);font-size:13px">🔍 Queue #${queueStatus.position || 1} — finding opponent…</strong>
+                  <button type="button" class="btn btn-ghost btn-sm" id="btn-live-cancel-queue">Cancel</button>
+                </div>
+              ` : `
+                <button type="button" class="btn btn-primary" id="btn-live-find-match">🎙️ Find Live Opponent</button>
+              `}
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="section-title" style="font-family:'Plus Jakarta Sans','Inter',sans-serif;text-transform:none;font-size:15px">Recent Live Matches</div>
+          ${matches.length === 0 ? `
+            <p class="text-sm" style="color:var(--cream-dim);margin:6px 0 0">No live peer debates yet. Click Find Live Opponent above to start your first clash!</p>
+          ` : `
+            <div class="col gap-xs" style="margin-top:8px">
+              ${matches.map((m) => `
+                <div class="row" style="padding:10px 12px;border:1px solid var(--white-border);border-radius:10px;align-items:center;flex-wrap:wrap;gap:10px">
+                  <div style="flex:1;min-width:200px">
+                    <div style="font-weight:700;color:var(--cream-bright)">${esc(m.topicTitle || 'Debate Match')}</div>
+                    <div style="font-size:12px;color:var(--cream-dim);margin-top:2px">
+                      Your Side: <strong style="color:${m.myStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">${esc((m.myStance || 'for').toUpperCase())}</strong>
+                      &bull; Opponent: ${esc(m.opponentAlias || 'Opponent')}
+                      &bull; ${(m.turns || []).length}/6 turns
+                      ${m.verdict?.winnerStance ? `&bull; Winner: <strong>${esc(m.verdict.winnerStance.toUpperCase())}</strong>` : ''}
+                    </div>
+                  </div>
+                  <button type="button" class="btn btn-sm ${m.status === 'active' ? 'btn-primary' : 'btn-ghost'}" data-open-live-match="${m._id}">
+                    ${m.status === 'active' ? 'Resume Live Match →' : 'View Verdict'}
+                  </button>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      </div>
+    `;
+
+    bindArenaModeSwitcher();
+
+    $$('#live-dept-pills button').forEach((b) => {
+      b.onclick = () => {
+        activeDept = b.dataset.liveDept;
+        localStorage.setItem('lingrow_debate_dept', activeDept);
+        renderLiveDebateHub();
+      };
+    });
+
+    $$('[data-open-live-match]').forEach((b) => {
+      b.onclick = async () => {
+        const id = b.dataset.openLiveMatch;
+        const found = matches.find((m) => String(m._id) === String(id));
+        if (found) openLiveDebateMatch(found);
+      };
+    });
+
+    function startQueuePolling() {
+      if (arenaQueuePoll) clearInterval(arenaQueuePoll);
+      arenaQueuePoll = setInterval(async () => {
+        try {
+          const st = await Api.liveDebateQueueStatus();
+          if (st.matched && st.match) {
+            clearInterval(arenaQueuePoll);
+            arenaQueuePoll = null;
+            toast('Opponent found! Entering Live Debate Arena…', 'sprout');
+            openLiveDebateMatch(st.match);
+          }
+        } catch (_) {}
+      }, 1500);
+    }
+
+    if (queueStatus.queued) startQueuePolling();
+
+    const btnCancel = $('#btn-live-cancel-queue');
+    if (btnCancel) {
+      btnCancel.onclick = async () => {
+        try {
+          await Api.leaveLiveDebateQueue();
+          clearAllTimers();
+          renderLiveDebateHub();
+        } catch (err) {
+          toast(err.message || 'Could not cancel queue', 'coral');
+        }
+      };
+    }
+
+    const btnFind = $('#btn-live-find-match');
+    if (btnFind) {
+      btnFind.onclick = async () => {
+        btnFind.disabled = true;
+        btnFind.textContent = 'Joining matchmaking…';
+        try {
+          const res = await Api.joinLiveDebateQueue({ department: activeDept });
+          if (res.matched && res.match) {
+            toast('Matched! Entering Live Debate Arena…', 'sprout');
+            openLiveDebateMatch(res.match);
+            return;
+          }
+          renderLiveDebateHub();
+        } catch (err) {
+          btnFind.disabled = false;
+          btnFind.textContent = '🎙️ Find Live 1v1 Debate Opponent';
+          toast(err.message || 'Failed to enter live debate queue', 'coral');
+        }
+      };
+    }
+  }
+
+  async function openLiveDebateMatch(initialMatch) {
+    clearAllTimers();
+    debateCancelSpeechSynthesis();
+    if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) {
+      SpeechInput.stop();
+    }
+
+    mount.innerHTML = `<div class="card">${wave(5)}</div>`;
+
+    let match = initialMatch;
+    let initSignals = [];
+    try {
+      const detail = await Api.getLiveDebateMatch(initialMatch._id, 0);
+      if (detail && detail.match) match = detail.match;
+      if (detail && Array.isArray(detail.signals)) initSignals = detail.signals;
+    } catch (err) {
+      toast(err.message || 'Failed to load live debate match', 'coral');
+      renderLiveDebateHub();
+      return;
+    }
+
+    let lastSignalId = initSignals.length ? initSignals[initSignals.length - 1].id : null;
+    let rtcClient = null;
+    let rtcConnected = false;
+    let rtcMuted = false;
+    let rtcMasked = match.voiceAnonymized !== false;
+    let isRecordingTurn = false;
+    let turnStartTime = null;
+    let xpResultCache = null;
+
+    const spokenTurnIds = new Set(
+      (match.turns || []).map((t, idx) => `${t.isMe ? 'me' : 'opp'}:${t.round}:${idx}`)
+    );
+
+    const ROUND_LABELS = {
+      1: 'Round 1 · Opening Statement',
+      2: 'Round 2 · Counter-Rebuttal',
+      3: 'Round 3 · Closing Statement',
+    };
+
+    function getMyNextRound(m) {
+      const mine = new Set(
+        (m.turns || []).filter((t) => t.isMe).map((t) => Number(t.round))
+      );
+      if (!mine.has(1)) return 1;
+      if (!mine.has(2)) return 2;
+      if (!mine.has(3)) return 3;
+      return null;
+    }
+
+    function renderTurnsHtml(m) {
+      const turns = m.turns || [];
+      if (!turns.length) {
+        return `<div class="text-sm" style="color:var(--cream-dim);padding:12px 0">No rounds submitted yet. Speak live over WebRTC voice and submit your Round 1 Opening argument below for the AI Judge record!</div>`;
+      }
+      return turns.map((t) => {
+        const isMine = Boolean(t.isMe);
+        const stanceColor = t.stance === 'for' ? 'var(--emerald)' : 'var(--coral)';
+        const roundName = ROUND_LABELS[t.round] || `Round ${t.round}`;
+        return `
+          <div style="padding:10px 12px;border-radius:10px;border:1px solid ${isMine ? 'var(--purple)' : 'var(--white-border)'};background:${isMine ? 'rgba(139,92,246,0.08)' : 'rgba(255,255,255,0.03)'}">
+            <div class="row" style="align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+              <strong style="font-size:12.5px;color:${isMine ? 'var(--purple-light, #c4b5fd)' : 'var(--cream-bright)'}">
+                ${isMine ? `YOU (${esc(m.myAlias)})` : esc(t.alias || m.opponentAlias)}
+              </strong>
+              <span class="pill" style="font-size:11px;padding:2px 7px;color:${stanceColor};border:1px solid ${stanceColor}">${esc((t.stance || '').toUpperCase())}</span>
+              <span class="pill" style="font-size:11px;padding:2px 7px">${esc(roundName)}</span>
+              ${t.durationSeconds ? `<span style="font-size:11px;color:var(--cream-dim);margin-left:auto">${Number(t.durationSeconds)}s</span>` : ''}
+            </div>
+            <div style="font-size:13.5px;line-height:1.5;color:var(--cream-bright)">${esc(t.text || '')}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderVerdictHtml(m, extraXp = null) {
+      if (m.status !== 'ended' || !m.verdict) return '';
+      const v = m.verdict;
+      const myWon = v.winnerStance === m.myStance;
+      const winnerLabel = v.winnerStance === 'tie'
+        ? '🤝 Match Draw!'
+        : myWon
+          ? `🏆 Victory! ${m.myStance.toUpperCase()} Wins!`
+          : `⚖️ ${(v.winnerStance || '').toUpperCase()} Wins This Clash`;
+      const xpEarned = extraXp?.xpEarned ?? m.myXpEarned ?? 0;
+      return `
+        <div class="card" style="border:1.5px solid ${myWon ? 'var(--emerald)' : 'var(--amber)'};background:linear-gradient(135deg, rgba(16,185,129,0.08), rgba(139,92,246,0.08))">
+          <div class="row" style="align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:10px">
+            <div class="section-title" style="margin:0">${winnerLabel}</div>
+            <div class="spacer"></div>
+            ${xpEarned ? `<span class="pill sprout font-bold">+${xpEarned} XP Awarded</span>` : ''}
+          </div>
+          <div class="grid-2 gap-sm" style="margin-bottom:12px">
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--white-border)">
+              <div style="font-size:12px;color:var(--emerald);font-weight:700">FOR Score</div>
+              <div style="font-size:24px;font-weight:800;color:var(--cream-bright)">${Number(v.forScore || 0)}/100</div>
+              ${v.forSummary ? `<div style="font-size:12px;color:var(--cream-dim);margin-top:4px">${esc(v.forSummary)}</div>` : ''}
+            </div>
+            <div style="padding:10px;border-radius:10px;border:1px solid var(--white-border)">
+              <div style="font-size:12px;color:var(--coral);font-weight:700">AGAINST Score</div>
+              <div style="font-size:24px;font-weight:800;color:var(--cream-bright)">${Number(v.againstScore || 0)}/100</div>
+              ${v.againstSummary ? `<div style="font-size:12px;color:var(--cream-dim);margin-top:4px">${esc(v.againstSummary)}</div>` : ''}
+            </div>
+          </div>
+          <div style="font-size:13.5px;line-height:1.5;color:var(--cream-bright);margin-bottom:8px">
+            <strong>AI Judge Ruling:</strong> ${esc(v.judgeReason || '')}
+          </div>
+          ${extraXp?.badgesUnlocked?.length ? `
+            <div style="margin-top:10px;font-size:13px;color:var(--amber);font-weight:700">
+              🏅 Unlocked Badge: ${extraXp.badgesUnlocked.map((b) => esc(b.name || b.id)).join(', ')}
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    function updateDynamicPanels(nextMatch) {
+      match = nextMatch;
+      const turnsFeed = $('#live-turns-feed');
+      if (turnsFeed) turnsFeed.innerHTML = renderTurnsHtml(match);
+
+      const controls = $('#live-turn-controls');
+      const roundBadge = $('#live-next-round-label');
+      const btnSubmitTurn = $('#btn-live-send-turn');
+      const btnEnd = $('#btn-live-end');
+      const inputWrap = $('#live-input-area');
+      const myNext = getMyNextRound(match);
+
+      if (match.status === 'ended') {
+        if (controls) controls.style.display = 'none';
+      } else if (controls) {
+        controls.style.display = 'block';
+        if (myNext === null) {
+          if (roundBadge) roundBadge.textContent = 'All 3 rounds submitted — ready for final AI Judge Verdict!';
+          if (inputWrap) inputWrap.style.display = 'none';
+          if (btnSubmitTurn) btnSubmitTurn.style.display = 'none';
+        } else {
+          if (roundBadge) roundBadge.textContent = ROUND_LABELS[myNext];
+          if (inputWrap) inputWrap.style.display = 'block';
+          if (btnSubmitTurn) {
+            btnSubmitTurn.style.display = 'inline-flex';
+            btnSubmitTurn.textContent = `📤 Submit Round ${myNext}`;
+          }
+        }
+        if (btnEnd) btnEnd.disabled = (match.turns || []).length === 0;
+      }
+
+      const verdictBox = $('#live-verdict-box');
+      if (verdictBox) verdictBox.innerHTML = renderVerdictHtml(match, xpResultCache);
+    }
+
+    const keyTermsHtml = Array.isArray(match.keyTerms) && match.keyTerms.length
+      ? `<div class="row gap-xs" style="margin-top:10px;flex-wrap:wrap"><span class="eyebrow">Key Terms:</span>${match.keyTerms.map((k) => {
+          const termLabel = (k && typeof k === 'object') ? (k.term || '') : String(k || '');
+          const termTip = (k && typeof k === 'object' && k.meaning) ? ` title="${esc(k.meaning)}"` : '';
+          return termLabel ? `<span class="pill" style="font-size:11.5px"${termTip}>${esc(termLabel)}</span>` : '';
+        }).join('')}</div>`
+      : '';
+
+    mount.innerHTML = `
+      <div class="col gap-md">
+        <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-live-back">&larr; Back to Live Debate Lobby</button>
+          <span class="pill">${esc(match.department || 'General')}</span>
+          <div class="spacer"></div>
+          <span class="pill" id="live-rtc-status">🟡 Connecting P2P Audio…</span>
+        </div>
+
+        <div class="card card-white-accent">
+          <div class="eyebrow" style="color:var(--cyan)">LIVE 1V1 DEBATE MOTION</div>
+          <h2 style="margin:6px 0 8px 0;font-size:20px;color:var(--cream-bright)">${esc(match.topicTitle || 'Debate Topic')}</h2>
+          ${match.topicContext ? `<p style="font-size:13.5px;color:var(--cream-dim);margin:0">${esc(match.topicContext)}</p>` : ''}
+          ${keyTermsHtml}
+
+          <div class="grid-2 gap-sm" style="margin-top:14px;padding-top:12px;border-top:1px solid var(--white-border)">
+            <div style="padding:10px;border-radius:10px;border:1px solid ${match.myStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+              <div style="font-size:11.5px;color:var(--cream-dim)">YOU · ${esc(match.myAlias)}</div>
+              <div style="font-size:16px;font-weight:800;color:${match.myStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+                ${esc((match.myStance || 'for').toUpperCase())} SIDE
+              </div>
+            </div>
+            <div style="padding:10px;border-radius:10px;border:1px solid ${match.opponentStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+              <div style="font-size:11.5px;color:var(--cream-dim)">OPPONENT · ${esc(match.opponentAlias)}</div>
+              <div style="font-size:16px;font-weight:800;color:${match.opponentStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">
+                ${esc((match.opponentStance || 'against').toUpperCase())} SIDE
+              </div>
+            </div>
+          </div>
+
+          <div class="row gap-xs" style="margin-top:12px;align-items:center;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-live-mic">🎙️ Mic ON</button>
+            <button type="button" class="btn btn-sm ${rtcMasked ? 'btn-primary' : 'btn-ghost'}" id="btn-live-mask">
+              ${rtcMasked ? '🎭 Voice Mask ON' : '🗣️ Mask OFF'}
+            </button>
+            <button type="button" class="btn btn-sm btn-ghost" id="btn-live-retry-rtc" style="display:none">🔄 Retry P2P Voice</button>
+            <span style="font-size:12px;color:var(--cream-dim)">Web Audio pitch/formant shifting protects speaker identity.</span>
+          </div>
+          <div id="live-rtc-audio" style="display:none"></div>
+        </div>
+
+        <div id="live-verdict-box"></div>
+
+        <div class="card">
+          <div class="section-title">3-Round Clash Argument Record</div>
+          <div id="live-turns-feed" class="col gap-xs" style="margin-top:8px"></div>
+        </div>
+
+        <div class="card" id="live-turn-controls">
+          <div class="row" style="align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+            <strong id="live-next-round-label" style="color:var(--cyan)">Round 1 · Opening Statement</strong>
+            <div class="spacer"></div>
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-live-end">⚖️ Finish &amp; Judge Match</button>
+          </div>
+          <div id="live-input-area">
+            <textarea id="live-turn-input" rows="4" aria-label="Live debate argument" placeholder="Speak with the mic or type your argument for the current round (saved to the AI Judge record)…" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--white-border);background:rgba(0,0,0,0.22);color:var(--cream-bright);font-family:inherit;font-size:13.5px;resize:vertical"></textarea>
+            <div class="row gap-xs" style="margin-top:10px;align-items:center;flex-wrap:wrap">
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-live-record">🎙️ Speak Argument (STT)</button>
+              <button type="button" class="btn btn-primary btn-sm" id="btn-live-send-turn">📤 Submit Round 1</button>
+              <span id="live-turn-status" style="font-size:12px;color:var(--cream-dim)"></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    `;
+
+    updateDynamicPanels(match);
+
+    function setRtcStatusBadge(state, detail = '') {
+      const el = $('#live-rtc-status');
+      if (!el) return;
+      const retryBtn = $('#btn-live-retry-rtc');
+      if (state === 'connected') {
+        rtcConnected = true;
+        el.textContent = '🟢 P2P Voice Live';
+        el.className = 'pill sprout';
+        if (retryBtn) retryBtn.style.display = 'none';
+      } else if (state === 'connecting') {
+        el.textContent = '🟡 Connecting P2P Audio…';
+        el.className = 'pill';
+        if (retryBtn) retryBtn.style.display = 'none';
+      } else {
+        rtcConnected = false;
+        el.textContent = detail ? `💬 Transcript + TTS (${detail})` : '💬 Transcript + TTS Mode';
+        el.className = 'pill';
+        if (retryBtn && match.status === 'active') retryBtn.style.display = 'inline-flex';
+      }
+    }
+
+    async function startWebRtc() {
+      if (match.status !== 'active') {
+        setRtcStatusBadge('fallback', 'Match Ended');
+        return;
+      }
+      if (typeof window.PeerWebRTC !== 'object' || typeof window.PeerWebRTC.connect !== 'function') {
+        setRtcStatusBadge('fallback', 'No WebRTC Client');
+        return;
+      }
+      try {
+        rtcClient = window.PeerWebRTC;
+        rtcClient.setMasked(rtcMasked);
+        rtcClient.setMuted(rtcMuted);
+        await rtcClient.connect({
+          sessionId: match._id,
+          role: match.webrtcRole || 'offerer',
+          iceServers: match.iceServers || [],
+          audioMount: $('#live-rtc-audio'),
+          sendSignal: (type, payload) => Api.sendLiveDebateSignal(match._id, type, payload),
+          onStatus: (st, msg) => setRtcStatusBadge(st, msg),
+        });
+        if (initSignals.length) await rtcClient.handleSignals(initSignals);
+      } catch (err) {
+        setRtcStatusBadge('fallback', err?.message || 'Mic unavailable');
+      }
+    }
+
+    startWebRtc();
+
+    $('#btn-live-back').onclick = () => {
+      clearAllTimers();
+      renderLiveDebateHub();
+    };
+
+    $('#btn-live-mic').onclick = () => {
+      rtcMuted = !rtcMuted;
+      if (rtcClient && typeof rtcClient.setMuted === 'function') rtcClient.setMuted(rtcMuted);
+      const b = $('#btn-live-mic');
+      if (b) b.textContent = rtcMuted ? '🔇 Mic MUTED' : '🎙️ Mic ON';
+    };
+
+    $('#btn-live-mask').onclick = () => {
+      rtcMasked = !rtcMasked;
+      if (rtcClient && typeof rtcClient.setMasked === 'function') rtcClient.setMasked(rtcMasked);
+      const b = $('#btn-live-mask');
+      if (b) {
+        b.textContent = rtcMasked ? '🎭 Voice Mask ON' : '🗣️ Mask OFF';
+        b.className = `btn btn-sm ${rtcMasked ? 'btn-primary' : 'btn-ghost'}`;
+      }
+    };
+
+    $('#btn-live-retry-rtc').onclick = () => startWebRtc();
+
+    $('#btn-live-record').onclick = () => {
+      const btn = $('#btn-live-record');
+      const textarea = $('#live-turn-input');
+      const stEl = $('#live-turn-status');
+      if (typeof SpeechInput === 'undefined' || !SpeechInput.supported) {
+        toast('Browser Speech Recognition is unavailable — please type your argument.', 'coral');
+        return;
+      }
+      if (isRecordingTurn) {
+        isRecordingTurn = false;
+        SpeechInput.stop();
+        btn.textContent = '🎙️ Speak Argument (STT)';
+        if (stEl) stEl.textContent = 'Speech captured. Review and submit.';
+        return;
+      }
+      isRecordingTurn = true;
+      turnStartTime = Date.now();
+      const baseText = textarea.value ? `${textarea.value.trim()} ` : '';
+      btn.textContent = '⏹ Stop Recording';
+      if (stEl) stEl.textContent = 'Listening…';
+      SpeechInput.start({
+        continuous: true,
+        interimResults: true,
+        onResult: (finalTxt, interimTxt) => {
+          textarea.value = `${baseText}${finalTxt || ''}${interimTxt ? ` ${interimTxt}` : ''}`.trim();
+        },
+        onError: () => {
+          isRecordingTurn = false;
+          btn.textContent = '🎙️ Speak Argument (STT)';
+        },
+        onEnd: () => {
+          isRecordingTurn = false;
+          btn.textContent = '🎙️ Speak Argument (STT)';
+        },
+      });
+    };
+
+    $('#btn-live-send-turn').onclick = async () => {
+      const round = getMyNextRound(match);
+      if (!round) return;
+      const textarea = $('#live-turn-input');
+      const text = (textarea?.value || '').trim();
+      if (text.length < 15) {
+        toast('Please provide at least a couple of sentences (15+ characters) for this round.', 'coral');
+        return;
+      }
+      if (isRecordingTurn && typeof SpeechInput !== 'undefined') {
+        isRecordingTurn = false;
+        SpeechInput.stop();
+        $('#btn-live-record').textContent = '🎙️ Speak Argument (STT)';
+      }
+      const btn = $('#btn-live-send-turn');
+      btn.disabled = true;
+      const durationSeconds = turnStartTime ? Math.max(1, Math.round((Date.now() - turnStartTime) / 1000)) : 20;
+      try {
+        const res = await Api.submitLiveDebateTurn(match._id, { text, round, durationSeconds });
+        textarea.value = '';
+        turnStartTime = null;
+        if (res && res.match) {
+          (res.match.turns || []).forEach((t, idx) => spokenTurnIds.add(`${t.isMe ? 'me' : 'opp'}:${t.round}:${idx}`));
+          updateDynamicPanels(res.match);
+        }
+        toast(`Round ${round} submitted!`, 'sprout');
+      } catch (err) {
+        toast(err.message || 'Could not submit round', 'coral');
+      } finally {
+        btn.disabled = false;
+      }
+    };
+
+    $('#btn-live-end').onclick = async () => {
+      const btn = $('#btn-live-end');
+      btn.disabled = true;
+      btn.textContent = '⚖️ Judging Match…';
+      try {
+        const res = await Api.endLiveDebateMatch(match._id);
+        xpResultCache = res;
+        if (arenaPollInterval) { clearInterval(arenaPollInterval); arenaPollInterval = null; }
+        if (rtcClient && typeof rtcClient.disconnect === 'function') rtcClient.disconnect(true);
+        if (res && res.match) updateDynamicPanels(res.match);
+        if (res && res.xpEarned) addStudentXP(res.xpEarned);
+        toast('AI Judge Verdict finalized!', 'sprout');
+      } catch (err) {
+        btn.disabled = false;
+        btn.textContent = '⚖️ Finish & Judge Match';
+        toast(err.message || 'Could not finalize verdict', 'coral');
+      }
+    };
+
+    if (match.status === 'active') {
+      arenaPollInterval = setInterval(async () => {
+        try {
+          const pollRes = await Api.getLiveDebateMatch(match._id, lastSignalId);
+          if (!pollRes) return;
+          if (Array.isArray(pollRes.signals) && pollRes.signals.length) {
+            pollRes.signals.forEach((s) => {
+              if (s && s.id) lastSignalId = s.id;
+            });
+            if (rtcClient) await rtcClient.handleSignals(pollRes.signals);
+          }
+          if (pollRes.match) {
+            const prevLen = (match.turns || []).length;
+            const prevStatus = match.status;
+            const nextTurns = pollRes.match.turns || [];
+            if (!rtcConnected && typeof SpeechOutput !== 'undefined' && SpeechOutput.supported) {
+              nextTurns.forEach((t, idx) => {
+                const tid = `${t.isMe ? 'me' : 'opp'}:${t.round}:${idx}`;
+                if (!spokenTurnIds.has(tid)) {
+                  spokenTurnIds.add(tid);
+                  if (!t.isMe && t.text) {
+                    try { SpeechOutput.speak(t.text); } catch (_) {}
+                  }
+                }
+              });
+            }
+            if (nextTurns.length !== prevLen || pollRes.match.status !== prevStatus) {
+              updateDynamicPanels(pollRes.match);
+            }
+            if (pollRes.match.status === 'ended') {
+              clearInterval(arenaPollInterval);
+              arenaPollInterval = null;
+              if (rtcClient && typeof rtcClient.disconnect === 'function') rtcClient.disconnect(true);
+            }
+          }
+        } catch (_) {}
+      }, 1500);
     }
   }
 };
@@ -4501,46 +6689,158 @@ VIEW_RENDERERS['tutor'] = async (mount) => {
 
 /* ---------------------------- LESSONS ---------------------------- */
 VIEW_RENDERERS['lessons'] = async (mount) => {
-  const lessons = await Api.lessons();
-  mount.innerHTML = `<div class="col gap-md" id="lesson-list"></div>`;
-  if (!lessons || !lessons.length) {
-    mount.innerHTML = `<div class="card empty-state" style="padding:32px;text-align:center"><h3>No Lessons Available Yet</h3><p style="font-size:13px;color:var(--color-text-muted);margin-top:8px">Curriculum lessons will appear here once they are published for your level.</p></div>`;
-    return;
+  const _token = {};
+  mount._daLessonsToken = _token;
+  const _isCurrent = () => mount._daLessonsToken === _token && !!mount.querySelector('.da-lessons');
+  const _inFlight = new Set();
+  const _doneByLesson = new Map();
+  const announce = (msg) => { const el = document.getElementById('da-lessons-live'); if (el) el.textContent = msg; };
+
+  function renderSkeletons() {
+    mount.innerHTML = `
+      <div class="da-lessons">
+        <div class="card da-lessons-loading" role="status" aria-live="polite">
+          <p>Loading your curriculum scrolls…</p>
+          <div class="da-lessons-skeleton" aria-hidden="true"></div>
+          <div class="da-lessons-skeleton da-lessons-skeleton--short" aria-hidden="true"></div>
+          <div class="da-lessons-skeleton da-lessons-skeleton--short" aria-hidden="true"></div>
+        </div>
+      </div>`;
   }
-  const list = $('#lesson-list');
-  lessons.forEach(l=>{
-    const card = el(`
-      <div class="card">
-        <div class="row">
-          <div style="flex:1">
-            <div class="pill ${levelColor(l.level)}" style="margin-bottom:8px">${l.level}</div>
-            <h3 style="font-size:16px">${esc(l.title)}</h3>
-          </div>
-          <div style="width:120px">
-            <div class="progress-track"><div class="progress-fill" style="width:${l.progressPct}%"></div></div>
-            <div style="font-size:11px;color:var(--cream-faint);margin-top:4px;text-align:right">${l.progressPct}%</div>
+
+  function renderError(err) {
+    mount.innerHTML = `
+      <div class="da-lessons">
+        <div class="card da-lessons-state" role="alert">
+          <h3 class="da-lessons-state__title">Could not load lessons</h3>
+          <p>${esc(err && err.message ? err.message : 'Network error')}</p>
+          <button type="button" class="btn btn-primary btn-sm" id="da-lessons-retry">Try again</button>
+        </div>
+        <span id="da-lessons-live" class="da-lessons-sr-only" aria-live="polite" aria-atomic="true"></span>
+      </div>`;
+    const retry = mount.querySelector('#da-lessons-retry');
+    if (retry) retry.onclick = () => VIEW_RENDERERS['lessons'](mount);
+  }
+
+  function doneSetFor(lesson) {
+    if (lesson.completed) return new Set((lesson.sections || []).map((_, i) => i));
+    return _doneByLesson.get(lesson._id) || new Set();
+  }
+
+  function renderLessons(lessons) {
+    const total = lessons.length;
+    const completedCount = lessons.filter((l) => l.completed).length;
+    mount.innerHTML = `
+      <div class="da-lessons">
+        <div class="da-lessons-hero">
+          <p class="da-lessons-eyebrow">Curriculum Scrolls</p>
+          <h1 class="da-lessons-title">Lessons</h1>
+          <p class="da-lessons-sub">Structured academy lessons, section by section.</p>
+          <div class="da-lessons-stats">
+            <span class="da-lessons-stat"><strong>${total}</strong> lessons</span>
+            <span class="da-lessons-stat"><strong>${completedCount}</strong> completed</span>
           </div>
         </div>
-        <div class="col gap-sm" style="margin-top:14px" data-sections></div>
-      </div>`);
-    const secWrap = card.querySelector('[data-sections]');
-    l.sections.forEach((sec, idx)=>{
-      const row = el(`
-        <div class="row gap-sm" style="padding:8px 0;border-top:1px solid var(--line)">
-          <div style="flex:1">
-            <div style="font-weight:700;font-size:13px">${esc(sec.heading)}</div>
-            <div style="font-size:12.5px;color:var(--cream-dim);margin-top:2px">${esc(sec.content)}</div>
+        <span id="da-lessons-live" class="da-lessons-sr-only" aria-live="polite" aria-atomic="true"></span>
+        <div class="da-lessons-grid" id="lesson-list"></div>
+      </div>`;
+    const list = mount.querySelector('#lesson-list');
+    lessons.forEach((l) => {
+      const doneSet = doneSetFor(l);
+      const locked = !!l.isLocked;
+      const card = el(`
+        <article class="card da-lessons-card ${l.completed ? 'is-completed' : ''} ${locked ? 'is-locked' : ''}">
+          <div class="row">
+            <div style="flex:1;min-width:0">
+              <span class="pill ${levelColor(l.level)} da-lessons-level">${esc(l.level)}</span>
+              ${l.completed ? '<span class="pill sprout">Completed</span>' : ''}
+              ${locked ? '<span class="pill">Locked</span>' : ''}
+              <h3 class="da-lessons-card-title" tabindex="-1" id="da-lesson-title-${esc(String(l._id))}">${esc(l.title)}</h3>
+            </div>
+            <div class="da-lessons-progress">
+              <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.max(0, Math.min(100, l.progressPct || 0))}" aria-label="Progress for ${esc(l.title)}"><div class="progress-fill" style="width:${Math.max(0, Math.min(100, l.progressPct || 0))}%"></div></div>
+              <div class="da-lessons-pct">${l.progressPct || 0}%</div>
+            </div>
           </div>
-          <button class="btn btn-ghost btn-sm" data-complete>${ICONS.check}</button>
-        </div>`);
-      row.querySelector('[data-complete]').onclick = async ()=>{
-        try{ await Api.completeLessonSection(l._id, idx); toast('Section marked complete'); setView('lessons'); }
-        catch(err){ apiError(err); }
-      };
-      secWrap.appendChild(row);
+          <div class="col gap-sm" data-sections></div>
+        </article>`);
+      const secWrap = card.querySelector('[data-sections]');
+      if (locked) {
+        const note = el(`<div class="da-lessons-locked-note" role="note">This ${esc(l.level)} lesson is locked. Reach the ${esc(l.level)} tier to unlock it.</div>`);
+        secWrap.appendChild(note);
+      } else {
+        (l.sections || []).forEach((sec, idx) => {
+          const isDone = doneSet.has(idx);
+          const row = el(`
+            <div class="row gap-sm da-lessons-section ${isDone ? 'is-done' : ''}">
+              <div style="flex:1;min-width:0">
+                <div class="da-lessons-sec-heading">${esc(sec.heading)}</div>
+                <div class="da-lessons-sec-content">${esc(sec.content)}</div>
+              </div>
+              <button type="button" class="btn btn-ghost btn-sm da-lessons-check" data-complete data-lesson-id="${esc(String(l._id))}" data-section-idx="${idx}" ${isDone || locked ? 'disabled' : ''} aria-label="${isDone ? esc(sec.heading) + ' completed' : 'Mark ' + esc(sec.heading) + ' complete'}">${ICONS.check}</button>
+            </div>`);
+          const btn = row.querySelector('[data-complete]');
+          if (btn && !isDone && !locked) {
+            btn.onclick = async () => {
+              const key = String(l._id) + ':' + idx;
+              if (_inFlight.has(key) || doneSet.has(idx)) return;
+              _inFlight.add(key);
+              btn.disabled = true;
+              try {
+                const res = await Api.completeLessonSection(l._id, idx);
+                _inFlight.delete(key);
+                if (!_isCurrent()) return;
+                const doneNow = new Set((res && res.progress && res.progress.completedSections) || [...doneSet, idx]);
+                _doneByLesson.set(l._id, doneNow);
+                const totalSecs = (l.sections || []).length || 1;
+                l.progressPct = Math.round((doneNow.size / totalSecs) * 100);
+                l.completed = !!(res && res.progress && res.progress.completed);
+                const scrollY = window.scrollY;
+                renderLessons(lessons);
+                window.scrollTo(0, scrollY);
+                announce(l.completed ? 'Lesson complete: ' + l.title + '.' : 'Section complete: ' + sec.heading + '.');
+                toast(l.completed ? 'Lesson complete' : 'Section marked complete');
+                const nextBtn = mount.querySelector(`[data-lesson-id="${CSS.escape(String(l._id))}"]:not([disabled])`);
+                if (nextBtn) nextBtn.focus();
+                else {
+                  const titleEl = document.getElementById('da-lesson-title-' + l._id);
+                  if (titleEl) titleEl.focus();
+                }
+              } catch (err) {
+                _inFlight.delete(key);
+                if (btn.isConnected) btn.disabled = false;
+                announce('Could not mark section complete. Please try again.');
+                apiError(err);
+              }
+            };
+          }
+          secWrap.appendChild(row);
+        });
+      }
+      list.appendChild(card);
     });
-    list.appendChild(card);
-  });
+  }
+
+  renderSkeletons();
+  let lessons;
+  try {
+    lessons = await Api.lessons();
+  } catch (err) {
+    if (_isCurrent()) renderError(err);
+    return;
+  }
+  if (!_isCurrent()) return;
+  if (!lessons || !lessons.length) {
+    mount.innerHTML = `
+      <div class="da-lessons">
+        <div class="card empty-state da-lessons-state" style="text-align:center">
+          <h3>No Lessons Available Yet</h3>
+          <p>Curriculum lessons will appear here once they are published for your level.</p>
+        </div>
+      </div>`;
+    return;
+  }
+  renderLessons(lessons);
 };
 
 /* ---------------------------- PROGRESS & LEADERBOARD ---------------------------- */
@@ -4693,18 +6993,37 @@ VIEW_RENDERERS['progress'] = async (mount) => {
 
 const GRAMMAR_LETTERS = ['A', 'B', 'C', 'D'];
 
+/* Presentation-only tier indicator: backend authorization remains authoritative. */
+const GRAMMAR_LEVEL_RANKS = { Beginner: 1, Intermediate: 2, Advanced: 3 };
+function grammarUserLevel() {
+  try {
+    if (typeof getStudentLevel === 'function' && typeof S !== 'undefined' && S && S.user) {
+      return getStudentLevel(S.user);
+    }
+  } catch (e) { /* fall through to stored level */ }
+  return (typeof S !== 'undefined' && S && S.user && S.user.level) || 'Beginner';
+}
+function grammarTierLocked(topic, userLevel) {
+  const needed = GRAMMAR_LEVEL_RANKS[topic && topic.level] || 1;
+  const mine = GRAMMAR_LEVEL_RANKS[userLevel] || 1;
+  return needed > mine;
+}
+
 VIEW_RENDERERS['grammar'] = async (mount) => {
   let topics = [];
+  let loadFailed = false;
   try {
     topics = await Api.grammarTopics();
   } catch (err) {
     topics = [];
+    loadFailed = true;
   }
   const completedCount = topics.filter(t => t.isCompleted || t.completed).length;
   const progress = {
     completedCount,
     totalTopics: topics.length,
     passPercent: 50,
+    loadFailed,
   };
   renderGrammarView(mount, topics, progress);
 };
@@ -4744,17 +7063,19 @@ function renderGrammarView(mount, topics, progress) {
   let searchQuery = '';
   let currentPage = mount._grammarPage || 1;
   const levels = [...new Set(topics.map((t) => t.level).filter(Boolean))];
+  const userLevel = grammarUserLevel();
 
   mount.innerHTML = `
-    <div class="grammar-page">
-      <div class="practice-head">
-        <div class="practice-head__titles">
-          <h1 class="practice-head__title">Grammar</h1>
-          <div class="practice-head__fantasy">Grammar Castle</div>
-          <p class="practice-head__sub">Structured topics, a short lesson, then a 10-question test.</p>
+    <div class="grammar-page da-grammar">
+      <section class="da-grammar__hero" aria-labelledby="da-grammar-title">
+        <p class="da-grammar__eyebrow">Dragon Academy</p>
+        <h1 class="da-grammar__title" id="da-grammar-title">Grammar Castle</h1>
+        <p class="da-grammar__sub">Structured topics, a short lesson, then a 10-question test.</p>
+        <div class="da-grammar__hero-chips">
+          <span class="da-grammar__hero-chip">${lucide('book-open', 14)}<span>${totalCount} sequential topics</span></span>
+          <span class="da-grammar__hero-chip">${lucide('target', 14)}<span>Pass mark ${passMark}%</span></span>
         </div>
-        <span class="practice-head__icon" aria-hidden="true">${lucide('book-open', 24)}</span>
-      </div>
+      </section>
 
       <section class="ui-card grammar-progress" id="grammar-header-card" aria-label="Grammar progress">
         <div class="grammar-progress__head">
@@ -4763,7 +7084,6 @@ function renderGrammarView(mount, topics, progress) {
             <span class="grammar-chip" id="grammar-header-pct">${progressPercent}% complete</span>
           </div>
           <div class="grammar-progress__meta">
-            <span class="grammar-chip">Pass mark ${passMark}%</span>
             <span class="grammar-chip">+25 XP on first completion</span>
           </div>
         </div>
@@ -4841,6 +7161,17 @@ function renderGrammarView(mount, topics, progress) {
         : `Showing 0 of ${topics.length} topics`;
     }
 
+    if (!filtered.length && !topics.length && progress && progress.loadFailed) {
+      grid.innerHTML = PracticeUI.error({
+        title: 'Grammar topics could not load',
+        body: 'The academy services did not respond. No topics are shown rather than guessing. Check your connection and try again.',
+        retry: '<button type="button" class="ui-btn ui-btn--sm" id="grammar-retry-load">Retry</button>',
+      });
+      const retryBtn = grid.querySelector('#grammar-retry-load');
+      if (retryBtn) retryBtn.onclick = () => { if (typeof setView === 'function') setView('grammar'); };
+      return;
+    }
+
     if (!filtered.length) {
       grid.innerHTML = PracticeUI.empty({
         title: 'No grammar topics match',
@@ -4866,23 +7197,27 @@ function renderGrammarView(mount, topics, progress) {
     const cardsHtml = visible.map(t => {
       const isDone = !!(t.isCompleted || t.completed);
       const isLocked = !!t.isLocked;
-      const isCurrent = !isLocked && !isDone && (!firstActiveUnlocked || String(firstActiveUnlocked._id) === String(t._id));
+      const tierLocked = grammarTierLocked(t, userLevel);
+      const isCurrent = !isLocked && !tierLocked && !isDone && (!firstActiveUnlocked || String(firstActiveUnlocked._id) === String(t._id));
       const hasVideo = !!t.videoUrl;
       const qCount = t.questionCount || (t.questions && t.questions.length) || 50;
 
       return `
-        <article id="topic-card-${t._id}" class="grammar-topic ${isDone ? 'is-completed' : ''} ${isLocked ? 'is-locked' : ''} ${isCurrent ? 'is-current' : ''}">
+        <article id="topic-card-${t._id}" class="grammar-topic ${isDone ? 'is-completed' : ''} ${isLocked ? 'is-locked' : ''} ${tierLocked && !isLocked ? 'is-tier-locked' : ''} ${isCurrent ? 'is-current' : ''}">
           <div class="grammar-topic__head">
-            <span class="grammar-chip">${lucide('book-open', 14)} ${esc(t.category)}</span>
+            <span class="grammar-chip">${lucide('book-open', 14)} ${esc(t.category || '')}</span>
+            ${t.level ? `<span class="grammar-chip">${esc(t.level)}</span>` : ''}
             ${hasVideo ? `<span class="grammar-chip">${lucide('presentation', 14)} Video</span>` : ''}
             <span class="grammar-topic__state">
               ${isDone
                 ? `${lucide('check', 14)} ${t.bestScore}% best`
                 : isLocked
                   ? `${lucide('lock', 14)} Locked`
-                  : isCurrent
-                    ? `${lucide('play', 14)} Current`
-                    : `${lucide('circle', 10)} Unlocked`}
+                  : tierLocked
+                    ? `${lucide('lock', 14)} Requires ${esc(t.level)}`
+                    : isCurrent
+                      ? `${lucide('play', 14)} Current`
+                      : `${lucide('circle', 10)} Unlocked`}
             </span>
           </div>
           <h3 class="grammar-topic__title">${esc(t.title)}</h3>
@@ -4890,9 +7225,11 @@ function renderGrammarView(mount, topics, progress) {
             <span class="grammar-topic__meta">${lucide('clipboard-check', 14)} ${Math.min(10, qCount)} question test</span>
             ${isLocked
               ? `<span class="grammar-topic__why">${lucide('lock', 14)} Finish the previous topic to unlock</span>`
-              : isDone
-                ? `<button class="ui-btn ui-btn--secondary ui-btn--sm" data-start-grammar="${t._id}">Retake ${lucide('refresh', 14)}</button>`
-                : `<button class="ui-btn ui-btn--sm" data-start-grammar="${t._id}">Study and test ${lucide('arrow-right', 14)}</button>`}
+              : tierLocked
+                ? `<span class="grammar-topic__why">${lucide('lock', 14)} Reach ${esc(t.level)} to unlock</span>`
+                : isDone
+                  ? `<button class="ui-btn ui-btn--secondary ui-btn--sm" data-start-grammar="${t._id}">Retake ${lucide('refresh', 14)}</button>`
+                  : `<button class="ui-btn ui-btn--sm" data-start-grammar="${t._id}">Study and test ${lucide('arrow-right', 14)}</button>`}
           </div>
         </article>
       `;
@@ -5005,44 +7342,107 @@ async function openGrammarQuiz(topicId, mount, topics) {
     const qBankCount = topic.questionCount || (topic.questions && topic.questions.length) || 50;
     const testQuestionCount = Math.min(10, qBankCount);
 
+    /* Sequential outline context comes from the already-fetched topic list. */
+    const outlineList = Array.isArray(topics) ? topics : [];
+    const outlineIndex = outlineList.findIndex(t => String(t._id) === String(topic._id));
+    const topicEntry = outlineIndex >= 0 ? outlineList[outlineIndex] : topic;
+    const outlineUserLevel = grammarUserLevel();
+    const outlineSlice = outlineIndex >= 0
+      ? outlineList.slice(Math.max(0, outlineIndex - 2), Math.min(outlineList.length, outlineIndex + 5))
+      : [];
+    const outlineHtml = outlineSlice.map((entry) => {
+      const globalIdx = outlineList.indexOf(entry);
+      const entryDone = !!(entry.isCompleted || entry.completed);
+      const entryLocked = !!entry.isLocked;
+      const entryTierLocked = grammarTierLocked(entry, outlineUserLevel);
+      const isThis = String(entry._id) === String(topic._id);
+      const navigable = !isThis && !entryLocked && !entryTierLocked;
+      const stateIcon = entryDone
+        ? lucide('check', 16)
+        : entryLocked || entryTierLocked
+          ? lucide('lock', 16)
+          : isThis
+            ? lucide('play', 16)
+            : lucide('circle', 16);
+      const stateText = entryDone
+        ? 'Completed'
+        : entryLocked
+          ? 'Locked'
+          : entryTierLocked
+            ? `Requires ${entry.level || ''}`
+            : isThis
+              ? 'Current'
+              : 'Unlocked';
+      const inner = `
+        <span class="da-grammar__outline-icon" aria-hidden="true">${stateIcon}</span>
+        <span class="da-grammar__outline-body">
+          <span class="da-grammar__outline-title">${esc(entry.title || '')}</span>
+          <span class="da-grammar__outline-state">${esc(stateText)}</span>
+        </span>`;
+      return navigable
+        ? `<button type="button" class="da-grammar__outline-item" data-outline-topic="${entry._id}" aria-label="Open ${esc(entry.title || 'topic')}">${inner}</button>`
+        : `<div class="da-grammar__outline-item ${isThis ? 'is-current' : ''} ${entryDone ? 'is-done' : ''} ${entryLocked || entryTierLocked ? 'is-locked' : ''}"${isThis ? ' aria-current="step"' : ''}>${inner}</div>`;
+    }).join('');
+
     activeArea.innerHTML = `
-      <div class="grammar-lesson">
+      <div class="grammar-lesson da-grammar">
         <button type="button" class="practice-back" id="btn-back-grammar">${lucide('chevron-right', 16)}<span>Back to topics</span></button>
 
-        <div class="practice-head">
-          <div class="practice-head__titles">
-            <h1 class="practice-head__title">${esc(topic.title)}</h1>
-            <div class="practice-head__fantasy">Grammar Castle</div>
-            <p class="practice-head__sub">${esc(topic.category || 'Grammar')} &middot; ${esc(topic.level || 'Beginner')}</p>
+        <div class="da-grammar__layout">
+          <div class="da-grammar__main">
+            <section class="da-grammar__hero da-grammar__hero--lesson" aria-labelledby="da-grammar-lesson-title">
+              <p class="da-grammar__eyebrow">Grammar Castle</p>
+              <h1 class="da-grammar__title" id="da-grammar-lesson-title">${esc(topic.title)}</h1>
+              <p class="da-grammar__sub">${esc(topic.category || 'Grammar')} &middot; ${esc(topic.level || 'Beginner')}</p>
+              <div class="da-grammar__hero-chips">
+                <span class="da-grammar__hero-chip">${lucide('clipboard-check', 14)}<span>${testQuestionCount}-question test</span></span>
+                ${topicEntry && topicEntry.bestScore != null ? `<span class="da-grammar__hero-chip">${lucide('check', 14)}<span>Best ${esc(String(topicEntry.bestScore))}%</span></span>` : ''}
+                ${outlineIndex >= 0 ? `<span class="da-grammar__hero-chip">${lucide('book-open', 14)}<span>Topic ${outlineIndex + 1} of ${outlineList.length}</span></span>` : ''}
+              </div>
+            </section>
+
+            <section class="ui-card grammar-lesson__card">
+              ${topic.description && !/^Comprehensive grammar question set/i.test(topic.description) ? `<p class="grammar-lesson__desc">${esc(topic.description)}</p>` : ''}
+
+              ${embedUrl ? `
+                <div class="grammar-video">
+                  <iframe src="${embedUrl}" title="${esc(topic.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
+                </div>
+              ` : `
+                <div class="grammar-lesson__note">
+                  ${lucide('presentation', 18)}
+                  <span>No video for this topic. Read the rule summary and start your test.</span>
+                </div>
+              `}
+
+              ${topic.ruleSummary ? `
+                <div class="grammar-rule">
+                  <div class="grammar-rule__title">${lucide('sparkles', 16)} Key rules and summary</div>
+                  <div class="grammar-rule__body">${esc(topic.ruleSummary)}</div>
+                </div>
+              ` : ''}
+
+              <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q">
+                ${lucide('target', 18)} Take topic test (${testQuestionCount} questions)
+              </button>
+              <p class="da-grammar__start-hint">Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.</p>
+            </section>
+
+            <div id="test-runner-area"></div>
           </div>
-          <span class="practice-head__icon" aria-hidden="true">${lucide('book-open', 24)}</span>
+
+          ${outlineSlice.length ? `
+            <aside class="da-grammar__rail" aria-label="Lesson outline">
+              <div class="ui-card da-grammar__outline">
+                <div class="da-grammar__outline-head">
+                  <h2 class="da-grammar__outline-title-lg">Lesson outline</h2>
+                  ${outlineIndex >= 0 ? `<span class="da-grammar__outline-count">${outlineIndex + 1} / ${outlineList.length}</span>` : ''}
+                </div>
+                <ol class="da-grammar__outline-list">${outlineHtml}</ol>
+              </div>
+            </aside>
+          ` : ''}
         </div>
-
-        <section class="ui-card grammar-lesson__card">
-          ${topic.description && !/^Comprehensive grammar question set/i.test(topic.description) ? `<p class="grammar-lesson__desc">${esc(topic.description)}</p>` : ''}
-
-          ${embedUrl ? `
-            <div class="grammar-video">
-              <iframe src="${embedUrl}" title="${esc(topic.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe>
-            </div>
-          ` : `
-            <div class="grammar-lesson__note">
-              ${lucide('presentation', 18)}
-              <span>No video for this topic. Read the rule summary and start your test.</span>
-            </div>
-          `}
-
-          <div class="grammar-rule">
-            <div class="grammar-rule__title">${lucide('sparkles', 16)} Key rules and summary</div>
-            <div class="grammar-rule__body">${esc(topic.ruleSummary || '')}</div>
-          </div>
-
-          <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q">
-            ${lucide('target', 18)} Take topic test (${testQuestionCount} questions)
-          </button>
-        </section>
-
-        <div id="test-runner-area"></div>
       </div>
     `;
 
@@ -5073,6 +7473,10 @@ async function openGrammarQuiz(topicId, mount, topics) {
       }
     };
 
+    activeArea.querySelectorAll('[data-outline-topic]').forEach((btn) => {
+      btn.onclick = () => openGrammarQuiz(btn.getAttribute('data-outline-topic'), mount, topics);
+    });
+
   } catch (err) {
     apiError(err);
     if (grid) grid.style.display = 'grid';
@@ -5085,7 +7489,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
   let selectedAnswers = new Array(questions.length).fill(-1);
 
   runnerArea.innerHTML = `
-    <div class="grammar-test">
+    <div class="grammar-test da-grammar-question">
       <div class="ui-card grammar-test__head">
         <div class="grammar-test__title">${lucide('clipboard-check', 18)} Topic test</div>
         <span class="grammar-chip">${questions.length} questions</span>
@@ -5221,6 +7625,16 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
       try {
         const res = await Api.checkGrammarAnswer(topicId, { attemptId: testData.attemptId, questionId, selectedOption });
         selectedAnswers[qIdx] = res.selectedOption;
+        if (card) {
+          card.classList.toggle('is-checked-correct', !!res.isCorrect);
+          card.classList.toggle('is-checked-incorrect', !res.isCorrect);
+        }
+        const correctLbl = runnerArea.querySelector(`#opt-label-${qIdx}-${res.correctOption}`);
+        if (correctLbl) correctLbl.classList.add('correct-spark');
+        if (!res.isCorrect) {
+          const wrongLbl = runnerArea.querySelector(`#opt-label-${qIdx}-${res.selectedOption}`);
+          if (wrongLbl) wrongLbl.classList.add('wrong-shake');
+        }
         const fb = runnerArea.querySelector(`#check-feedback-${qIdx}`);
         if (fb) {
           fb.innerHTML = `

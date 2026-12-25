@@ -1,0 +1,839 @@
+{
+  "verifiedAt": "2026-12-24T12:16:30.543Z",
+  "project": {
+    "id": "17402599972656584044",
+    "title": "LinGrow AI: Dragon Academy"
+  },
+  "referenceRoot": "docs/stitch/dragon-academy",
+  "verifier": {
+    "node": "v22.19.0",
+    "powershellImageVerifier": "Windows PowerShell 5.1 System.Drawing.Image.FromFile",
+    "checksRun": 33,
+    "checksPassed": 33,
+    "checksFailed": 0
+  },
+  "status": "PASS",
+  "limitations": {
+    "perScreenScreenshots": "Stitch MCP returned empty screenshot metadata for all 8 screens; no per-screen screenshot files were available to download.",
+    "externalImages": {
+      "resolvedEmbeddedAssets": 8,
+      "externalImageReferencesInHtml": 8,
+      "unresolvedFilenames": [
+        "region_listening_observatory.jpg",
+        "region_reading_sanctuary.jpg"
+      ],
+      "nameMatchedButUnverifiedFilenames": [
+        "region_whispering_grove.jpg",
+        "region_world_stage.jpg"
+      ],
+      "note": "External lh3.googleusercontent.com references were not fetched; only embedded JPEG data URIs were extracted."
+    },
+    "embeddedExtractionFailures": []
+  },
+  "checks": [
+    {
+      "name": "Exactly the 8 preserved screen HTML files exist",
+      "passed": true,
+      "detail": {
+        "expected": [
+          "academy-map-desktop.html",
+          "academy-map-mobile.html",
+          "grammar-lesson-desktop.html",
+          "grammar-question-mobile.html",
+          "speaking-simulator-desktop.html",
+          "speaking-simulator-mobile.html",
+          "student-dashboard-desktop.html",
+          "student-dashboard-mobile.html"
+        ],
+        "actual": [
+          "academy-map-desktop.html",
+          "academy-map-mobile.html",
+          "grammar-lesson-desktop.html",
+          "grammar-question-mobile.html",
+          "speaking-simulator-desktop.html",
+          "speaking-simulator-mobile.html",
+          "student-dashboard-desktop.html",
+          "student-dashboard-mobile.html"
+        ]
+      }
+    },
+    {
+      "name": "Screen HTML integrity: academy-map-desktop.html",
+      "passed": true,
+      "detail": {
+        "bytes": 10154827,
+        "expectedBytes": 10154827,
+        "chars": 10154792,
+        "expectedChars": 10154792,
+        "sha256": "c5c24f86c3874557c696e99b1e9f83030162e13d589f6f8119cc3190f13c8bfd",
+        "expectedSha256": "c5c24f86c3874557c696e99b1e9f83030162e13d589f6f8119cc3190f13c8bfd"
+      }
+    },
+    {
+      "name": "Screen HTML integrity: academy-map-mobile.html",
+      "passed": true,
+      "detail": {
+        "bytes": 9252225,
+        "expectedBytes": 9252225,
+        "chars": 9252212,
+        "expectedChars": 9252212,
+        "sha256": "cdb1feedfd188aa6a3bd41e5e942531a787134fa0682c866f3a9520adaa40578",
+        "expectedSha256": "cdb1feedfd188aa6a3bd41e5e942531a787134fa0682c866f3a9520adaa40578"
+      }
+    },
+    {
+      "name": "Screen HTML integrity: grammar-lesson-desktop.html",
+      "passed": true,
+      "detail": {
+        "bytes": 1959204,
+        "expectedBytes": 1959204,
+        "chars": 1959195,
+        "expectedChars": 1959195,
+        "sha256": "5da31b44f1207639331d7c9bb97ef6d4282e7474049e5ec729698ebcd3ea6ddd",
+        "expectedSha256": "5da31b44f1207639331d7c9bb97ef6d4282e7474049e5ec729698ebcd3ea6ddd"
+      }
+    },
+    {
+      "name": "Screen HTML integrity: grammar-question-mobile.html",
+      "passed": true,
+      "detail": {
+        "bytes": 19451,
+        "expectedBytes": 19451,
+        "chars": 19444,
+        "expectedChars": 19444,
+        "sha256": "0730010f409d3b3d08cdd27e8836c6e57994167b0da12132320d8c7414533424",
+        "expectedSha256": "0730010f409d3b3d08cdd27e8836c6e57994167b0da12132320d8c7414533424"
+      }
+    },
+    {
+      "name": "Screen HTML integrity: speaking-simulator-desktop.html",
+      "passed": true,
+      "detail": {
+        "bytes": 5463295,
+        "expectedBytes": 5463295,
+        "chars": 5463284,
+        "expectedChars": 5463284,
+        "sha256": "137eb9f2e1bc7422d489cd4974b9a283b5cf5fb363c8863ff793162e85c26c08",
+        "expectedSha256": "137eb9f2e1bc7422d489cd4974b9a283b5cf5fb363c8863ff793162e85c26c08"
+      }
+    },
+    {
+      "name": "Screen HTML integrity: speaking-simulator-mobile.html",
+      "passed": true,
+      "detail": {
+        "bytes": 830880,
+        "expectedBytes": 830880,
+        "chars": 830874,
+        "expectedChars": 830874,
+        "sha256": "d98117e5b31be77544cd4595e45f45389305c945e6d5081d2876946592dcb6c3",
+        "expectedSha256": "d98117e5b31be77544cd4595e45f45389305c945e6d5081d2876946592dcb6c3"
+      }
+    },
+    {
+      "name": "Screen HTML integrity: student-dashboard-desktop.html",
+      "passed": true,
+      "detail": {
+        "bytes": 8325935,
+        "expectedBytes": 8325935,
+        "chars": 8325919,
+        "expectedChars": 8325919,
+        "sha256": "aa2afdbc84d91d5479e8ac48aa0c7618b34dc6d20a6b97fbd2114e344c9b2055",
+        "expectedSha256": "aa2afdbc84d91d5479e8ac48aa0c7618b34dc6d20a6b97fbd2114e344c9b2055"
+      }
+    },
+    {
+      "name": "Screen HTML integrity: student-dashboard-mobile.html",
+      "passed": true,
+      "detail": {
+        "bytes": 7418625,
+        "expectedBytes": 7418625,
+        "chars": 7418615,
+        "expectedChars": 7418615,
+        "sha256": "0b46fa7db342a8bb7e3245819d07eb2567e1533a87f959038ccf0996037dd879",
+        "expectedSha256": "0b46fa7db342a8bb7e3245819d07eb2567e1533a87f959038ccf0996037dd879"
+      }
+    },
+    {
+      "name": "Design-system manifest is valid JSON with expected top-level keys",
+      "passed": true,
+      "detail": [
+        "components",
+        "identity",
+        "isGeneratingComponents",
+        "designMd",
+        "source",
+        "version",
+        "tokens"
+      ]
+    },
+    {
+      "name": "Design-system manifest designMd matches preserved design-md.md exactly",
+      "passed": true,
+      "detail": {
+        "manifestChars": 8513,
+        "fileChars": 8513
+      }
+    },
+    {
+      "name": "Design-system manifest is complete (5 component families, 13 variants, 5 token groups)",
+      "passed": true,
+      "detail": {
+        "componentFamilies": 5,
+        "variants": 13,
+        "tokenGroups": [
+          "type",
+          "colors",
+          "surface",
+          "spacing",
+          "radius"
+        ]
+      }
+    },
+    {
+      "name": "Design-system metadata matches manifest",
+      "passed": true,
+      "detail": {
+        "displayName": "LinGrow AI — Dragon Academy Design System",
+        "manifestChars": 34561,
+        "designMdChars": 8513
+      }
+    },
+    {
+      "name": "Exactly the 8 extracted asset files exist",
+      "passed": true,
+      "detail": {
+        "expected": [
+          "ai_partner_maya.jpg",
+          "ignis_academy_hero.jpg",
+          "region_grammar_castle.jpg",
+          "region_speaking_arena.jpg",
+          "region_vocab_library.jpg",
+          "region_whispering_grove.jpg",
+          "region_world_stage.jpg",
+          "student_avatar_arjun.jpg"
+        ],
+        "actual": [
+          "ai_partner_maya.jpg",
+          "ignis_academy_hero.jpg",
+          "region_grammar_castle.jpg",
+          "region_speaking_arena.jpg",
+          "region_vocab_library.jpg",
+          "region_whispering_grove.jpg",
+          "region_world_stage.jpg",
+          "student_avatar_arjun.jpg"
+        ]
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: ai_partner_maya.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 611911,
+        "width": 1024,
+        "height": 1024,
+        "sha256": "e890f7ebef9fce9cb27ec8a535de6918f8b3268da9c336b5b152d0edda4324b3",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1024x1024",
+        "error": null
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: ignis_academy_hero.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 678544,
+        "width": 1376,
+        "height": 768,
+        "sha256": "8f54aee20ec1b31851e1af592d871846738473a4b6e74e524a78814a3cc858ef",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1376x768",
+        "error": null
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: region_grammar_castle.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 783449,
+        "width": 1200,
+        "height": 896,
+        "sha256": "8cc2253af2f5195c671e428f4e5ae7e65beef74ee38481cdcb691b26250b5159",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1200x896",
+        "error": null
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: region_speaking_arena.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 909901,
+        "width": 1200,
+        "height": 896,
+        "sha256": "d1686bb006488dbf44488bb9609ae4c0ef68561d9e80cfa8caf79cf60d8e6aa6",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1200x896",
+        "error": null
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: region_vocab_library.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 1309892,
+        "width": 1200,
+        "height": 896,
+        "sha256": "d4cf8cc675e7adf242ccc267eb67cf8d156bc4c233dc19272cf2092bf0e8672c",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1200x896",
+        "error": null
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: region_whispering_grove.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 988439,
+        "width": 1200,
+        "height": 896,
+        "sha256": "76d8b39401e8545203e302371eb1879c2fa97ef8e809d93619f0f74debb83f51",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1200x896",
+        "error": null
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: region_world_stage.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 875911,
+        "width": 1200,
+        "height": 896,
+        "sha256": "ac48686c36dbb748fa7e75c4950e8c44b97f38e6df9864f8abfd24c37e2c4ada",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1200x896",
+        "error": null
+      }
+    },
+    {
+      "name": "Asset integrity and open verification: student_avatar_arjun.jpg",
+      "passed": true,
+      "detail": {
+        "bytes": 662814,
+        "width": 1024,
+        "height": 1024,
+        "sha256": "45fb11d215f4cab5f3ed94eb1b1267a0c2ebd584ea5031b99f1e7c63817b71fb",
+        "jpegSoiEoi": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensions": "1024x1024",
+        "error": null
+      }
+    },
+    {
+      "name": "Report/reference file exists: reports/asset-inventory.json",
+      "passed": true,
+      "detail": {
+        "bytes": 16499,
+        "jsonParsed": true
+      }
+    },
+    {
+      "name": "Report/reference file exists: reports/asset-inventory.md",
+      "passed": true,
+      "detail": {
+        "bytes": 6448,
+        "jsonParsed": null
+      }
+    },
+    {
+      "name": "Report/reference file exists: reports/screen-inventory.json",
+      "passed": true,
+      "detail": {
+        "bytes": 12594,
+        "jsonParsed": true
+      }
+    },
+    {
+      "name": "Report/reference file exists: reports/screen-inventory.md",
+      "passed": true,
+      "detail": {
+        "bytes": 6880,
+        "jsonParsed": null
+      }
+    },
+    {
+      "name": "Report/reference file exists: reports/implementation-mapping.md",
+      "passed": true,
+      "detail": {
+        "bytes": 20333,
+        "jsonParsed": null
+      }
+    },
+    {
+      "name": "Report/reference file exists: reports/stitch-screen-metadata.json",
+      "passed": true,
+      "detail": {
+        "bytes": 10802,
+        "jsonParsed": true
+      }
+    },
+    {
+      "name": "Signed thumbnail download URL omitted from saved screen metadata",
+      "passed": true,
+      "detail": {
+        "present": false,
+        "note": "Signed download URL intentionally omitted from saved reference metadata."
+      }
+    },
+    {
+      "name": "Per-screen screenshot metadata limitation recorded (8/8 empty screenshot objects)",
+      "passed": true,
+      "detail": {
+        "screensWithEmptyScreenshotMetadata": 8
+      }
+    },
+    {
+      "name": "Missing external asset disclosure is present and accurate",
+      "passed": true,
+      "detail": {
+        "externalReferences": 8,
+        "unresolvedExternal": [
+          "region_listening_observatory.jpg",
+          "region_reading_sanctuary.jpg"
+        ]
+      }
+    },
+    {
+      "name": "No tracked repository files modified",
+      "passed": true,
+      "detail": {
+        "gitDiffNameOnly": ""
+      }
+    },
+    {
+      "name": "No frontend or backend files added/modified (git status)",
+      "passed": true,
+      "detail": {
+        "gitStatusFrontendBackend": ""
+      }
+    }
+  ],
+  "failures": [],
+  "screens": [
+    {
+      "file": "screens/academy-map-desktop.html",
+      "bytes": 10154827,
+      "chars": 10154792,
+      "sha256": "c5c24f86c3874557c696e99b1e9f83030162e13d589f6f8119cc3190f13c8bfd",
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "screens/academy-map-mobile.html",
+      "bytes": 9252225,
+      "chars": 9252212,
+      "sha256": "cdb1feedfd188aa6a3bd41e5e942531a787134fa0682c866f3a9520adaa40578",
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "screens/grammar-lesson-desktop.html",
+      "bytes": 1959204,
+      "chars": 1959195,
+      "sha256": "5da31b44f1207639331d7c9bb97ef6d4282e7474049e5ec729698ebcd3ea6ddd",
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "screens/grammar-question-mobile.html",
+      "bytes": 19451,
+      "chars": 19444,
+      "sha256": "0730010f409d3b3d08cdd27e8836c6e57994167b0da12132320d8c7414533424",
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "screens/speaking-simulator-desktop.html",
+      "bytes": 5463295,
+      "chars": 5463284,
+      "sha256": "137eb9f2e1bc7422d489cd4974b9a283b5cf5fb363c8863ff793162e85c26c08",
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "screens/speaking-simulator-mobile.html",
+      "bytes": 830880,
+      "chars": 830874,
+      "sha256": "d98117e5b31be77544cd4595e45f45389305c945e6d5081d2876946592dcb6c3",
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "screens/student-dashboard-desktop.html",
+      "bytes": 8325935,
+      "chars": 8325919,
+      "sha256": "aa2afdbc84d91d5479e8ac48aa0c7618b34dc6d20a6b97fbd2114e344c9b2055",
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "screens/student-dashboard-mobile.html",
+      "bytes": 7418625,
+      "chars": 7418615,
+      "sha256": "0b46fa7db342a8bb7e3245819d07eb2567e1533a87f959038ccf0996037dd879",
+      "matchesReferenceExtraction": true
+    }
+  ],
+  "designSystem": {
+    "manifestFile": "design-system/manifest.json",
+    "manifestBytes": 34609,
+    "manifestChars": 34561,
+    "manifestSha256": "3622844b8eb3f8032b7045ce4f53f435569ccc3d93c6c1ede9e894a0282b1758",
+    "designMdFile": "design-system/design-md.md",
+    "designMdBytes": 8547,
+    "designMdChars": 8513,
+    "designMdSha256": "f6030bf9792b39369ede3e3cc3c2ec29385c7da6f272e2e2802aace3ce981dfb",
+    "manifestDesignMdMatchesFile": true,
+    "manifestTopLevelKeys": [
+      "components",
+      "identity",
+      "isGeneratingComponents",
+      "designMd",
+      "source",
+      "version",
+      "tokens"
+    ],
+    "componentFamilies": [
+      {
+        "id": "badge",
+        "name": "Badge",
+        "variants": [
+          "Numeric",
+          "Dot"
+        ]
+      },
+      {
+        "id": "button",
+        "name": "Button",
+        "variants": [
+          "Primary",
+          "Icon",
+          "With Icon"
+        ]
+      },
+      {
+        "id": "card",
+        "name": "Card",
+        "variants": [
+          "Elevated",
+          "Action",
+          "Interactive"
+        ]
+      },
+      {
+        "id": "tabs",
+        "name": "Tabs",
+        "variants": [
+          "Horizontal",
+          "With Icon"
+        ]
+      },
+      {
+        "id": "typography",
+        "name": "Typography",
+        "variants": [
+          "Display",
+          "Body",
+          "Label"
+        ]
+      }
+    ],
+    "componentVariantCount": 13,
+    "tokenGroups": [
+      "type",
+      "colors",
+      "surface",
+      "spacing",
+      "radius"
+    ]
+  },
+  "assets": [
+    {
+      "file": "assets/ai_partner_maya.jpg",
+      "bytes": 611911,
+      "width": 1024,
+      "height": 1024,
+      "sha256": "e890f7ebef9fce9cb27ec8a535de6918f8b3268da9c336b5b152d0edda4324b3",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "assets/ignis_academy_hero.jpg",
+      "bytes": 678544,
+      "width": 1376,
+      "height": 768,
+      "sha256": "8f54aee20ec1b31851e1af592d871846738473a4b6e74e524a78814a3cc858ef",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "assets/region_grammar_castle.jpg",
+      "bytes": 783449,
+      "width": 1200,
+      "height": 896,
+      "sha256": "8cc2253af2f5195c671e428f4e5ae7e65beef74ee38481cdcb691b26250b5159",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "assets/region_speaking_arena.jpg",
+      "bytes": 909901,
+      "width": 1200,
+      "height": 896,
+      "sha256": "d1686bb006488dbf44488bb9609ae4c0ef68561d9e80cfa8caf79cf60d8e6aa6",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "assets/region_vocab_library.jpg",
+      "bytes": 1309892,
+      "width": 1200,
+      "height": 896,
+      "sha256": "d4cf8cc675e7adf242ccc267eb67cf8d156bc4c233dc19272cf2092bf0e8672c",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "assets/region_whispering_grove.jpg",
+      "bytes": 988439,
+      "width": 1200,
+      "height": 896,
+      "sha256": "76d8b39401e8545203e302371eb1879c2fa97ef8e809d93619f0f74debb83f51",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "assets/region_world_stage.jpg",
+      "bytes": 875911,
+      "width": 1200,
+      "height": 896,
+      "sha256": "ac48686c36dbb748fa7e75c4950e8c44b97f38e6df9864f8abfd24c37e2c4ada",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    },
+    {
+      "file": "assets/student_avatar_arjun.jpg",
+      "bytes": 662814,
+      "width": 1024,
+      "height": 1024,
+      "sha256": "45fb11d215f4cab5f3ed94eb1b1267a0c2ebd584ea5031b99f1e7c63817b71fb",
+      "jpegSoiEoi": true,
+      "systemDrawingOpened": true,
+      "systemDrawingPixelFormat": "Format24bppRgb",
+      "systemDrawingRawFormat": "[ImageFormat: b96b3cae-0728-11d3-9d7b-0000f81ef32e]",
+      "error": null,
+      "matchesReferenceExtraction": true
+    }
+  ],
+  "reports": [
+    {
+      "file": "reports/asset-inventory.json",
+      "bytes": 16499,
+      "jsonParsed": true
+    },
+    {
+      "file": "reports/asset-inventory.md",
+      "bytes": 6448,
+      "jsonParsed": null
+    },
+    {
+      "file": "reports/screen-inventory.json",
+      "bytes": 12594,
+      "jsonParsed": true
+    },
+    {
+      "file": "reports/screen-inventory.md",
+      "bytes": 6880,
+      "jsonParsed": null
+    },
+    {
+      "file": "reports/implementation-mapping.md",
+      "bytes": 20333,
+      "jsonParsed": null
+    },
+    {
+      "file": "reports/stitch-screen-metadata.json",
+      "bytes": 10802,
+      "jsonParsed": true
+    }
+  ],
+  "readOnlyChecks": {
+    "gitDiffNameOnly": "",
+    "gitStatusShortFrontendBackend": ""
+  },
+  "fileInventory": [
+    {
+      "file": "assets/ai_partner_maya.jpg",
+      "bytes": 611911,
+      "sha256": "e890f7ebef9fce9cb27ec8a535de6918f8b3268da9c336b5b152d0edda4324b3"
+    },
+    {
+      "file": "assets/ignis_academy_hero.jpg",
+      "bytes": 678544,
+      "sha256": "8f54aee20ec1b31851e1af592d871846738473a4b6e74e524a78814a3cc858ef"
+    },
+    {
+      "file": "assets/region_grammar_castle.jpg",
+      "bytes": 783449,
+      "sha256": "8cc2253af2f5195c671e428f4e5ae7e65beef74ee38481cdcb691b26250b5159"
+    },
+    {
+      "file": "assets/region_speaking_arena.jpg",
+      "bytes": 909901,
+      "sha256": "d1686bb006488dbf44488bb9609ae4c0ef68561d9e80cfa8caf79cf60d8e6aa6"
+    },
+    {
+      "file": "assets/region_vocab_library.jpg",
+      "bytes": 1309892,
+      "sha256": "d4cf8cc675e7adf242ccc267eb67cf8d156bc4c233dc19272cf2092bf0e8672c"
+    },
+    {
+      "file": "assets/region_whispering_grove.jpg",
+      "bytes": 988439,
+      "sha256": "76d8b39401e8545203e302371eb1879c2fa97ef8e809d93619f0f74debb83f51"
+    },
+    {
+      "file": "assets/region_world_stage.jpg",
+      "bytes": 875911,
+      "sha256": "ac48686c36dbb748fa7e75c4950e8c44b97f38e6df9864f8abfd24c37e2c4ada"
+    },
+    {
+      "file": "assets/student_avatar_arjun.jpg",
+      "bytes": 662814,
+      "sha256": "45fb11d215f4cab5f3ed94eb1b1267a0c2ebd584ea5031b99f1e7c63817b71fb"
+    },
+    {
+      "file": "design-system/design-md.md",
+      "bytes": 8547,
+      "sha256": "f6030bf9792b39369ede3e3cc3c2ec29385c7da6f272e2e2802aace3ce981dfb"
+    },
+    {
+      "file": "design-system/design-system-meta.json",
+      "bytes": 1349,
+      "sha256": "5fb39186ca571ea281257aeac699dddbe7827f2f9324a271b76a61176a0a13a8"
+    },
+    {
+      "file": "design-system/manifest.json",
+      "bytes": 34609,
+      "sha256": "3622844b8eb3f8032b7045ce4f53f435569ccc3d93c6c1ede9e894a0282b1758"
+    },
+    {
+      "file": "README.md",
+      "bytes": 4849,
+      "sha256": "1ab40b74b32bcee6e3682435d092b89487728f96d68af09bacca6e99c8b02fa9"
+    },
+    {
+      "file": "reports/asset-inventory.json",
+      "bytes": 16499,
+      "sha256": "b2081c3b86a9963dcafc47ff3d9c642e1d0bc2e879c596acc7ec4018492a2534"
+    },
+    {
+      "file": "reports/asset-inventory.md",
+      "bytes": 6448,
+      "sha256": "c6d8c530f441d5d503f504727d450780118ba3a07c57f5179ebba248d830f567"
+    },
+    {
+      "file": "reports/implementation-mapping.md",
+      "bytes": 20333,
+      "sha256": "d5cea8b3180f0c538f3568131f9a7f6c4ecd249328b8f611b465f1c029a9033b"
+    },
+    {
+      "file": "reports/screen-inventory.json",
+      "bytes": 12594,
+      "sha256": "15e502415c7a35ed9a1edb52082005f435d490492c331b2ebad09bc7a8ddf241"
+    },
+    {
+      "file": "reports/screen-inventory.md",
+      "bytes": 6880,
+      "sha256": "7302aac923436e74abeb56e2b3bfeb7e0c789d29690fc9c464d0f674fe8b861f"
+    },
+    {
+      "file": "reports/stitch-screen-metadata.json",
+      "bytes": 10802,
+      "sha256": "a59e0681aa7f19d5bfd2e24c4559a967cbb1b70a23cefeb6785f8b0577c61545"
+    },
+    {
+      "file": "reports/verification-report.md",
+      "bytes": 9185,
+      "sha256": "aa677dbd4e51a87c1e5630e8126a7743745a9e9049ed95c59c67afe4092d4ad6"
+    },
+    {
+      "file": "screens/academy-map-desktop.html",
+      "bytes": 10154827,
+      "sha256": "c5c24f86c3874557c696e99b1e9f83030162e13d589f6f8119cc3190f13c8bfd"
+    },
+    {
+      "file": "screens/academy-map-mobile.html",
+      "bytes": 9252225,
+      "sha256": "cdb1feedfd188aa6a3bd41e5e942531a787134fa0682c866f3a9520adaa40578"
+    },
+    {
+      "file": "screens/grammar-lesson-desktop.html",
+      "bytes": 1959204,
+      "sha256": "5da31b44f1207639331d7c9bb97ef6d4282e7474049e5ec729698ebcd3ea6ddd"
+    },
+    {
+      "file": "screens/grammar-question-mobile.html",
+      "bytes": 19451,
+      "sha256": "0730010f409d3b3d08cdd27e8836c6e57994167b0da12132320d8c7414533424"
+    },
+    {
+      "file": "screens/speaking-simulator-desktop.html",
+      "bytes": 5463295,
+      "sha256": "137eb9f2e1bc7422d489cd4974b9a283b5cf5fb363c8863ff793162e85c26c08"
+    },
+    {
+      "file": "screens/speaking-simulator-mobile.html",
+      "bytes": 830880,
+      "sha256": "d98117e5b31be77544cd4595e45f45389305c945e6d5081d2876946592dcb6c3"
+    },
+    {
+      "file": "screens/student-dashboard-desktop.html",
+      "bytes": 8325935,
+      "sha256": "aa2afdbc84d91d5479e8ac48aa0c7618b34dc6d20a6b97fbd2114e344c9b2055"
+    },
+    {
+      "file": "screens/student-dashboard-mobile.html",
+      "bytes": 7418625,
+      "sha256": "0b46fa7db342a8bb7e3245819d07eb2567e1533a87f959038ccf0996037dd879"
+    }
+  ]
+}

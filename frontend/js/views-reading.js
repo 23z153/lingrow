@@ -36,7 +36,17 @@
     forgedWords: new Set(),
     lastResult: null,
     feedbackThumb: null,
+    _submitting: false,
+    _gen: 0,
   };
+
+  let _viewGen = 0;
+  function _nextGen(mount) { _viewGen += 1; readingState._gen = _viewGen; return _viewGen; }
+  function _isCurrent(gen, mount) {
+    if (gen !== _viewGen) return false;
+    if (mount && mount.querySelector && !mount.querySelector('.reading-shell')) return false;
+    return true;
+  }
 
   function closeWordModal() {
     readingState.wordLookup = null;
@@ -58,6 +68,7 @@
   }
 
   function closeActivePassage() {
+    _viewGen += 1; readingState._gen = _viewGen;
     const prevPassageId = readingState.activePassage?.id || null;
     const prevAttemptId = readingState.attemptId || null;
     stopTimer();
@@ -108,8 +119,9 @@
     });
   }
 
-  async function renderFeed(mount) {
-    mount.innerHTML = `<div class="reading-shell">${renderTabs(mount)}<div class="card"><p style="color:var(--color-text-muted)">Summoning passages tailored to your realms of interest…</p></div></div>`;
+  async function renderFeed(mount, forceRefresh = false) {
+    const gen = _nextGen(mount);
+    mount.innerHTML = `<div class="reading-shell da-reading">${renderTabs(mount)}<div class="card da-reading-loading" role="status" aria-live="polite"><p style="color:var(--color-text-muted)">Summoning passages tailored to your realms of interest…</p><div class="da-reading-skeleton" aria-hidden="true"></div><div class="da-reading-skeleton da-reading-skeleton--short" aria-hidden="true"></div></div></div>`;
     bindTabs(mount);
 
     try {
@@ -118,7 +130,9 @@
         interest: readingState.filterInterest,
         mode: readingState.feedMode,
         lastInterestKey: readingState.lastInterestKey,
+        refresh: forceRefresh,
       });
+      if (!_isCurrent(gen, mount)) return;
       readingState.feedData = data;
 
       const taxonomyMap = Object.fromEntries((data.taxonomy || []).map((t) => [t.key, t]));
@@ -136,7 +150,7 @@
       `;
 
       mount.innerHTML = `
-        <div class="reading-shell">
+        <div class="reading-shell da-reading">
           ${renderTabs(mount, feedControlsHtml)}
 
           <div class="reading-interest-chips" aria-label="Filter by Interest Realm">
@@ -196,34 +210,40 @@
       });
       mount.querySelector('#reading-refresh-feed-btn')?.addEventListener('click', () => {
         readingState.feedMode = 'default';
-        renderFeed(mount);
+        renderFeed(mount, true);
       });
       mount.querySelector('#reading-reset-filters-btn')?.addEventListener('click', () => {
         readingState.filterInterest = '';
         readingState.feedMode = 'default';
-        renderFeed(mount);
+        renderFeed(mount, true);
       });
       mount.querySelector('#reading-edit-interests-btn')?.addEventListener('click', () => {
         if (typeof window.openEditInterestsModal === 'function') {
-          window.openEditInterestsModal(() => renderFeed(mount));
+          window.openEditInterestsModal(() => renderFeed(mount, true));
         }
       });
       mount.querySelectorAll('[data-open-passage]').forEach((btn) => {
         btn.onclick = () => openPassage(mount, btn.dataset.openPassage);
       });
     } catch (err) {
-      mount.innerHTML = `<div class="reading-shell">${renderTabs(mount)}<div class="card"><p style="color:#EF4444">${esc(err.message)}</p></div></div>`;
+      if (!_isCurrent(gen, mount)) return;
+      mount.innerHTML = `<div class="reading-shell da-reading">${renderTabs(mount)}<div class="card da-reading-state" role="alert"><p class="da-reading-state__title">Could not load passages</p><p>${esc(err.message)}</p><button type="button" class="btn btn-primary btn-sm" id="reading-retry-feed-btn">Try again</button></div></div>`;
       bindTabs(mount);
+      mount.querySelector('#reading-retry-feed-btn')?.addEventListener('click', () => renderFeed(mount));
     }
   }
 
   async function openPassage(mount, passageId) {
+    const gen = _nextGen(mount);
     stopTimer();
+    mount.innerHTML = `<div class="reading-shell da-reading">${renderTabs(mount)}<div class="card da-reading-loading" role="status" aria-live="polite"><p>Opening passage…</p><div class="da-reading-skeleton" aria-hidden="true"></div></div></div>`;
+    bindTabs(mount);
     try {
       const [{ passage }, startRes] = await Promise.all([
         Api.readingPassage(passageId),
         Api.readingStart(passageId),
       ]);
+      if (!_isCurrent(gen, mount)) return;
       readingState.activePassage = passage;
       readingState.attemptId = startRes.attemptId;
       readingState.startedAtMs = Date.now();
@@ -237,7 +257,9 @@
       readingState.tab = 'reader';
       renderReader(mount);
     } catch (err) {
+      if (!_isCurrent(gen, mount)) return;
       toast(err.message || 'Could not load passage.', 'coral');
+      renderFeed(mount);
     }
   }
 
@@ -305,13 +327,14 @@
   function renderReader(mount) {
     const p = readingState.activePassage;
     if (!p) return renderFeed(mount);
-
+    const gen = _nextGen(mount);
+    void gen;
     stopTimer();
 
     const questions = p.questions || [];
 
     mount.innerHTML = `
-      <div class="reading-shell">
+      <div class="reading-shell da-reading">
         <div class="reading-toolbar">
           <div class="reading-toolbar-group">
             <button type="button" class="btn btn-ghost btn-sm" id="reading-back-feed-btn">&larr; Feed</button>
@@ -486,9 +509,11 @@
     mount.querySelectorAll('[data-word]').forEach((wBtn) => {
       wBtn.onclick = async () => {
         const word = wBtn.dataset.word;
+        const gen = _viewGen;
         readingState.lookedUpWords.add(word);
         try {
           const data = await Api.readingWordLookup(word, p.id, readingState.attemptId);
+          if (!_isCurrent(gen, mount)) return;
           openWordLookupModal(data);
         } catch (err) {
           toast('Could not look up word.', 'coral');
@@ -524,11 +549,16 @@
     });
 
     const doSubmit = async () => {
+      if (readingState._submitting) return;
       const answeredCount = Object.keys(readingState.answers).length;
       if (answeredCount < questions.length) {
         const ok = window.confirm(`You have answered ${answeredCount} of ${questions.length} questions. Submit anyway?`);
         if (!ok) return;
       }
+      const gen = _viewGen;
+      readingState._submitting = true;
+      const submitBtns = [mount.querySelector('#reading-submit-btn'), mount.querySelector('#reading-submit-btn-early')].filter(Boolean);
+      submitBtns.forEach((b) => { b.disabled = true; b.dataset.prevText = b.textContent; b.textContent = 'Submitting…'; });
       try {
         const answersArr = Object.entries(readingState.answers).map(([qi, si]) => ({
           questionIndex: Number(qi),
@@ -542,6 +572,7 @@
           lookedUpWords: Array.from(readingState.lookedUpWords),
         });
         stopTimer();
+        if (!_isCurrent(gen, mount)) return;
         if (S.user) {
           S.user.xp = res.totalUserXp;
           S.user.streak = res.streak;
@@ -555,7 +586,10 @@
         readingState.tab = 'results';
         renderResults(mount);
       } catch (err) {
-        toast(err.message || 'Submission failed.', 'coral');
+        if (_isCurrent(gen, mount)) toast(err.message || 'Submission failed.', 'coral');
+      } finally {
+        readingState._submitting = false;
+        submitBtns.forEach((b) => { if (b.isConnected) { b.disabled = false; if (b.dataset.prevText) b.textContent = b.dataset.prevText; } });
       }
     };
 
@@ -566,6 +600,7 @@
   function renderResults(mount) {
     const r = readingState.lastResult;
     if (!r) return renderFeed(mount);
+    const gen = _nextGen(mount); void gen;
     stopTimer();
 
     const mascotMood = r.score >= 75 ? 'happy' : 'thinking';
@@ -574,7 +609,7 @@
       : '';
 
     mount.innerHTML = `
-      <div class="reading-shell">
+      <div class="reading-shell da-reading">
         ${renderTabs(mount)}
 
         <div class="reading-hero">
@@ -703,15 +738,17 @@
   }
 
   async function renderProgress(mount) {
-    mount.innerHTML = `<div class="reading-shell">${renderTabs(mount)}<div class="card"><p style="color:var(--color-text-muted)">Loading reading analytics…</p></div></div>`;
+    const gen = _nextGen(mount);
+    mount.innerHTML = `<div class="reading-shell da-reading">${renderTabs(mount)}<div class="card da-reading-loading" role="status" aria-live="polite"><p style="color:var(--color-text-muted)">Loading reading analytics…</p><div class="da-reading-skeleton" aria-hidden="true"></div></div></div>`;
     bindTabs(mount);
 
     try {
       const [prog, hist] = await Promise.all([Api.readingProgress(), Api.readingHistory(20)]);
+      if (!_isCurrent(gen, mount)) return;
       const taxMap = Object.fromEntries((prog.taxonomy || []).map((t) => [t.key, t]));
 
       mount.innerHTML = `
-        <div class="reading-shell">
+        <div class="reading-shell da-reading">
           ${renderTabs(mount)}
           <div class="reading-stat-grid">
             <div class="reading-stat-box">
@@ -796,8 +833,10 @@
       `;
       bindTabs(mount);
     } catch (err) {
-      mount.innerHTML = `<div class="reading-shell">${renderTabs(mount)}<div class="card"><p style="color:#EF4444">${esc(err.message)}</p></div></div>`;
+      if (!_isCurrent(gen, mount)) return;
+      mount.innerHTML = `<div class="reading-shell da-reading">${renderTabs(mount)}<div class="card da-reading-state" role="alert"><p class="da-reading-state__title">Could not load progress</p><p>${esc(err.message)}</p><button type="button" class="btn btn-primary btn-sm" id="reading-retry-progress-btn">Try again</button></div></div>`;
       bindTabs(mount);
+      mount.querySelector('#reading-retry-progress-btn')?.addEventListener('click', () => renderProgress(mount));
     }
   }
 
@@ -809,6 +848,7 @@
   }
 
   VIEW_RENDERERS['reading'] = async (mount) => {
+    _nextGen(mount);
     renderCurrentState(mount);
   };
 })();

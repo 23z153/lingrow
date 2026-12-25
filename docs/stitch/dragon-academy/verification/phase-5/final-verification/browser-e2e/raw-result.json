@@ -1,0 +1,195 @@
+{
+  "steps": [
+    {
+      "name": "login_api",
+      "status": "PASS",
+      "detail": "role=student level=Advanced"
+    },
+    {
+      "name": "hub_renders",
+      "status": "PASS",
+      "detail": "world stage root found"
+    },
+    {
+      "name": "open_setup",
+      "status": "PASS",
+      "detail": "clicked enter stage"
+    },
+    {
+      "name": "setup_disclosure_visible",
+      "status": "PASS",
+      "detail": "fallback=True answers=True noRaw=True expiry=True"
+    },
+    {
+      "name": "select_text_mode",
+      "status": "PASS",
+      "detail": "selected text"
+    },
+    {
+      "name": "create_session_click",
+      "status": "PASS",
+      "detail": "clicked start"
+    },
+    {
+      "name": "prepare_visible",
+      "status": "PASS",
+      "detail": "prepare screen visible"
+    },
+    {
+      "name": "skip_prepare",
+      "status": "PASS",
+      "detail": "skipped to live"
+    },
+    {
+      "name": "live_visible",
+      "status": "PASS",
+      "detail": "live stage visible"
+    },
+    {
+      "name": "live_disclosure_visible",
+      "status": "PASS",
+      "detail": "fallback=True answers=True noRaw=True expiry=True"
+    },
+    {
+      "name": "submit_text_first_attempt_failed",
+      "status": "PASS",
+      "detail": "interceptCount=1"
+    },
+    {
+      "name": "pending_retry_visible",
+      "status": "PASS",
+      "detail": "visible=True"
+    },
+    {
+      "name": "retry_clicked",
+      "status": "PASS",
+      "detail": "clicked retry"
+    },
+    {
+      "name": "retry_no_duplicate_transcript",
+      "status": "PASS",
+      "detail": "count=1"
+    },
+    {
+      "name": "submit_second_text",
+      "status": "PASS",
+      "detail": "sent second segment"
+    },
+    {
+      "name": "audience_question_shown",
+      "status": "PASS",
+      "detail": "question container visible"
+    },
+    {
+      "name": "question_accessibility",
+      "status": "PASS",
+      "detail": "region=True ariaLive=polite describedby=ws-question-text focus=ws-answer-input"
+    },
+    {
+      "name": "question_answered",
+      "status": "PASS",
+      "detail": "containerHidden=True"
+    },
+    {
+      "name": "end_session_clicked",
+      "status": "PASS",
+      "detail": "finish flow triggered"
+    },
+    {
+      "name": "report_visible",
+      "status": "PASS",
+      "detail": "visible=True"
+    },
+    {
+      "name": "report_95_points",
+      "status": "PASS",
+      "detail": "subtitles95=True found100=False overallMax='/100'"
+    }
+  ],
+  "consoleErrors": [
+    {
+      "type": "error",
+      "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+    },
+    {
+      "type": "error",
+      "text": "Error: Simulated failure\n    at Object.request (http://127.0.0.1:5000/js/api.js?v=13.2:93:19)\n    at async sendSpeechSegment (http://127.0.0.1:5000/js/views-world-stage.js?v=9.5:828:19)\n    at async q.onsubmit (http://127.0.0.1:5000/js/views-world-stage.js?v=9.5:739:18)"
+    }
+  ],
+  "pageErrors": [],
+  "screenshots": [
+    "01-hub-desktop-light.png",
+    "02-setup-desktop-light.png",
+    "03-prepare-desktop-light.png",
+    "04-live-desktop-light.png",
+    "05-live-after-fail-desktop-light.png",
+    "06-live-after-send-desktop-light.png",
+    "07-live-after-question-desktop-light.png",
+    "08-processing-or-report-desktop-light.png",
+    "09-report-desktop-light.png"
+  ],
+  "network": {},
+  "session": {},
+  "disclosure": {
+    "setupText": "Voice input may be processed by your browser's speech-recognition service or sent to LinGrow's server for speech processing when browser recognition is unavailable. World Stage saves your transcript and audience answers. The World Stage backend does not store raw audio recordings. Sessions and transcripts do not automatically expire, and there is currently no in-app option to delete them.",
+    "liveText": "Voice may be processed by browser speech recognition or LinGrow's server fallback. Your transcript and audience answers are saved; raw audio recordings are not stored by the World Stage backend. Sessions and transcripts do not automatically expire, and in-app deletion is currently unavailable."
+  },
+  "statsBefore": {
+    "totalSessions": 4,
+    "avgScore": 74,
+    "bestScore": 84,
+    "stageCounts": {
+      "ted-talk": 3,
+      "college-seminar": 0,
+      "corporate-conference": 1,
+      "debate-arena": 0,
+      "global-summit": 0
+    },
+    "dimensionAverages": {
+      "grammarAccuracy": 15,
+      "vocabulary": 9.5,
+      "sentenceFormation": 8.5,
+      "clarity": 12,
+      "topicRelevance": 11.8,
+      "fluency": 7.5,
+      "speechOrganization": 6.5,
+      "audienceEngagement": 3.3
+    },
+    "streak": 1,
+    "xp": 2459,
+    "level": "Advanced"
+  },
+  "transcriptBeforeRetry": "Good morning everyone. Today I want to talk about how practice builds confidence in public speaking.",
+  "transcriptAfterRetry": "Good morning everyone. Today I want to talk about how practice builds confidence in public speaking.",
+  "question": {
+    "metaText": "Question from Kevin Park: Could you share a simple real-life analogy that illustrates how this idea impacts ordinary individuals on a day-to-day basis?",
+    "focused": "ws-answer-input"
+  },
+  "statsAfter": {
+    "totalSessions": 5,
+    "avgScore": 74,
+    "bestScore": 84,
+    "stageCounts": {
+      "ted-talk": 4,
+      "college-seminar": 0,
+      "corporate-conference": 1,
+      "debate-arena": 0,
+      "global-summit": 0
+    },
+    "dimensionAverages": {
+      "grammarAccuracy": 15,
+      "vocabulary": 9.4,
+      "sentenceFormation": 8.4,
+      "clarity": 11.8,
+      "topicRelevance": 11.6,
+      "fluency": 7.4,
+      "speechOrganization": 6.4,
+      "audienceEngagement": 3.6
+    },
+    "streak": 1,
+    "xp": 2489,
+    "level": "Advanced"
+  },
+  "fatal": "'list' object has no attribute 'get'",
+  "trace": "Traceback (most recent call last):\n  File \"C:\\Users\\HP\\AppData\\Local\\Temp\\opencode\\ws-e2e.py\", line 358, in <module>\n    r=main()\n  File \"C:\\Users\\HP\\AppData\\Local\\Temp\\opencode\\ws-e2e.py\", line 288, in main\n    history = hist.get('history') or hist.get('sessions') or []\nAttributeError: 'list' object has no attribute 'get'\n"
+}

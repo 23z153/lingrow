@@ -5,7 +5,7 @@ const ReadingAttempt = require('../models/ReadingAttempt');
 const GrammarProgress = require('../models/GrammarProgress');
 const { clampTier, cefrForTier, tierToLinGrowLevel, initialTierForUser } = require('../config/readingConfig');
 const { getActiveTaxonomy, DEFAULT_SKIP_INTERESTS } = require('./interestTaxonomyService');
-const { serializePassageForStudent, ensurePassagesWithLock } = require('./readingService');
+const { serializePassageSummaryForFeed, ensurePassagesWithLock } = require('./readingService');
 
 /**
  * Deterministic rolling-window tier adaptation:
@@ -15,7 +15,7 @@ const { serializePassageForStudent, ensurePassagesWithLock } = require('./readin
  *      * rolling average > 80 -> advance +1 tier (max 5) & reset window
  *      * rolling average < 50 -> step down -1 tier (min 1) & reset window
  */
-async function computeAdaptiveTier(user) {
+async function computeAdaptiveTier(user, preloadedAttempts = null) {
   let completedGrammarCount = 0;
   try {
     completedGrammarCount = await GrammarProgress.countDocuments({
@@ -27,13 +27,15 @@ async function computeAdaptiveTier(user) {
   }
 
   let tier = initialTierForUser(user.level || 'Beginner', completedGrammarCount);
-  const attempts = await ReadingAttempt.find({
-    userId: user._id,
-    status: 'completed',
-  })
-    .sort({ finishedAt: 1, createdAt: 1 })
-    .select('score')
-    .lean();
+  const attempts = Array.isArray(preloadedAttempts)
+    ? preloadedAttempts
+    : await ReadingAttempt.find({
+        userId: user._id,
+        status: 'completed',
+      })
+        .sort({ finishedAt: 1, createdAt: 1 })
+        .select('score')
+        .lean();
 
   let windowScores = [];
   for (const attempt of attempts) {
@@ -156,13 +158,23 @@ async function getStudentReadingFeed({
   mode = 'default',
   lastInterestKey = '',
   tierOverride = null,
+  taxonomy: preloadedTaxonomy = null,
   triggerGeneration = process.env.NODE_ENV !== 'test',
 }) {
   const safeLimit = Math.min(24, Math.max(1, Number(limit) || 10));
-  const taxonomy = await getActiveTaxonomy();
+  const taxonomy = Array.isArray(preloadedTaxonomy) ? preloadedTaxonomy : await getActiveTaxonomy();
   const validInterestSet = new Set(taxonomy.map((t) => t.key));
 
-  const adaptation = await computeAdaptiveTier(user);
+  // Fetch completed attempts ONCE for both adaptive tier computation & read exclusion/rotation
+  const completedAttempts = await ReadingAttempt.find({
+    userId: user._id,
+    status: 'completed',
+  })
+    .sort({ finishedAt: 1, createdAt: 1 })
+    .select('passageId interestKeys score')
+    .lean();
+
+  const adaptation = await computeAdaptiveTier(user, completedAttempts);
   let targetTier = adaptation.tier;
   if (tierOverride !== null && tierOverride !== undefined && tierOverride !== '') {
     targetTier = clampTier(tierOverride);
@@ -171,15 +183,6 @@ async function getStudentReadingFeed({
   } else if (mode === 'easier') {
     targetTier = clampTier(adaptation.tier - 1);
   }
-
-  // Completed attempts (exclude already-read passages + compute least-recently-read interest rotation)
-  const completedAttempts = await ReadingAttempt.find({
-    userId: user._id,
-    status: 'completed',
-  })
-    .sort({ finishedAt: -1 })
-    .select('passageId interestKeys')
-    .lean();
 
   const readIds = completedAttempts.map((a) => a.passageId).filter(Boolean);
   const interestReadCount = new Map();
@@ -217,18 +220,18 @@ async function getStudentReadingFeed({
     baseFilter.interestKeys = cleanFilterInterest;
   }
 
+  // Phase 1: Lightweight metadata scan for selection & rotation (avoids loading all bodies/glossaries/MCQs)
   const unreadCandidates = await ReadingPassage.find(baseFilter)
+    .select('_id interestKeys tier qualityStats.timesRead createdAt')
     .sort({ tier: 1, 'qualityStats.timesRead': 1, createdAt: -1 })
     .lean();
 
   const chosenIds = new Set();
-  const taggedItems = [];
+  const pickedMeta = [];
 
   if (cleanFilterInterest) {
     const picked = pickRotatedPassages(unreadCandidates, [cleanFilterInterest], targetTier, safeLimit, chosenIds);
-    picked.forEach((p) => {
-      taggedItems.push({ ...serializePassageForStudent(p), feedReason: 'filtered' });
-    });
+    picked.forEach((p) => pickedMeta.push({ id: String(p._id), feedReason: 'filtered' }));
   } else if (mode === 'different_topic') {
     const exploredPool = lastInterestKey
       ? explorationInterests.filter((k) => k !== lastInterestKey)
@@ -237,17 +240,13 @@ async function getStudentReadingFeed({
     const interestTarget = safeLimit - exploreTarget;
 
     const expPicked = pickRotatedPassages(unreadCandidates, exploredPool, targetTier, exploreTarget, chosenIds);
-    expPicked.forEach((p) => {
-      taggedItems.push({ ...serializePassageForStudent(p), feedReason: 'exploration' });
-    });
+    expPicked.forEach((p) => pickedMeta.push({ id: String(p._id), feedReason: 'exploration' }));
 
     const otherPrimary = lastInterestKey
       ? rotatedPrimary.filter((k) => k !== lastInterestKey)
       : rotatedPrimary;
     const priPicked = pickRotatedPassages(unreadCandidates, otherPrimary, targetTier, interestTarget, chosenIds);
-    priPicked.forEach((p) => {
-      taggedItems.push({ ...serializePassageForStudent(p), feedReason: 'your_interest' });
-    });
+    priPicked.forEach((p) => pickedMeta.push({ id: String(p._id), feedReason: 'your_interest' }));
   } else {
     // Standard 70% primary interests / 30% adjacent exploration mix
     const primaryQuota = safeLimit <= 1 ? 1 : Math.round(safeLimit * 0.7);
@@ -268,29 +267,29 @@ async function getStudentReadingFeed({
     let ei = 0;
     while (pi < priPicked.length || ei < expPicked.length) {
       if (pi < priPicked.length) {
-        taggedItems.push({ ...serializePassageForStudent(priPicked[pi]), feedReason: 'your_interest' });
+        pickedMeta.push({ id: String(priPicked[pi]._id), feedReason: 'your_interest' });
         pi += 1;
       }
       if (pi < priPicked.length) {
-        taggedItems.push({ ...serializePassageForStudent(priPicked[pi]), feedReason: 'your_interest' });
+        pickedMeta.push({ id: String(priPicked[pi]._id), feedReason: 'your_interest' });
         pi += 1;
       }
       if (ei < expPicked.length) {
-        taggedItems.push({ ...serializePassageForStudent(expPicked[ei]), feedReason: 'exploration' });
+        pickedMeta.push({ id: String(expPicked[ei]._id), feedReason: 'exploration' });
         ei += 1;
       }
     }
 
     // Backfill if one bucket ran short so student still gets full feed up to safeLimit
-    if (taggedItems.length < safeLimit) {
+    if (pickedMeta.length < safeLimit) {
       for (const p of unreadCandidates) {
-        if (taggedItems.length >= safeLimit) break;
+        if (pickedMeta.length >= safeLimit) break;
         const pid = String(p._id);
         if (!chosenIds.has(pid)) {
           chosenIds.add(pid);
           const isPrimary = (p.interestKeys || []).some((k) => primaryInterests.includes(k));
-          taggedItems.push({
-            ...serializePassageForStudent(p),
+          pickedMeta.push({
+            id: pid,
             feedReason: isPrimary ? 'your_interest' : 'exploration',
           });
         }
@@ -298,16 +297,37 @@ async function getStudentReadingFeed({
     }
   }
 
-  // Trigger non-blocking background AI generation if top interest has few unread passages at targetTier
-  if (triggerGeneration && rotatedPrimary.length > 0) {
+  // Phase 2: Hydrate ONLY the selected feed items, omitting flags/answers/explanations/glossary at DB level
+  const pickedIds = pickedMeta.map((m) => m.id);
+  const fullDocs = pickedIds.length > 0
+    ? await ReadingPassage.find({ _id: { $in: pickedIds } })
+        .select('-flags -glossary -questions.correctIndex -questions.explanation -questions.prompt -questions.options')
+        .lean()
+    : [];
+  const docById = new Map(fullDocs.map((d) => [String(d._id), d]));
+  const taggedItems = pickedMeta
+    .map((m) => {
+      const doc = docById.get(m.id);
+      return doc ? { ...serializePassageSummaryForFeed(doc), feedReason: m.feedReason } : null;
+    })
+    .filter(Boolean);
+
+  // Trigger non-blocking background AI generation ONLY when in-memory count shows < 2 unread in bucket
+  if (triggerGeneration && rotatedPrimary.length > 0 && process.env.READING_BG_GENERATION !== 'false') {
     const topInterest = cleanFilterInterest || rotatedPrimary[0];
-    ensurePassagesWithLock({
-      interestKey: topInterest,
-      tier: targetTier,
-      minUnread: 2,
-      readPassageIds: readIds,
-      userId: user._id,
-    }).catch(() => {});
+    const bucketUnreadCount = unreadCandidates.reduce(
+      (acc, p) => (p.tier === targetTier && (p.interestKeys || []).includes(topInterest) ? acc + 1 : acc),
+      0
+    );
+    if (bucketUnreadCount < 2) {
+      ensurePassagesWithLock({
+        interestKey: topInterest,
+        tier: targetTier,
+        minUnread: 2,
+        readPassageIds: readIds,
+        userId: user._id,
+      }).catch(() => {});
+    }
   }
 
   return {

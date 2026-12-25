@@ -175,7 +175,7 @@
     const recommended = hist[0]?.stageId || WSState.stages[0]?.stageId || null;
 
     root.innerHTML = `
-      <div class="ws-page">
+      <div class="ws-page da-world-stage">
         ${PracticeUI.head({
           title: 'World Stage',
           subtitle: 'Present before an AI audience and get a scored report.',
@@ -262,6 +262,7 @@
 
   /* --------------------------------- setup --------------------------------- */
   function openSetup(stage) {
+    if (typeof MicUI !== 'undefined') MicUI.stopWaveform();
     WSState.selectedStage = stage;
     WSState.setup = {
       topic: stage.suggestedTopics?.[0]?.title || 'The Future of Innovation',
@@ -296,7 +297,7 @@
     const topics = stage.suggestedTopics || [];
 
     root.innerHTML = `
-      <div class="ws-page ws-setup">
+      <div class="ws-page ws-setup da-world-stage">
         <button type="button" class="practice-back" id="ws-setup-back">${icon('chevron-right', 16)}<span>World Stage</span></button>
         ${PracticeUI.head({
           title: 'Set up your speech',
@@ -362,6 +363,7 @@
                 <div class="ws-mic-check__state" id="ws-mic-check-state" role="status" aria-live="polite">Not checked yet.</div>
                 <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="ws-check-mic">Check microphone</button>
               </div>
+              <p class="ws-privacy-note" id="ws-privacy-note">${icon('shield', 14)} <span>Voice input may be processed by your browser&apos;s speech-recognition service or sent to LinGrow&apos;s server for speech processing when browser recognition is unavailable. World Stage saves your transcript and audience answers. The World Stage backend does not store raw audio recordings. Sessions and transcripts do not automatically expire, and there is currently no in-app option to delete them.</span></p>
             </section>
             <div class="ws-setup__actions">
               <button type="button" class="ui-btn ui-btn--secondary" id="ws-setup-cancel">Cancel</button>
@@ -424,6 +426,8 @@
       launchBtn.disabled = true;
       if (window.Loader) Loader.button(launchBtn, true, 'Preparing stage…');
     }
+    // Stop the setup mic-check stream before leaving setup (approved cleanup).
+    if (typeof MicUI !== 'undefined') MicUI.stopWaveform();
     try {
       const res = await Api.createWorldStageSession({ stageId: stage.stageId, ...config });
       WSState.activeSession = res.session;
@@ -451,7 +455,7 @@
     }
     const total = 10;
     root.innerHTML = `
-      <div class="ws-prepare">
+      <div class="ws-prepare da-world-stage">
         ${PracticeUI.head({
           title: 'Get ready to speak',
           subtitle: 'Breathe, stand tall, and start when you are ready.',
@@ -517,7 +521,7 @@
     WSState.isPaused = false;
 
     root.innerHTML = `
-      <div class="ws-live" id="ws-live">
+      <div class="ws-live da-world-stage" id="ws-live">
         <div class="practice-head">
           <button type="button" class="practice-back" id="btn-leave-stage">${icon('chevron-right', 16)}<span>Exit</span></button>
           <div class="practice-head__titles">
@@ -581,6 +585,7 @@
               <div class="ws-mic__body">
                 <div class="ws-mic__wave" id="ws-mic-wave">${MicUI.barsHtml()}</div>
                 <div class="ws-mic__state" id="ws-mic-state">Tap the mic and speak.</div>
+                <p class="ws-privacy-note ws-privacy-note--live">Voice may be processed by browser speech recognition or LinGrow&apos;s server fallback. Your transcript and audience answers are saved; raw audio recordings are not stored by the World Stage backend. Sessions and transcripts do not automatically expire, and in-app deletion is currently unavailable.</p>
               </div>
             </div>
 
@@ -811,7 +816,10 @@
 
     const finalSpan = q('#ws-final-text');
     if (finalSpan) {
-      finalSpan.textContent = (finalSpan.textContent ? finalSpan.textContent + ' ' : '') + text;
+      const pendingSame = WSState.pendingSegment && WSState.pendingSegment.text === text && WSState.pendingSegment.audioDurationSeconds === audioDurationSeconds;
+      if (!pendingSame) {
+        finalSpan.textContent = (finalSpan.textContent ? finalSpan.textContent + ' ' : '') + text;
+      }
       const box = q('#ws-transcript-box');
       if (box) box.scrollTop = box.scrollHeight;
     }
@@ -869,21 +877,21 @@
     if (!container) return;
     container.hidden = false;
     container.innerHTML = `
-      <div class="ws-question">
+      <div class="ws-question" role="region" aria-label="Audience question">
         <div class="ws-question__head">
           <div class="ws-question__asker">
             ${audienceAvatar(question.askerName, 34)}
             <div>
               <div class="ws-question__name">${safe(question.askerName)} <span class="ws-badge">${safe(question.askerRole)}</span></div>
-              <div class="ws-question__meta">Question from the audience</div>
+              <div class="ws-question__meta" id="ws-question-meta" aria-live="polite">Question from the audience</div>
             </div>
           </div>
           <button type="button" class="strip-icon-btn" id="btn-listen-ws-question" aria-label="Listen to the question">${icon('volume-2', 18)}</button>
         </div>
-        <p class="ws-question__text">&ldquo;${safe(question.questionText)}&rdquo;</p>
+        <p class="ws-question__text" id="ws-question-text">&ldquo;${safe(question.questionText)}&rdquo;</p>
         <form id="ws-answer-form" class="ws-answer-form">
           <label class="sr-only" for="ws-answer-input">Answer the audience question</label>
-          <input class="ui-input" id="ws-answer-input" type="text" placeholder="Answer the question out loud, or type here">
+          <input class="ui-input" id="ws-answer-input" type="text" placeholder="Answer the question out loud, or type here" aria-describedby="ws-question-text">
           <button type="submit" class="ui-btn" id="ws-answer-send">Answer</button>
         </form>
       </div>`;
@@ -900,6 +908,12 @@
     const voiceSettings = archetypePitches[question.askerArchetype] || { pitch: 1.0, rate: 0.98 };
     SpeechOutput.speak(question.questionText, voiceSettings);
     q('#btn-listen-ws-question').onclick = () => SpeechOutput.speak(question.questionText, voiceSettings);
+
+    // Announce/focus for assistive tech and keyboard users.
+    const qMeta = q('#ws-question-meta');
+    if (qMeta) qMeta.textContent = 'Question from ' + question.askerName + ': ' + question.questionText;
+    const qInput = q('#ws-answer-input');
+    if (qInput) setTimeout(() => { try { qInput.focus({ preventScroll: false }); } catch (_) {} }, 60);
 
     q('#ws-answer-form').onsubmit = async (e) => {
       e.preventDefault();
@@ -934,7 +948,7 @@
   function renderProcessingScreen(root) {
     const session = WSState.activeSession || {};
     root.innerHTML = `
-      <div class="ws-processing">
+      <div class="ws-processing da-world-stage">
         ${PracticeUI.head({ title: 'Scoring your speech', subtitle: 'Ignis is reading your words and delivery.', iconName: 'clipboard-check' })}
         <div class="ui-card ws-processing__card">
           <div class="ws-processing__ignis" aria-hidden="true">${Ignis.render('thinking', 130)}</div>
@@ -1058,7 +1072,7 @@
 
     if (!ev) {
       root.innerHTML = `
-        <div class="ws-page">
+        <div class="ws-page da-world-stage">
           ${PracticeUI.error({
             title: 'No report found for this session',
             body: 'Open a finished speech from your history.',
@@ -1079,7 +1093,7 @@
     const approval = delivery.audienceApprovalRate;
 
     root.innerHTML = `
-      <div class="ws-page ws-report">
+      <div class="ws-page ws-report da-world-stage">
         <div class="ws-report__top">
           <button type="button" class="practice-back" id="btn-rep-hub">${icon('chevron-right', 16)}<span>World Stage</span></button>
           <div class="ws-report__actions">
@@ -1119,7 +1133,7 @@
             : `<p class="ws-muted">Keep speaking: your strengths appear here as you practise.</p>`}
         </section>
 
-        ${reportSection('Scores by category', '8 dimensions, 100 points', dimensionRows(dims), true)}
+        ${reportSection('Scores by category', '8 dimensions, 95 points total (8 weighted categories)', dimensionRows(dims), true)}
 
         ${reportSection('Delivery', delivery.isMeasured ? 'Measured from your audio' : 'Estimated from your transcript', `
           <div class="ws-metrics">

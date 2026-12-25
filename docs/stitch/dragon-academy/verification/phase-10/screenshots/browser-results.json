@@ -1,0 +1,132 @@
+{
+  "steps": [
+    {
+      "name": "real weakwords renders da-weakwords",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real pronunciation card renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real hero stats present",
+      "ok": false,
+      "detail": "Weak Words Lab | DAILY 5 WORDS | \ud83c\udf10 SCRAPED \u2022 2026-12-25 | \u26a1 0 EXP TODAY | \ud83d\udcda 0 TOTAL WORDS LEARNT | \ud83d\udcd6 WORDS LEARNT: 0 / 5 TODAY | 5 words lef"
+    },
+    {
+      "name": "[mocked] fallback confirm available",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] failure: exactly 1 completion request on triple-click",
+      "ok": true,
+      "detail": "complete=1"
+    },
+    {
+      "name": "[mocked] no false success on API failure",
+      "ok": true,
+      "detail": "\u2717 | Could not save your pronunciation (Mocked complete failure). Please try again."
+    },
+    {
+      "name": "[mocked] word still retryable (no Next button)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] retry succeeds with 2nd request",
+      "ok": true,
+      "detail": "complete=2 next=1"
+    },
+    {
+      "name": "[mocked] assessment options render after mocked completions",
+      "ok": true,
+      "detail": "completeReqs=7"
+    },
+    {
+      "name": "[mocked] focus preserved on equivalent option after rerender",
+      "ok": true,
+      "detail": "focused=0/1"
+    },
+    {
+      "name": "[mocked] assessment submit enabled after answering",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] assessment single-flight: 1 request on triple/Enter",
+      "ok": true,
+      "detail": "assessment=1"
+    },
+    {
+      "name": "[mocked] controls restored after assessment failure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] assessment retry succeeds (2nd request)",
+      "ok": true,
+      "detail": "assessment=2"
+    },
+    {
+      "name": "load race: delayed daily load does not overwrite listening",
+      "ok": true,
+      "detail": "stale=False dest=True"
+    },
+    {
+      "name": "weakwords 1440 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "weakwords 1440 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "weakwords 768 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "weakwords 768 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "weakwords 390 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "weakwords 390 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "reduced motion media matched (seg transition checked)",
+      "ok": true,
+      "detail": "{\"reduced\": true, \"segDur\": \"1e-05s\"}"
+    },
+    {
+      "name": "keyboard focus sample visible",
+      "ok": true,
+      "detail": "{\"tag\": \"BUTTON\", \"text\": \"Tap to pronounce word\", \"outline\": \"solid\", \"shadow\": true}"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0 []"
+    }
+  ],
+  "page_errors": [],
+  "notes": [
+    "All complete/assessment POSTs mocked (intercepted). Daily GETs real (write-on-read progress doc for today already existed with 0 completed). No real submissions."
+  ],
+  "counts": {
+    "complete": 7,
+    "assessment": 2
+  }
+}

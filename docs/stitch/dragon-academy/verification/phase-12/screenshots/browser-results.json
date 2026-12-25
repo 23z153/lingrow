@@ -1,0 +1,91 @@
+{
+  "steps": [
+    {
+      "name": "real discover renders da-discover",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tab semantics: one selected tabindex0",
+      "ok": true,
+      "detail": "{\"tabs\": [{\"id\": \"discover-tab-feed\", \"selected\": \"true\", \"tabindex\": 0, \"controls\": \"discover-tab-body\"}, {\"id\": \"discover-tab-interests\", \"selected\": \"false\", \"tabindex\": -1, \"controls\": \"discover-tab-body\"}, {\"id\": \"d"
+    },
+    {
+      "name": "feed/reel area renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "ArrowRight selects Interests + focus follows",
+      "ok": true,
+      "detail": "{\"tab\": \"discover-tab-interests\", \"labelledby\": \"discover-tab-interests\", \"focus\": \"discover-tab-interests\"}"
+    },
+    {
+      "name": "Home selects Reels tab",
+      "ok": true,
+      "detail": "selected=discover-tab-feed"
+    },
+    {
+      "name": "Progress tab renders real stats/saved",
+      "ok": true,
+      "detail": "Words Learned | 0 | Quiz Accuracy | 100% | Discover XP Earned | 20 XP | Activity Summary |  | Quiz attempts: 1 \u00b7 Speaking attempts: 0 \u00b7 "
+    },
+    {
+      "name": "tab race: stale progress does not overwrite Interests",
+      "ok": true,
+      "detail": "selected=discover-tab-interests staleProgress=False bodyHead='Personalize Your Discover Realm\\n\\nSelect topics you love and tune your English-le'"
+    },
+    {
+      "name": "discover 1440 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "discover 1440 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "discover 768 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "discover 768 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "discover 390 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "discover 390 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "reduced motion matched + tab transition suppressed",
+      "ok": true,
+      "detail": "{\"reduced\": true, \"tabDur\": \"1e-05s\"}"
+    },
+    {
+      "name": "keyboard focus sample visible",
+      "ok": true,
+      "detail": "{\"tag\": \"BUTTON\", \"id\": \"\", \"text\": \"Back to dashboard\", \"outline\": \"solid\", \"shadow\": false}"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0 []"
+    }
+  ],
+  "page_errors": [],
+  "notes": [
+    "Feed view/interact POSTs intercepted (mocked) to avoid counter writes; feed/progress/interests GETs real. No like/save/quiz/speaking/report submissions."
+  ],
+  "counts": {
+    "interact_mocked": 10
+  }
+}

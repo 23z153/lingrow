@@ -1,0 +1,481 @@
+{
+  "generatedAt": "2026-12-24T12:14:56.339Z",
+  "project": {
+    "id": "17402599972656584044",
+    "name": "projects/17402599972656584044",
+    "title": "LinGrow AI: Dragon Academy"
+  },
+  "referenceRoot": "docs/stitch/dragon-academy",
+  "method": {
+    "source": "Preserved Stitch HTML exports in docs/stitch/dragon-academy/screens/*.html",
+    "extractionPattern": "data:image/jpeg;base64,... occurrences in HTML (including those inside inline script blocks)",
+    "deduplication": "SHA-256 of decoded JPEG bytes; identical payloads stored once",
+    "filenameSource": "data-stitch-original-src filenames where present; otherwise embedded_<sha256-prefix>.jpg fallback",
+    "verification": "JPEG SOI/EOI and SOF marker parsing in Node.js plus independent System.Drawing.Image.FromFile open in Windows PowerShell 5.1"
+  },
+  "summary": {
+    "preservedScreenHtmlFiles": 8,
+    "totalEmbeddedDataUriOccurrences": 37,
+    "uniqueExtractedAssets": 8,
+    "duplicateOccurrencesSkipped": 29,
+    "totalUniqueBytes": 6820861,
+    "totalUniqueMiB": 6.5049,
+    "embeddedExtractionFailures": 0,
+    "assetsOpenedSuccessfully": 8,
+    "assetsFailedToOpen": 0,
+    "externalImageReferencesTotal": 8,
+    "unresolvedMissingExternalFilenames": [
+      "region_listening_observatory.jpg",
+      "region_reading_sanctuary.jpg"
+    ],
+    "filenameMatchedExternalFilenamesNotByteVerified": [
+      "region_whispering_grove.jpg",
+      "region_world_stage.jpg"
+    ]
+  },
+  "assets": [
+    {
+      "filename": "ai_partner_maya.jpg",
+      "relativePath": "assets/ai_partner_maya.jpg",
+      "path": "docs/stitch/dragon-academy/assets/ai_partner_maya.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 611911,
+      "sizeMiB": 0.5836,
+      "sha256": "e890f7ebef9fce9cb27ec8a535de6918f8b3268da9c336b5b152d0edda4324b3",
+      "originalFilenames": [
+        "ai_partner_maya.jpg"
+      ],
+      "altTexts": [
+        "Maya Lin"
+      ],
+      "occurrenceCount": 4,
+      "duplicateOccurrencesSkipped": 3,
+      "sourceScreens": [
+        "speaking-simulator-desktop",
+        "speaking-simulator-mobile"
+      ],
+      "occurrencesByScreen": {
+        "speaking-simulator-desktop": 3,
+        "speaking-simulator-mobile": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    },
+    {
+      "filename": "ignis_academy_hero.jpg",
+      "relativePath": "assets/ignis_academy_hero.jpg",
+      "path": "docs/stitch/dragon-academy/assets/ignis_academy_hero.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1376,
+      "height": 768,
+      "bytes": 678544,
+      "sizeMiB": 0.6471,
+      "sha256": "8f54aee20ec1b31851e1af592d871846738473a4b6e74e524a78814a3cc858ef",
+      "originalFilenames": [
+        "ignis_academy_hero.jpg"
+      ],
+      "altTexts": [
+        "Ignis the Academy Dragon",
+        "Ignis the Academy Dragon beside glowing cobalt arches"
+      ],
+      "occurrenceCount": 2,
+      "duplicateOccurrencesSkipped": 1,
+      "sourceScreens": [
+        "student-dashboard-desktop",
+        "student-dashboard-mobile"
+      ],
+      "occurrencesByScreen": {
+        "student-dashboard-desktop": 1,
+        "student-dashboard-mobile": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    },
+    {
+      "filename": "region_grammar_castle.jpg",
+      "relativePath": "assets/region_grammar_castle.jpg",
+      "path": "docs/stitch/dragon-academy/assets/region_grammar_castle.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 783449,
+      "sizeMiB": 0.7472,
+      "sha256": "8cc2253af2f5195c671e428f4e5ae7e65beef74ee38481cdcb691b26250b5159",
+      "originalFilenames": [
+        "region_grammar_castle.jpg"
+      ],
+      "altTexts": [
+        "Grammar Castle"
+      ],
+      "occurrenceCount": 7,
+      "duplicateOccurrencesSkipped": 6,
+      "sourceScreens": [
+        "student-dashboard-desktop",
+        "student-dashboard-mobile",
+        "academy-map-desktop",
+        "academy-map-mobile",
+        "grammar-lesson-desktop"
+      ],
+      "occurrencesByScreen": {
+        "academy-map-desktop": 2,
+        "academy-map-mobile": 2,
+        "grammar-lesson-desktop": 1,
+        "student-dashboard-desktop": 1,
+        "student-dashboard-mobile": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    },
+    {
+      "filename": "region_speaking_arena.jpg",
+      "relativePath": "assets/region_speaking_arena.jpg",
+      "path": "docs/stitch/dragon-academy/assets/region_speaking_arena.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 909901,
+      "sizeMiB": 0.8677,
+      "sha256": "d1686bb006488dbf44488bb9609ae4c0ef68561d9e80cfa8caf79cf60d8e6aa6",
+      "originalFilenames": [
+        "region_speaking_arena.jpg"
+      ],
+      "altTexts": [
+        "Speaking Arena",
+        "Speaking Arena backdrop"
+      ],
+      "occurrenceCount": 9,
+      "duplicateOccurrencesSkipped": 8,
+      "sourceScreens": [
+        "student-dashboard-desktop",
+        "student-dashboard-mobile",
+        "academy-map-desktop",
+        "academy-map-mobile",
+        "speaking-simulator-desktop"
+      ],
+      "occurrencesByScreen": {
+        "academy-map-desktop": 3,
+        "academy-map-mobile": 3,
+        "speaking-simulator-desktop": 1,
+        "student-dashboard-desktop": 1,
+        "student-dashboard-mobile": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    },
+    {
+      "filename": "region_vocab_library.jpg",
+      "relativePath": "assets/region_vocab_library.jpg",
+      "path": "docs/stitch/dragon-academy/assets/region_vocab_library.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 1309892,
+      "sizeMiB": 1.2492,
+      "sha256": "d4cf8cc675e7adf242ccc267eb67cf8d156bc4c233dc19272cf2092bf0e8672c",
+      "originalFilenames": [
+        "region_vocab_library.jpg"
+      ],
+      "altTexts": [
+        "Vocabulary Library"
+      ],
+      "occurrenceCount": 6,
+      "duplicateOccurrencesSkipped": 5,
+      "sourceScreens": [
+        "student-dashboard-desktop",
+        "student-dashboard-mobile",
+        "academy-map-desktop",
+        "academy-map-mobile"
+      ],
+      "occurrencesByScreen": {
+        "academy-map-desktop": 2,
+        "academy-map-mobile": 2,
+        "student-dashboard-desktop": 1,
+        "student-dashboard-mobile": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    },
+    {
+      "filename": "region_whispering_grove.jpg",
+      "relativePath": "assets/region_whispering_grove.jpg",
+      "path": "docs/stitch/dragon-academy/assets/region_whispering_grove.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 988439,
+      "sizeMiB": 0.9426,
+      "sha256": "76d8b39401e8545203e302371eb1879c2fa97ef8e809d93619f0f74debb83f51",
+      "originalFilenames": [
+        "region_whispering_grove.jpg"
+      ],
+      "altTexts": [
+        "Whispering Grove"
+      ],
+      "occurrenceCount": 2,
+      "duplicateOccurrencesSkipped": 1,
+      "sourceScreens": [
+        "student-dashboard-desktop",
+        "student-dashboard-mobile"
+      ],
+      "occurrencesByScreen": {
+        "student-dashboard-desktop": 1,
+        "student-dashboard-mobile": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    },
+    {
+      "filename": "region_world_stage.jpg",
+      "relativePath": "assets/region_world_stage.jpg",
+      "path": "docs/stitch/dragon-academy/assets/region_world_stage.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1200,
+      "height": 896,
+      "bytes": 875911,
+      "sizeMiB": 0.8353,
+      "sha256": "ac48686c36dbb748fa7e75c4950e8c44b97f38e6df9864f8abfd24c37e2c4ada",
+      "originalFilenames": [
+        "region_world_stage.jpg"
+      ],
+      "altTexts": [
+        "World Stage"
+      ],
+      "occurrenceCount": 2,
+      "duplicateOccurrencesSkipped": 1,
+      "sourceScreens": [
+        "student-dashboard-desktop",
+        "student-dashboard-mobile"
+      ],
+      "occurrencesByScreen": {
+        "student-dashboard-desktop": 1,
+        "student-dashboard-mobile": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    },
+    {
+      "filename": "student_avatar_arjun.jpg",
+      "relativePath": "assets/student_avatar_arjun.jpg",
+      "path": "docs/stitch/dragon-academy/assets/student_avatar_arjun.jpg",
+      "mimeType": "image/jpeg",
+      "width": 1024,
+      "height": 1024,
+      "bytes": 662814,
+      "sizeMiB": 0.6321,
+      "sha256": "45fb11d215f4cab5f3ed94eb1b1267a0c2ebd584ea5031b99f1e7c63817b71fb",
+      "originalFilenames": [
+        "student_avatar_arjun.jpg"
+      ],
+      "altTexts": [
+        "Arjun Mehta"
+      ],
+      "occurrenceCount": 5,
+      "duplicateOccurrencesSkipped": 4,
+      "sourceScreens": [
+        "student-dashboard-desktop",
+        "academy-map-desktop",
+        "grammar-lesson-desktop",
+        "speaking-simulator-desktop"
+      ],
+      "occurrencesByScreen": {
+        "academy-map-desktop": 1,
+        "grammar-lesson-desktop": 1,
+        "speaking-simulator-desktop": 2,
+        "student-dashboard-desktop": 1
+      },
+      "verification": {
+        "jpegSoi": true,
+        "jpegEoi": true,
+        "jpegSofParsed": true,
+        "systemDrawingOpened": true,
+        "systemDrawingDimensionsMatch": true,
+        "systemDrawingError": null
+      }
+    }
+  ],
+  "externalReferences": [
+    {
+      "screen": "academy-map-desktop",
+      "alt": "Whispering Grove",
+      "originalFilename": "region_whispering_grove.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": "region_whispering_grove.jpg",
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "External URL not embedded and not fetched; a local asset with the same original filename exists from another screen, but byte identity is not verified."
+    },
+    {
+      "screen": "academy-map-desktop",
+      "alt": "Listening Observatory",
+      "originalFilename": "region_listening_observatory.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": null,
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "Missing from embedded extraction; no embedded copy exists in any preserved screen HTML."
+    },
+    {
+      "screen": "academy-map-desktop",
+      "alt": "Reading Sanctuary",
+      "originalFilename": "region_reading_sanctuary.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": null,
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "Missing from embedded extraction; no embedded copy exists in any preserved screen HTML."
+    },
+    {
+      "screen": "academy-map-desktop",
+      "alt": "World Stage",
+      "originalFilename": "region_world_stage.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": "region_world_stage.jpg",
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "External URL not embedded and not fetched; a local asset with the same original filename exists from another screen, but byte identity is not verified."
+    },
+    {
+      "screen": "academy-map-mobile",
+      "alt": "Whispering Grove",
+      "originalFilename": "region_whispering_grove.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": "region_whispering_grove.jpg",
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "External URL not embedded and not fetched; a local asset with the same original filename exists from another screen, but byte identity is not verified."
+    },
+    {
+      "screen": "academy-map-mobile",
+      "alt": "Listening Observatory",
+      "originalFilename": "region_listening_observatory.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": null,
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "Missing from embedded extraction; no embedded copy exists in any preserved screen HTML."
+    },
+    {
+      "screen": "academy-map-mobile",
+      "alt": "Reading Sanctuary",
+      "originalFilename": "region_reading_sanctuary.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": null,
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "Missing from embedded extraction; no embedded copy exists in any preserved screen HTML."
+    },
+    {
+      "screen": "academy-map-mobile",
+      "alt": "World Stage",
+      "originalFilename": "region_world_stage.jpg",
+      "host": "lh3.googleusercontent.com",
+      "embedded": false,
+      "extracted": false,
+      "localFilenameMatchedByName": "region_world_stage.jpg",
+      "externalBytesFetched": false,
+      "externalBytesVerified": false,
+      "status": "External URL not embedded and not fetched; a local asset with the same original filename exists from another screen, but byte identity is not verified."
+    }
+  ],
+  "missingOrUnresolved": {
+    "embeddedExtractionFailures": [],
+    "missingExternalAssets": [
+      {
+        "filename": "region_listening_observatory.jpg",
+        "referencedByScreens": [
+          "academy-map-desktop",
+          "academy-map-mobile"
+        ],
+        "reason": "Referenced only as an external lh3.googleusercontent.com URL in Academy Map HTML; no embedded JPEG data exists for this filename in any preserved screen export.",
+        "extracted": false
+      },
+      {
+        "filename": "region_reading_sanctuary.jpg",
+        "referencedByScreens": [
+          "academy-map-desktop",
+          "academy-map-mobile"
+        ],
+        "reason": "Referenced only as an external lh3.googleusercontent.com URL in Academy Map HTML; no embedded JPEG data exists for this filename in any preserved screen export.",
+        "extracted": false
+      }
+    ],
+    "externalAssetsWithOnlyFilenameMatch": [
+      {
+        "filename": "region_whispering_grove.jpg",
+        "referencedByScreens": [
+          "academy-map-desktop",
+          "academy-map-mobile"
+        ],
+        "localFilename": "region_whispering_grove.jpg",
+        "note": "An embedded copy with this filename was extracted from dashboard screens. The external Academy Map URL was not fetched, so byte identity between the external image and the local asset is unverified."
+      },
+      {
+        "filename": "region_world_stage.jpg",
+        "referencedByScreens": [
+          "academy-map-desktop",
+          "academy-map-mobile"
+        ],
+        "localFilename": "region_world_stage.jpg",
+        "note": "An embedded copy with this filename was extracted from dashboard screens. The external Academy Map URL was not fetched, so byte identity between the external image and the local asset is unverified."
+      }
+    ]
+  }
+}

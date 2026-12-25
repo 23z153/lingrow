@@ -1,0 +1,546 @@
+{
+  "metrics": {
+    "desktop-light-1440": {
+      "viewport": {
+        "w": 1440,
+        "h": 1000
+      },
+      "docScrollW": 1440,
+      "bodyScrollW": 1440,
+      "docClientW": 1440,
+      "hasHorizontalOverflow": false,
+      "view": {
+        "x": 0,
+        "y": 109,
+        "w": 1440,
+        "h": 891
+      },
+      "inner": {
+        "x": 24,
+        "y": 129,
+        "w": 1392,
+        "h": 1493
+      },
+      "home": {
+        "x": 24,
+        "y": 129,
+        "w": 1392,
+        "h": 1493
+      },
+      "homeColumns": "1048px 320px",
+      "homeDisplay": "grid",
+      "homeAlign": "start",
+      "homeFont": "Manrope, \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "viewScroll": {
+        "scrollH": 1545,
+        "clientH": 891,
+        "canScroll": true
+      },
+      "overflowing": [],
+      "textSample": {
+        "title": "Good evening, Aarav",
+        "sub": "CSE · CSE-A",
+        "heroTitle": "Grammar",
+        "heroBtn": "Continue learning",
+        "paths": [
+          "Current Build 100% · 5/5 modules open",
+          "Listen and read All modules open · 4/4",
+          "Speak All modules open · 4/4",
+          "Together All modules open · 3/3",
+          "Prove All modules open · 2/2"
+        ],
+        "goal": "0% Today's Goal 0 / 3 steps 3 steps left · 0 XP today",
+        "stats": "Streak 3 days Best: 3d Dragon stage 5 2,279 221 XP to Legendary Dragon",
+        "week": "Weekly Activity 259 XP F S S M T W T 3 active days · 259 XP in the last 7 days",
+        "ach": "Achievements View all First Flight Take your first steps as an aspiring Dragon Rider Legendary Dragon Rider Awaken your dragon to Ancient or Legendary status",
+        "words": "Recently mastered 10 NuanceSynthesizeLucidTenaciousCandidPragmaticResilientAmbiguousCogentMitigate",
+        "quest": "Today's quest Small steps that keep your dragon flame alive 0 / 3 done 1 Vocabulary challenge 0/5 words 2 Weak words 0/5 today 3 Keep your streak Do one activity",
+        "daily": "Vocabulary challenge 0/5 Veracity Coherent Versatile Articulate Diligent Open each word to unlock the quiz. Quiz locked",
+        "recents": "Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 21h ago +40 XP",
+        "errors": []
+      },
+      "imageStatus": [
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/region_grammar_castle.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_vocab_library.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_speaking_arena.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_whispering_grove.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_world_stage.jpg",
+          "ok": true,
+          "nw": 1200
+        }
+      ],
+      "fonts": {
+        "title": "\"Instrument Sans\", \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "body": "\"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "mono": "\"Red Hat Mono\", \"Nunito Sans\", ui-monospace, SFMono-Regular, Menlo, monospace"
+      },
+      "theme": "light"
+    },
+    "desktop-dark-1440": {
+      "viewport": {
+        "w": 1440,
+        "h": 1000
+      },
+      "docScrollW": 1440,
+      "bodyScrollW": 1440,
+      "docClientW": 1440,
+      "hasHorizontalOverflow": false,
+      "view": {
+        "x": 0,
+        "y": 109,
+        "w": 1440,
+        "h": 891
+      },
+      "inner": {
+        "x": 24,
+        "y": 129,
+        "w": 1392,
+        "h": 1493
+      },
+      "home": {
+        "x": 24,
+        "y": 129,
+        "w": 1392,
+        "h": 1493
+      },
+      "homeColumns": "1048px 320px",
+      "homeDisplay": "grid",
+      "homeAlign": "start",
+      "homeFont": "Manrope, \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "viewScroll": {
+        "scrollH": 1545,
+        "clientH": 891,
+        "canScroll": true
+      },
+      "overflowing": [],
+      "textSample": {
+        "title": "Good evening, Aarav",
+        "sub": "CSE · CSE-A",
+        "heroTitle": "Grammar",
+        "heroBtn": "Continue learning",
+        "paths": [
+          "Current Build 100% · 5/5 modules open",
+          "Listen and read All modules open · 4/4",
+          "Speak All modules open · 4/4",
+          "Together All modules open · 3/3",
+          "Prove All modules open · 2/2"
+        ],
+        "goal": "0% Today's Goal 0 / 3 steps 3 steps left · 0 XP today",
+        "stats": "Streak 3 days Best: 3d Dragon stage 5 2,279 221 XP to Legendary Dragon",
+        "week": "Weekly Activity 259 XP F S S M T W T 3 active days · 259 XP in the last 7 days",
+        "ach": "Achievements View all First Flight Take your first steps as an aspiring Dragon Rider Legendary Dragon Rider Awaken your dragon to Ancient or Legendary status",
+        "words": "Recently mastered 10 NuanceSynthesizeLucidTenaciousCandidPragmaticResilientAmbiguousCogentMitigate",
+        "quest": "Today's quest Small steps that keep your dragon flame alive 0 / 3 done 1 Vocabulary challenge 0/5 words 2 Weak words 0/5 today 3 Keep your streak Do one activity",
+        "daily": "Vocabulary challenge 0/5 Veracity Coherent Versatile Articulate Diligent Open each word to unlock the quiz. Quiz locked",
+        "recents": "Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 21h ago +40 XP",
+        "errors": []
+      },
+      "imageStatus": [
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/region_grammar_castle.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_vocab_library.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_speaking_arena.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_whispering_grove.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_world_stage.jpg",
+          "ok": true,
+          "nw": 1200
+        }
+      ],
+      "fonts": {
+        "title": "\"Instrument Sans\", \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "body": "\"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "mono": "\"Red Hat Mono\", \"Nunito Sans\", ui-monospace, SFMono-Regular, Menlo, monospace"
+      },
+      "theme": "dark"
+    },
+    "tablet-light-768": {
+      "viewport": {
+        "w": 768,
+        "h": 1024
+      },
+      "docScrollW": 768,
+      "bodyScrollW": 768,
+      "docClientW": 768,
+      "hasHorizontalOverflow": false,
+      "view": {
+        "x": 0,
+        "y": 56,
+        "w": 768,
+        "h": 968
+      },
+      "inner": {
+        "x": 14,
+        "y": 70,
+        "w": 740,
+        "h": 2939
+      },
+      "home": {
+        "x": 14,
+        "y": 70,
+        "w": 740,
+        "h": 2939
+      },
+      "homeColumns": "minmax(0px, 1fr) 320px",
+      "homeDisplay": "flex",
+      "homeAlign": "stretch",
+      "homeFont": "Manrope, \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "viewScroll": {
+        "scrollH": 3033,
+        "clientH": 968,
+        "canScroll": true
+      },
+      "overflowing": [],
+      "textSample": {
+        "title": "Good evening, Aarav",
+        "sub": "CSE · CSE-A",
+        "heroTitle": "Grammar",
+        "heroBtn": "Continue learning",
+        "paths": [
+          "Current Build 100% · 5/5 modules open",
+          "Listen and read All modules open · 4/4",
+          "Speak All modules open · 4/4",
+          "Together All modules open · 3/3",
+          "Prove All modules open · 2/2"
+        ],
+        "goal": "0% Today's Goal 0 / 3 steps 3 steps left · 0 XP today",
+        "stats": "Streak 3 days Best: 3d Dragon stage 5 2,279 221 XP to Legendary Dragon",
+        "week": "Weekly Activity 259 XP F S S M T W T 3 active days · 259 XP in the last 7 days",
+        "ach": "Achievements View all First Flight Take your first steps as an aspiring Dragon Rider Legendary Dragon Rider Awaken your dragon to Ancient or Legendary status",
+        "words": "Recently mastered 10 NuanceSynthesizeLucidTenaciousCandidPragmaticResilientAmbiguousCogentMitigate",
+        "quest": "Today's quest Small steps that keep your dragon flame alive 0 / 3 done 1 Vocabulary challenge 0/5 words 2 Weak words 0/5 today 3 Keep your streak Do one activity",
+        "daily": "Vocabulary challenge 0/5 Veracity Coherent Versatile Articulate Diligent Open each word to unlock the quiz. Quiz locked",
+        "recents": "Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 21h ago +40 XP",
+        "errors": []
+      },
+      "imageStatus": [
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/region_grammar_castle.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_vocab_library.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_speaking_arena.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_whispering_grove.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_world_stage.jpg",
+          "ok": true,
+          "nw": 1200
+        }
+      ],
+      "fonts": {
+        "title": "\"Instrument Sans\", \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "body": "\"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "mono": "\"Red Hat Mono\", \"Nunito Sans\", ui-monospace, SFMono-Regular, Menlo, monospace"
+      },
+      "theme": "light"
+    },
+    "mobile-light-390": {
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "docScrollW": 390,
+      "bodyScrollW": 390,
+      "docClientW": 390,
+      "hasHorizontalOverflow": false,
+      "view": {
+        "x": 0,
+        "y": 56,
+        "w": 390,
+        "h": 788
+      },
+      "inner": {
+        "x": 14,
+        "y": 70,
+        "w": 362,
+        "h": 3203
+      },
+      "home": {
+        "x": 14,
+        "y": 70,
+        "w": 362,
+        "h": 3203
+      },
+      "homeColumns": "minmax(0px, 1fr) 320px",
+      "homeDisplay": "flex",
+      "homeAlign": "stretch",
+      "homeFont": "Manrope, \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "viewScroll": {
+        "scrollH": 3297,
+        "clientH": 788,
+        "canScroll": true
+      },
+      "overflowing": [],
+      "textSample": {
+        "title": "Good evening, Aarav",
+        "sub": "CSE · CSE-A",
+        "heroTitle": "Grammar",
+        "heroBtn": "Continue learning",
+        "paths": [
+          "Current Build 100% · 5/5 modules open",
+          "Listen and read All modules open · 4/4",
+          "Speak All modules open · 4/4",
+          "Together All modules open · 3/3",
+          "Prove All modules open · 2/2"
+        ],
+        "goal": "0% Today's Goal 0 / 3 steps 3 steps left · 0 XP today",
+        "stats": "Streak 3 days Best: 3d Dragon stage 5 2,279 221 XP to Legendary Dragon",
+        "week": "Weekly Activity 259 XP F S S M T W T 3 active days · 259 XP in the last 7 days",
+        "ach": "Achievements View all First Flight Take your first steps as an aspiring Dragon Rider Legendary Dragon Rider Awaken your dragon to Ancient or Legendary status",
+        "words": "Recently mastered 10 NuanceSynthesizeLucidTenaciousCandidPragmaticResilientAmbiguousCogentMitigate",
+        "quest": "Today's quest Small steps that keep your dragon flame alive 0 / 3 done 1 Vocabulary challenge 0/5 words 2 Weak words 0/5 today 3 Keep your streak Do one activity",
+        "daily": "Vocabulary challenge 0/5 Veracity Coherent Versatile Articulate Diligent Open each word to unlock the quiz. Quiz locked",
+        "recents": "Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 21h ago +40 XP",
+        "errors": []
+      },
+      "imageStatus": [
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/region_grammar_castle.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_vocab_library.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_speaking_arena.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_whispering_grove.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_world_stage.jpg",
+          "ok": true,
+          "nw": 1200
+        }
+      ],
+      "fonts": {
+        "title": "\"Instrument Sans\", \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "body": "\"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "mono": "\"Red Hat Mono\", \"Nunito Sans\", ui-monospace, SFMono-Regular, Menlo, monospace"
+      },
+      "theme": "light"
+    },
+    "mobile-dark-390": {
+      "viewport": {
+        "w": 390,
+        "h": 844
+      },
+      "docScrollW": 390,
+      "bodyScrollW": 390,
+      "docClientW": 390,
+      "hasHorizontalOverflow": false,
+      "view": {
+        "x": 0,
+        "y": 56,
+        "w": 390,
+        "h": 788
+      },
+      "inner": {
+        "x": 14,
+        "y": 70,
+        "w": 362,
+        "h": 3203
+      },
+      "home": {
+        "x": 14,
+        "y": 70,
+        "w": 362,
+        "h": 3203
+      },
+      "homeColumns": "minmax(0px, 1fr) 320px",
+      "homeDisplay": "flex",
+      "homeAlign": "stretch",
+      "homeFont": "Manrope, \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+      "viewScroll": {
+        "scrollH": 3297,
+        "clientH": 788,
+        "canScroll": true
+      },
+      "overflowing": [],
+      "textSample": {
+        "title": "Good evening, Aarav",
+        "sub": "CSE · CSE-A",
+        "heroTitle": "Grammar",
+        "heroBtn": "Continue learning",
+        "paths": [
+          "Current Build 100% · 5/5 modules open",
+          "Listen and read All modules open · 4/4",
+          "Speak All modules open · 4/4",
+          "Together All modules open · 3/3",
+          "Prove All modules open · 2/2"
+        ],
+        "goal": "0% Today's Goal 0 / 3 steps 3 steps left · 0 XP today",
+        "stats": "Streak 3 days Best: 3d Dragon stage 5 2,279 221 XP to Legendary Dragon",
+        "week": "Weekly Activity 259 XP F S S M T W T 3 active days · 259 XP in the last 7 days",
+        "ach": "Achievements View all First Flight Take your first steps as an aspiring Dragon Rider Legendary Dragon Rider Awaken your dragon to Ancient or Legendary status",
+        "words": "Recently mastered 10 NuanceSynthesizeLucidTenaciousCandidPragmaticResilientAmbiguousCogentMitigate",
+        "quest": "Today's quest Small steps that keep your dragon flame alive 0 / 3 done 1 Vocabulary challenge 0/5 words 2 Weak words 0/5 today 3 Keep your streak Do one activity",
+        "daily": "Vocabulary challenge 0/5 Veracity Coherent Versatile Articulate Diligent Open each word to unlock the quiz. Quiz locked",
+        "recents": "Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 20h ago +20 XP Learning practice Dragon Academy · 21h ago +40 XP",
+        "errors": []
+      },
+      "imageStatus": [
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/ignis_academy_hero.jpg",
+          "ok": true,
+          "nw": 1376
+        },
+        {
+          "src": "img/stitch/region_grammar_castle.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_vocab_library.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_speaking_arena.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_whispering_grove.jpg",
+          "ok": true,
+          "nw": 1200
+        },
+        {
+          "src": "img/stitch/region_world_stage.jpg",
+          "ok": true,
+          "nw": 1200
+        }
+      ],
+      "fonts": {
+        "title": "\"Instrument Sans\", \"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "body": "\"Nunito Sans\", -apple-system, BlinkMacSystemFont, \"Segoe UI\", sans-serif",
+        "mono": "\"Red Hat Mono\", \"Nunito Sans\", ui-monospace, SFMono-Regular, Menlo, monospace"
+      },
+      "theme": "dark"
+    }
+  },
+  "interactions": {
+    "listMode": {
+      "pressed": "true",
+      "items": 18
+    },
+    "search": {
+      "items": 1,
+      "first": "Grammar"
+    },
+    "searchEmpty": {
+      "empty": "No modules match \"zzzz-no-match\""
+    },
+    "pathRestored": 5,
+    "wordCard": {
+      "word": "Veracity",
+      "hasSpeak": true,
+      "hasLearned": true
+    },
+    "progressNav": {
+      "hash": "#progress",
+      "view": "unknown",
+      "daHomePresent": false
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": []
+}

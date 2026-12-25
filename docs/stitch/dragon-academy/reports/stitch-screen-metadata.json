@@ -1,0 +1,323 @@
+{
+  "project": {
+    "createTime": "2026-12-23T17:54:37.628089Z",
+    "dataBoundary": "CONSUMER_3P",
+    "designTheme": {},
+    "metadata": {
+      "userRole": "OWNER"
+    },
+    "name": "projects/17402599972656584044",
+    "origin": "WEB",
+    "projectType": "DESIGN_V2",
+    "screenInstances": [
+      {
+        "height": 1440,
+        "id": "node_6771385210439864432",
+        "label": "LinGrow AI — Dragon Academy Design System",
+        "sourceAsset": "assets/canvas_node_node_6771385210439864432",
+        "type": "DESIGN_SYSTEM_INSTANCE",
+        "width": 960
+      },
+      {
+        "height": 1151,
+        "id": "node_16650622096551217610",
+        "label": "Student Dashboard — Desktop",
+        "sourceScreen": "projects/17402599972656584044/screens/node_16650622096551217610",
+        "type": "SCREEN_INSTANCE",
+        "width": 1280,
+        "x": 1060
+      },
+      {
+        "height": 1249,
+        "id": "node_3204692573409727786",
+        "label": "Student Dashboard — Mobile",
+        "sourceScreen": "projects/17402599972656584044/screens/node_3204692573409727786",
+        "type": "SCREEN_INSTANCE",
+        "width": 390,
+        "x": 2440
+      },
+      {
+        "height": 1024,
+        "id": "node_2150302321986041643",
+        "label": "Academy Map — Desktop",
+        "sourceScreen": "projects/17402599972656584044/screens/node_2150302321986041643",
+        "type": "SCREEN_INSTANCE",
+        "width": 1280,
+        "x": 2930
+      },
+      {
+        "height": 1256,
+        "id": "node_17294070702940755056",
+        "label": "Academy Map — Mobile",
+        "sourceScreen": "projects/17402599972656584044/screens/node_17294070702940755056",
+        "type": "SCREEN_INSTANCE",
+        "width": 390,
+        "x": 4310
+      },
+      {
+        "height": 1024,
+        "id": "node_9159300174692961862",
+        "label": "Grammar Lesson — Desktop",
+        "sourceScreen": "projects/17402599972656584044/screens/node_9159300174692961862",
+        "type": "SCREEN_INSTANCE",
+        "width": 1280,
+        "x": 1060,
+        "y": 1456
+      },
+      {
+        "height": 884,
+        "id": "node_4240903041529661265",
+        "label": "Grammar Question — Mobile",
+        "sourceScreen": "projects/17402599972656584044/screens/node_4240903041529661265",
+        "type": "SCREEN_INSTANCE",
+        "width": 390,
+        "x": 2440,
+        "y": 1456
+      },
+      {
+        "height": 1024,
+        "id": "node_14479359853283378481",
+        "label": "Speaking Simulator — Desktop",
+        "sourceScreen": "projects/17402599972656584044/screens/node_14479359853283378481",
+        "type": "SCREEN_INSTANCE",
+        "width": 1280,
+        "x": 2930,
+        "y": 1456
+      },
+      {
+        "height": 884,
+        "id": "node_11063666515032909741",
+        "label": "Speaking Simulator — Mobile",
+        "sourceScreen": "projects/17402599972656584044/screens/node_11063666515032909741",
+        "type": "SCREEN_INSTANCE",
+        "width": 390,
+        "x": 4310,
+        "y": 1456
+      }
+    ],
+    "sharingSettings": {
+      "accessType": "RESTRICTED"
+    },
+    "thumbnailScreenshot": {
+      "name": "projects/17402599972656584044/files/14319697135044786451",
+      "note": "Signed download URL intentionally omitted from saved reference metadata."
+    },
+    "title": "LinGrow AI: Dragon Academy",
+    "updateTime": "2026-12-23T18:04:24.080898Z",
+    "visibility": "PRIVATE"
+  },
+  "screensList": {
+    "screens": [
+      {
+        "deviceType": "DESKTOP",
+        "height": "1151",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_16650622096551217610"
+        },
+        "name": "projects/17402599972656584044/screens/node_16650622096551217610",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Student Dashboard — Desktop",
+        "width": "1280"
+      },
+      {
+        "deviceType": "MOBILE",
+        "height": "1249",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_3204692573409727786"
+        },
+        "name": "projects/17402599972656584044/screens/node_3204692573409727786",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Student Dashboard — Mobile",
+        "width": "390"
+      },
+      {
+        "deviceType": "DESKTOP",
+        "height": "1024",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_2150302321986041643"
+        },
+        "name": "projects/17402599972656584044/screens/node_2150302321986041643",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Academy Map — Desktop",
+        "width": "1280"
+      },
+      {
+        "deviceType": "MOBILE",
+        "height": "1256",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_17294070702940755056"
+        },
+        "name": "projects/17402599972656584044/screens/node_17294070702940755056",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Academy Map — Mobile",
+        "width": "390"
+      },
+      {
+        "deviceType": "DESKTOP",
+        "height": "1024",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_9159300174692961862"
+        },
+        "name": "projects/17402599972656584044/screens/node_9159300174692961862",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Grammar Lesson — Desktop",
+        "width": "1280"
+      },
+      {
+        "deviceType": "MOBILE",
+        "height": "884",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_4240903041529661265"
+        },
+        "name": "projects/17402599972656584044/screens/node_4240903041529661265",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Grammar Question — Mobile",
+        "width": "390"
+      },
+      {
+        "deviceType": "DESKTOP",
+        "height": "1024",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_14479359853283378481"
+        },
+        "name": "projects/17402599972656584044/screens/node_14479359853283378481",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Speaking Simulator — Desktop",
+        "width": "1280"
+      },
+      {
+        "deviceType": "MOBILE",
+        "height": "884",
+        "htmlCode": {
+          "mimeType": "text/html",
+          "name": "projects/17402599972656584044/files/node_11063666515032909741"
+        },
+        "name": "projects/17402599972656584044/screens/node_11063666515032909741",
+        "screenType": "DESIGN",
+        "screenshot": {},
+        "title": "Speaking Simulator — Mobile",
+        "width": "390"
+      }
+    ]
+  },
+  "screensGet": {
+    "projects/17402599972656584044/screens/node_16650622096551217610": {
+      "deviceType": "DESKTOP",
+      "height": "1151",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_16650622096551217610"
+      },
+      "name": "projects/17402599972656584044/screens/node_16650622096551217610",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Student Dashboard — Desktop",
+      "width": "1280"
+    },
+    "projects/17402599972656584044/screens/node_3204692573409727786": {
+      "deviceType": "MOBILE",
+      "height": "1249",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_3204692573409727786"
+      },
+      "name": "projects/17402599972656584044/screens/node_3204692573409727786",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Student Dashboard — Mobile",
+      "width": "390"
+    },
+    "projects/17402599972656584044/screens/node_2150302321986041643": {
+      "deviceType": "DESKTOP",
+      "height": "1024",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_2150302321986041643"
+      },
+      "name": "projects/17402599972656584044/screens/node_2150302321986041643",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Academy Map — Desktop",
+      "width": "1280"
+    },
+    "projects/17402599972656584044/screens/node_17294070702940755056": {
+      "deviceType": "MOBILE",
+      "height": "1256",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_17294070702940755056"
+      },
+      "name": "projects/17402599972656584044/screens/node_17294070702940755056",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Academy Map — Mobile",
+      "width": "390"
+    },
+    "projects/17402599972656584044/screens/node_9159300174692961862": {
+      "deviceType": "DESKTOP",
+      "height": "1024",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_9159300174692961862"
+      },
+      "name": "projects/17402599972656584044/screens/node_9159300174692961862",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Grammar Lesson — Desktop",
+      "width": "1280"
+    },
+    "projects/17402599972656584044/screens/node_4240903041529661265": {
+      "deviceType": "MOBILE",
+      "height": "884",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_4240903041529661265"
+      },
+      "name": "projects/17402599972656584044/screens/node_4240903041529661265",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Grammar Question — Mobile",
+      "width": "390"
+    },
+    "projects/17402599972656584044/screens/node_14479359853283378481": {
+      "deviceType": "DESKTOP",
+      "height": "1024",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_14479359853283378481"
+      },
+      "name": "projects/17402599972656584044/screens/node_14479359853283378481",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Speaking Simulator — Desktop",
+      "width": "1280"
+    },
+    "projects/17402599972656584044/screens/node_11063666515032909741": {
+      "deviceType": "MOBILE",
+      "height": "884",
+      "htmlCode": {
+        "mimeType": "text/html",
+        "name": "projects/17402599972656584044/files/node_11063666515032909741"
+      },
+      "name": "projects/17402599972656584044/screens/node_11063666515032909741",
+      "screenType": "DESIGN",
+      "screenshot": {},
+      "title": "Speaking Simulator — Mobile",
+      "width": "390"
+    }
+  }
+}

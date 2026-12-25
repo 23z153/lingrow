@@ -1,0 +1,123 @@
+{
+  "steps": [
+    {
+      "name": "real library renders da-idioms",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real cards loaded",
+      "ok": true,
+      "detail": "cards=24"
+    },
+    {
+      "name": "real header stats present (no fake values asserted)",
+      "ok": true,
+      "detail": "0 | mastered | 24 | expressions"
+    },
+    {
+      "name": "search filter applies locally",
+      "ok": true,
+      "detail": "cardsAfterNoMatch=0"
+    },
+    {
+      "name": "real Stage 1 Discover renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tracker tab semantics present",
+      "ok": true,
+      "detail": "{\"tab\": \"grove-tab-1/true\", \"panel\": \"grove-stage-panel/grove-tab-1\"}"
+    },
+    {
+      "name": "tracker ArrowRight moves to Stage 2 tab",
+      "ok": true,
+      "detail": "selected=grove-tab-2"
+    },
+    {
+      "name": "[mocked] Stage2 single-flight exactly 1 request",
+      "ok": true,
+      "detail": "stage2=1"
+    },
+    {
+      "name": "[mocked] Stage2 result renders",
+      "ok": true,
+      "detail": "\u2190 Grove | IDIOM | LEVEL 4 | WORKPLACE & CORPORATE | Learning | Conversation practice | \u2713 | Discover | 2 | Understand | 3 | Use | 4 | Master | STAGE "
+    },
+    {
+      "name": "[mocked] Stage3 single-flight exactly 1 request",
+      "ok": true,
+      "detail": "stage3=1"
+    },
+    {
+      "name": "[mocked] Review single-flight exactly 1 request, xpEarned=0 path",
+      "ok": true,
+      "detail": "review=1"
+    },
+    {
+      "name": "[mocked] library error state with Try again",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "load race: delayed idioms load does not overwrite listening",
+      "ok": true,
+      "detail": "stale=False dest=True"
+    },
+    {
+      "name": "library 1440 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "library 1440 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "library 768 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "library 768 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "library 390 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "library 390 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "reduced motion respected on cards",
+      "ok": true,
+      "detail": "{\"reduced\": true, \"cardDur\": \"1e-05s\"}"
+    },
+    {
+      "name": "keyboard focus sample visible",
+      "ok": true,
+      "detail": "{\"tag\": \"BUTTON\", \"text\": \"Idioms\", \"outline\": \"solid\", \"shadow\": true}"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0 []"
+    }
+  ],
+  "page_errors": [],
+  "notes": [
+    "Stage2/3/review submits MOCKED (intercepted); no real submissions. Library/details GETs real in contexts without mocks."
+  ],
+  "counts": {
+    "stage2": 1,
+    "stage3": 1,
+    "review": 1
+  }
+}

@@ -1,0 +1,137 @@
+{
+  "steps": [
+    {
+      "name": "real vocabulary renders da-vocabulary",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real flashcard/stepper renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "flashcard focusable with visible focus",
+      "ok": true,
+      "detail": "{\"tag\": \"DIV\", \"outline\": \"solid\", \"shadow\": false, \"tabindex\": \"0\", \"role\": \"button\"}"
+    },
+    {
+      "name": "keyboard Enter flips flashcard",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "listen button responds (TTS invoked)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "auto-advance countdown modal appears at deck end",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "countdown race: stale auto-advance does not overwrite listening",
+      "ok": true,
+      "detail": "staleVocab=False listening=True"
+    },
+    {
+      "name": "[mocked] quiz questions render in Step 2",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] MCQ single-flight: exactly 1 request on triple-click",
+      "ok": true,
+      "detail": "mcq=1"
+    },
+    {
+      "name": "[mocked] MCQ feedback renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] second MCQ answered (total mocked mcq=2)",
+      "ok": true,
+      "detail": "mcq=2"
+    },
+    {
+      "name": "[mocked] Step 3 spoken card renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] spoken single-flight: exactly 1 spoken request",
+      "ok": true,
+      "detail": "spoken=1"
+    },
+    {
+      "name": "[mocked] spoken result renders",
+      "ok": true,
+      "detail": "\u2714 PASSED! (SCORE: 90/100, +15 XP) | Mocked spoken feedback."
+    },
+    {
+      "name": "[mocked] summary renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] restart returns to Step 1 flashcards",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "load race: delayed vocabulary load does not overwrite listening",
+      "ok": true,
+      "detail": "stale=False dest=True"
+    },
+    {
+      "name": "vocab 1440 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "vocab 1440 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "vocab 768 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "vocab 768 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "vocab 390 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "vocab 390 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "reduced motion: flip transition suppressed",
+      "ok": true,
+      "detail": "reduced=True dur=1e-05s"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0 []"
+    }
+  ],
+  "page_errors": [],
+  "notes": [
+    "Quiz/assessment/spoken submissions are MOCKED (intercepted); no real XP-awarding submission performed. Catalogue/loads are real read-only GETs."
+  ],
+  "counts": {
+    "mcq": 2,
+    "spoken": 1
+  }
+}

@@ -1,0 +1,4 @@
+﻿Phase 13 preflight baseline
+branch: ui-redesign/dragon-map-shell
+HEAD: 16d6a922648cee2d8e1eaebb0df7be50e80e0da2
+created during read-only preflight (no source changes)

@@ -1,0 +1,161 @@
+﻿{
+    "generatedAt":  "2026-12-24T18:54:36.8044944+05:30",
+    "branch":  "ui-redesign/dragon-map-shell",
+    "head":  "16d6a922648cee2d8e1eaebb0df7be50e80e0da2",
+    "backupTag":  "16d6a922648cee2d8e1eaebb0df7be50e80e0da2",
+    "backups":  [
+                    {
+                        "source":  "frontend/js/views-dragon-academy.js",
+                        "backup":  "docs\\stitch\\dragon-academy\\verification\\phase-2\\backups\\views-dragon-academy.js.20261224-185436.bak",
+                        "bytes":  119170,
+                        "sha256":  "C9149A910F69434B6795EAD4204FAAD884A7A69C7E11A5DEEA336319C5D91355",
+                        "backupSha256":  "C9149A910F69434B6795EAD4204FAAD884A7A69C7E11A5DEEA336319C5D91355"
+                    },
+                    {
+                        "source":  "frontend/css/dragon-stitch.css",
+                        "backup":  "docs\\stitch\\dragon-academy\\verification\\phase-2\\backups\\dragon-stitch.css.20261224-185436.bak",
+                        "bytes":  43939,
+                        "sha256":  "971732E5A065B475F18C4D20047B48823A0CB4C45D45B07FEE72BCBA47618B31",
+                        "backupSha256":  "971732E5A065B475F18C4D20047B48823A0CB4C45D45B07FEE72BCBA47618B31"
+                    }
+                ],
+    "protectedFiles":  [
+                           {
+                               "path":  "frontend/js/map-home.js",
+                               "bytes":  59153,
+                               "sha256":  "F12946772A0B0233BF5F6D2A3C3ABF975B737E7E3593682B73D235F9B7C0B645"
+                           },
+                           {
+                               "path":  "frontend/index.html",
+                               "bytes":  7589,
+                               "sha256":  "C654900BB441843DE72F4E5485FD82F0D41E1EB6317B2DB86611020B44741334"
+                           }
+                       ],
+    "phase1VerificationFiles":  [
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/browser-verification.json",
+                                        "bytes":  18502,
+                                        "sha256":  "EAF6B2D879E5C9D3831CA26CAAB8951C37D0ABA3913F0D9705B8ED6B3F17681D"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-beginner-1440-locked.png",
+                                        "bytes":  518506,
+                                        "sha256":  "EE3C4B24903A2544F00597B6D2063459073930345456AEC81DB1D38AB389BC31"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-beginner-1440-locked-sheet.png",
+                                        "bytes":  390928,
+                                        "sha256":  "D60416AC81821C475BD4EF4215E00B7AFA0DA4344698C454436ECC7A0B258815"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-beginner-390-locked.png",
+                                        "bytes":  89882,
+                                        "sha256":  "58F50044C2924F1A13C4FD1511D0AC209DB89C354CB04D0F4FB989322C3DB902"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-desktop-1440-dark.png",
+                                        "bytes":  519135,
+                                        "sha256":  "C880BEDC6415BF926EC8338CDD8277C95E901B67C47779AB9B4D7622496D80E3"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-desktop-1440-dark-viewport.png",
+                                        "bytes":  518919,
+                                        "sha256":  "F5602FFB0921EB0767CF9256ABE8C2F9312B41059EF2AB7FC18B833387CC0B1C"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-desktop-1440-light.png",
+                                        "bytes":  519120,
+                                        "sha256":  "AF2674EEF0D51662A66721E0A6562FC47706DD405ADE5D59F778BA08F5DF086E"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-desktop-1440-light-bottom.png",
+                                        "bytes":  151360,
+                                        "sha256":  "062B211BB700CD4E918F66793F286E415221AA2FE0DAC90D40594D843A4DE012"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-desktop-1440-light-mid.png",
+                                        "bytes":  152447,
+                                        "sha256":  "30258968A9E722353643DA504284EA1F447A76751A04510CD682FE10A3A0FCB8"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-desktop-1440-light-viewport.png",
+                                        "bytes":  519120,
+                                        "sha256":  "AF2674EEF0D51662A66721E0A6562FC47706DD405ADE5D59F778BA08F5DF086E"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-mobile-390-dark.png",
+                                        "bytes":  90490,
+                                        "sha256":  "6EEF5951AC7F72D075EA31BF011F985C17A430538188BA4B012E2590308EACA4"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-mobile-390-light.png",
+                                        "bytes":  90565,
+                                        "sha256":  "D27C97414B3DCF993DA196EF42D564C74343376A2B83811EC69D5EBFFF959FA8"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-mobile-390-light-lower.png",
+                                        "bytes":  70684,
+                                        "sha256":  "CC7A77BB2A18EBAC7A6BD315856A7A39A96B671A55C5DA79B58625EC2FAE3259"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-mobile-390-light-mid.png",
+                                        "bytes":  90675,
+                                        "sha256":  "8FA23D3EA57471E7F7495FB3D9D9A440FA9E30E587E25EB0896F93222164077D"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-mobile-390-light-viewport.png",
+                                        "bytes":  90499,
+                                        "sha256":  "F02C9FCCDEFC13395A7CD0F231D9B31DB3EF9B6F3FC75FF199C352C70526107C"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-state-empty-1440.png",
+                                        "bytes":  507203,
+                                        "sha256":  "ED5A46AC9CFF5DDE1B8658395DDE497A80A3E0C1CA887354354527934F1398BB"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-state-error-1440.png",
+                                        "bytes":  475147,
+                                        "sha256":  "E97B6064BFA3264E454CB80FFB94844C2DC5BB219DCF72BBED1D1FD558612AF7"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-state-loading-1440.png",
+                                        "bytes":  478823,
+                                        "sha256":  "9504CC1AC4E9868D13C5E6986EE5422EAC3783CC3CCDDC3CA8470D92DF2D6F00"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-tablet-768-light.png",
+                                        "bytes":  117966,
+                                        "sha256":  "2D698966C26194D3871F293E4571726CF9D4E27247E83F098DD9DC699F146011"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-tablet-768-light-mid.png",
+                                        "bytes":  116123,
+                                        "sha256":  "9082DFC0D9E898B4809FB316A7F426441B82EB99DA0F5F80746B7663893D0AF3"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/home-tablet-768-light-viewport.png",
+                                        "bytes":  117966,
+                                        "sha256":  "2D698966C26194D3871F293E4571726CF9D4E27247E83F098DD9DC699F146011"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/progress-nav-1440.png",
+                                        "bytes":  758143,
+                                        "sha256":  "7CCFDB78BA0A57B8CD5F2340CA26CA207D384975A9A818F341CEA413F6724EEF"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/reference-desktop-1440.png",
+                                        "bytes":  501796,
+                                        "sha256":  "AB9A4897397E772790555CAE2761149BF60490843876A9BE9E5AAFC39253EFBC"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/reference-mobile-390.png",
+                                        "bytes":  84442,
+                                        "sha256":  "AC60EE8FAB33817915492EFE316141705B4B7495049FD5C3A15EF9B9FD56593D"
+                                    },
+                                    {
+                                        "path":  "docs/stitch/dragon-academy/verification/state-verification.json",
+                                        "bytes":  3319,
+                                        "sha256":  "9069A9599CFA1A3E29187067FCF4CF9DE2B47EA8E96D9A626DE25B66D282859B"
+                                    }
+                                ]
+}

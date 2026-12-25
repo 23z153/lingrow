@@ -212,7 +212,7 @@ const SpeechInput = {
       try {
         const pcm16 = downsampleTo16kInt16(chunks, sampleRate);
         if (pcm16.length >= 3200) {
-          const res = await Api.transcribeAudio(pcm16.buffer);
+          const res = await Api.transcribeAudio(pcm16.buffer, { preview: true });
           if (!stopped && sessionId === this._sessionId && res && res.text) {
             this.accumulatedFinal = res.text;
             onResult && onResult({ final: res.text, interim: '' });
@@ -234,10 +234,14 @@ const SpeechInput = {
       releaseAudioHardware();
 
       let finalText = (this.accumulatedFinal || '').trim();
+      this.lastSpeechMetrics = null;
       try {
         const pcm16 = downsampleTo16kInt16(chunks, sampleRate);
         if (pcm16.length >= 1600) {
-          const res = await Api.transcribeAudio(pcm16.buffer);
+          const res = await Api.transcribeAudio(pcm16.buffer, { preview: false });
+          if (res && res.speechMetrics) {
+            this.lastSpeechMetrics = res.speechMetrics;
+          }
           if (res && typeof res.text === 'string' && res.text.trim()) {
             finalText = res.text.trim();
             this.accumulatedFinal = finalText;
@@ -276,6 +280,7 @@ const SpeechInput = {
     }
 
     // Cancel any previous session cleanly before starting a new one
+    this.lastSpeechMetrics = null;
     this._clearRestartTimer();
     this._disposeRecognizer();
     this._cleanupLocalRecorder();

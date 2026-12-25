@@ -1,0 +1,969 @@
+{
+  "phase": 14,
+  "feature": "Speaking Volcano / Read Aloud",
+  "generatedAt": "2026-12-25T10:47:23.191Z",
+  "base": "http://127.0.0.1:5000",
+  "mode": "mocked Playwright — all /api/practice/passages*, /api/practice/attempts*, /api/weakwords/bulk intercepted; no real grading or passage fetches",
+  "summary": {
+    "total": 25,
+    "passed": 25,
+    "failedCount": 0,
+    "failed": [],
+    "notTested": []
+  },
+  "scenarios": [
+    {
+      "scenario": "loading-skeleton",
+      "status": "PASS",
+      "ok": true,
+      "detail": "skeleton + aria-busy + live loading announcement verified",
+      "extra": {
+        "screenshots": [
+          "loading-1440-light-mocked.png"
+        ]
+      }
+    },
+    {
+      "scenario": "safe-catalogue",
+      "status": "PASS",
+      "ok": true,
+      "detail": "3 real fixture cards, safe missing metadata, single root after duplicate init (cache reused)",
+      "extra": {
+        "titles": [
+          "The Lantern Keeper",
+          "Untitled passage",
+          "Empty Draft"
+        ],
+        "countLabel": "3 passages available",
+        "passagesRequests": 1
+      }
+    },
+    {
+      "scenario": "empty-state",
+      "status": "PASS",
+      "ok": true,
+      "detail": "genuine empty state, no fallback passages, refresh uses refresh=1",
+      "extra": {
+        "screenshots": [
+          "empty-1440-light-mocked.png"
+        ]
+      }
+    },
+    {
+      "scenario": "load-error-retry",
+      "status": "PASS",
+      "ok": true,
+      "detail": "error card + retry loaded real fixture; focus restored",
+      "extra": {
+        "screenshots": [
+          "error-1440-light-mocked.png"
+        ]
+      }
+    },
+    {
+      "scenario": "passage-selection",
+      "status": "PASS",
+      "ok": true,
+      "detail": "mouse + Enter + Space selection, metadata fallback, blank text note, boundaries",
+      "extra": {
+        "screenshots": [
+          "reading-1440-light-mocked.png"
+        ]
+      }
+    },
+    {
+      "scenario": "prev-next",
+      "status": "PASS",
+      "ok": true,
+      "detail": "prev/next boundaries, real positions, title focus, live announcements",
+      "extra": {
+        "positions": [
+          "1 of 3",
+          "2 of 3",
+          "3 of 3"
+        ]
+      }
+    },
+    {
+      "scenario": "narration-toggle",
+      "status": "PASS",
+      "ok": true,
+      "detail": "Listen/Stop toggle, aria-pressed, real passage text, natural onEnd reset (mock TTS)",
+      "extra": {
+        "stopCalls": 1
+      }
+    },
+    {
+      "scenario": "passage-change-cancels-narration",
+      "status": "PASS",
+      "ok": true,
+      "detail": "narration stopped on passage next/prev and navigation",
+      "extra": {
+        "speaking": false,
+        "stops": 5,
+        "speaks": 3
+      }
+    },
+    {
+      "scenario": "recording-states",
+      "status": "PASS",
+      "ok": true,
+      "detail": "idle -> recording -> processing -> result states, interim transcript, one start",
+      "extra": {
+        "payload": {
+          "passageId": "p1",
+          "transcript": "The lantern glowed across the quiet harbor",
+          "seconds": 1
+        },
+        "screenshots": [
+          "recording-1440-light-mocked.png"
+        ]
+      }
+    },
+    {
+      "scenario": "mic-permission-failure",
+      "status": "PASS",
+      "ok": true,
+      "detail": "denied state via real MicUI getUserMedia rejection, recovery + nav cancel",
+      "extra": {
+        "mediaPatched": true,
+        "state": "denied"
+      }
+    },
+    {
+      "scenario": "grading-success",
+      "status": "PASS",
+      "ok": true,
+      "detail": "exact payload, server scores/XP, weak words on success, result focus/live",
+      "extra": {
+        "payload": {
+          "passageId": "p1",
+          "transcript": "The lantern glowed across the quiet harbor",
+          "seconds": 1
+        },
+        "weakwords": {
+          "words": [
+            "lantern",
+            "glowed"
+          ],
+          "source": "read-aloud"
+        },
+        "xpCalls": [
+          17
+        ]
+      }
+    },
+    {
+      "scenario": "grading-failure-retry",
+      "status": "PASS",
+      "ok": true,
+      "detail": "failure restores retry; retry sends same payload; side effects only on success",
+      "extra": {
+        "payload": {
+          "passageId": "p1",
+          "transcript": "The lantern glowed across the quiet harbor",
+          "seconds": 1
+        },
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": "double-click-guard",
+      "status": "PASS",
+      "ok": true,
+      "detail": "rapid double/duplicate retry clicks collapse to one request",
+      "extra": {
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": "enter-duplicate-guard",
+      "status": "PASS",
+      "ok": true,
+      "detail": "focused retry + repeated Enter collapses to one request",
+      "extra": {
+        "attempts": 2
+      }
+    },
+    {
+      "scenario": "single-flight-pending",
+      "status": "PASS",
+      "ok": true,
+      "detail": "duplicate onEnd + forced duplicate events yield one POST; controls disabled/restored",
+      "extra": {
+        "attempts": 1
+      }
+    },
+    {
+      "scenario": "honest-server-xp",
+      "status": "PASS",
+      "ok": true,
+      "detail": "only server xpGain 37 displayed and mirrored; progression ignored",
+      "extra": {
+        "xpCalls": [
+          37
+        ]
+      }
+    },
+    {
+      "scenario": "zero-xp-response",
+      "status": "PASS",
+      "ok": true,
+      "detail": "0 XP displayed, no addStudentXP call, truthful announcement",
+      "extra": {
+        "chips": [
+          "Accuracy 70%",
+          "Fluency 68%",
+          "108 wpm",
+          "0 XP"
+        ],
+        "xpCalls": []
+      }
+    },
+    {
+      "scenario": "missing-optional-xp",
+      "status": "PASS",
+      "ok": true,
+      "detail": "omitted xpGain renders result with no XP chip or XP side effects",
+      "extra": {
+        "xpChipCount": 0,
+        "live": "Reading scored. Strong reading."
+      }
+    },
+    {
+      "scenario": "navigation-during-async-load",
+      "status": "PASS",
+      "ok": true,
+      "detail": "late passages response ignored after navigation to Speak",
+      "extra": {
+        "view": "speak"
+      }
+    },
+    {
+      "scenario": "navigation-during-grading",
+      "status": "PASS",
+      "ok": true,
+      "detail": "late grading response ignored after navigation; no XP/weak words/result",
+      "extra": {
+        "attempts": 1
+      }
+    },
+    {
+      "scenario": "focus-live-announcements",
+      "status": "PASS",
+      "ok": true,
+      "detail": "live region attrs/announcements, focus restoration, labels, focus-visible ring, keyboard selection",
+      "extra": {
+        "focusRing": {
+          "activeId": "da-readaloud-refresh",
+          "focusVisible": true,
+          "outlineStyle": "solid",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(56, 189, 248)",
+          "outlineOffset": "3px"
+        },
+        "liveText": "Passage 1 of 3: The Lantern Keeper."
+      }
+    },
+    {
+      "scenario": "reduced-motion",
+      "status": "PASS",
+      "ok": true,
+      "detail": "prefers-reduced-motion honored (no skeleton animation, auto scroll, collapsed transitions)",
+      "extra": {
+        "screenshots": [
+          "reduced-motion-1440-light-mocked.png"
+        ]
+      }
+    },
+    {
+      "scenario": "responsive-theme-matrix",
+      "status": "PASS",
+      "ok": true,
+      "detail": "6 light/dark viewport combos pass overflow, fonts, icon fill, distinct dark surfaces",
+      "extra": {
+        "combos": [
+          {
+            "width": 1440,
+            "height": 900,
+            "theme": "light",
+            "libShot": "matrix-1440-light-mocked.png",
+            "readingShot": null,
+            "cardBg": "rgb(255, 255, 255)",
+            "overflowOk": true
+          },
+          {
+            "width": 1440,
+            "height": 900,
+            "theme": "dark",
+            "libShot": "matrix-1440-dark-mocked.png",
+            "readingShot": null,
+            "cardBg": "rgb(21, 31, 50)",
+            "overflowOk": true
+          },
+          {
+            "width": 768,
+            "height": 1024,
+            "theme": "light",
+            "libShot": "matrix-768-light-mocked.png",
+            "readingShot": null,
+            "cardBg": "rgb(255, 255, 255)",
+            "overflowOk": true
+          },
+          {
+            "width": 768,
+            "height": 1024,
+            "theme": "dark",
+            "libShot": "matrix-768-dark-mocked.png",
+            "readingShot": null,
+            "cardBg": "rgb(21, 31, 50)",
+            "overflowOk": true
+          },
+          {
+            "width": 390,
+            "height": 844,
+            "theme": "light",
+            "libShot": "library-390-light-mocked.png",
+            "readingShot": "reading-390-light-mocked.png",
+            "cardBg": "rgb(255, 255, 255)",
+            "overflowOk": true
+          },
+          {
+            "width": 390,
+            "height": 844,
+            "theme": "dark",
+            "libShot": "library-390-dark-mocked.png",
+            "readingShot": "reading-390-dark-mocked.png",
+            "cardBg": "rgb(21, 31, 50)",
+            "overflowOk": true
+          }
+        ],
+        "bgs": {
+          "light": {
+            "cardBg": "rgb(255, 255, 255)",
+            "rootColor": "rgb(16, 23, 42)"
+          },
+          "dark": {
+            "cardBg": "rgb(21, 31, 50)",
+            "rootColor": "rgb(244, 247, 251)"
+          }
+        }
+      }
+    },
+    {
+      "scenario": "recording-cancel-on-navigation",
+      "status": "PASS",
+      "ok": true,
+      "detail": "navigation disposes listeners/wrapper, stops speech recognition/waveform, ignores late onEnd",
+      "extra": {
+        "setViewRestored": true,
+        "cleanupNull": true
+      }
+    },
+    {
+      "scenario": "console-page-error-audit",
+      "status": "PASS",
+      "ok": true,
+      "detail": "29 sessions audited, 0 unexpected console errors, 4 expected mocked HTTP failure log(s), 0 page errors, 0 failed requests",
+      "extra": {
+        "sessions": 29,
+        "consoleErrors": 0,
+        "expectedConsoleErrors": 4,
+        "pageErrors": 0,
+        "failedRequests": 0
+      }
+    }
+  ],
+  "screenshots": [
+    "empty-1440-light-mocked.png",
+    "error-1440-light-mocked.png",
+    "grading-failure-1440-light-mocked.png",
+    "library-1440-light-mocked.png",
+    "library-390-dark-mocked.png",
+    "library-390-light-mocked.png",
+    "loading-1440-light-mocked.png",
+    "matrix-1440-dark-mocked.png",
+    "matrix-1440-light-mocked.png",
+    "matrix-768-dark-mocked.png",
+    "matrix-768-light-mocked.png",
+    "reading-1440-light-mocked.png",
+    "reading-390-dark-mocked.png",
+    "reading-390-light-mocked.png",
+    "recording-1440-light-mocked.png",
+    "reduced-motion-1440-light-mocked.png",
+    "result-1440-light-mocked.png"
+  ],
+  "audits": [
+    {
+      "scenario": "loading-skeleton",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "safe-catalogue",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "empty-state",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 2,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "load-error-retry",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "url": "http://127.0.0.1:5000/api/practice/passages"
+        }
+      ],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 2,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "passage-selection",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "prev-next",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "narration-toggle",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "passage-change-cancels-narration",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "recording-states",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 1,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "mic-permission-failure",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "grading-success",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 1,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "grading-failure-retry",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+          "url": "http://127.0.0.1:5000/api/practice/attempts"
+        }
+      ],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 2,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "double-click-guard",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+          "url": "http://127.0.0.1:5000/api/practice/attempts"
+        }
+      ],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 2,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "enter-duplicate-guard",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 500 (Internal Server Error)",
+          "url": "http://127.0.0.1:5000/api/practice/attempts"
+        }
+      ],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 2,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "single-flight-pending",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 1,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "honest-server-xp",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 1,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "zero-xp-response",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 1,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "missing-optional-xp",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 1,
+        "weakwords": 1,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "navigation-during-async-load",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "navigation-during-grading",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 1,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "focus-live-announcements",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "reduced-motion",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "matrix-1440-light",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "matrix-1440-dark",
+      "theme": "dark",
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "matrix-768-light",
+      "theme": "light",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "matrix-768-dark",
+      "theme": "dark",
+      "viewport": {
+        "width": 768,
+        "height": 1024
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "matrix-390-light",
+      "theme": "light",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "matrix-390-dark",
+      "theme": "dark",
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    },
+    {
+      "scenario": "recording-cancel-on-navigation",
+      "theme": "light",
+      "viewport": {
+        "width": 1440,
+        "height": 1000
+      },
+      "consoleErrors": [],
+      "expectedConsoleErrors": [],
+      "pageErrors": [],
+      "requestFailures": [],
+      "requestCounts": {
+        "passages": 1,
+        "attempts": 0,
+        "weakwords": 0,
+        "attemptsMe": 0,
+        "otherPractice": 0
+      }
+    }
+  ]
+}

@@ -178,17 +178,18 @@ const Api = {
   },
   submitReadAloud(payload) { this.invalidateCache('practice'); this.invalidateCache('progress'); return this.post('/practice/attempts', payload); },
   myReadAloudAttempts() { return this.getCached('/practice/attempts/me', 30000); },
-  async transcribeAudio(pcm16Buffer) {
+  async transcribeAudio(pcm16Buffer, opts = {}) {
     if (!this.token && typeof localStorage !== 'undefined') {
       this.token = localStorage.getItem('lingrow_token') || null;
     }
     if (!this.token) {
       await this._refreshAccessToken();
     }
+    const qs = opts && opts.preview ? '?mode=preview' : '';
     const send = async () => {
       const headers = { 'Content-Type': 'application/octet-stream' };
       if (this.token) headers.Authorization = `Bearer ${this.token}`;
-      return fetch(`${API_BASE}/api/practice/transcribe`, {
+      return fetch(`${API_BASE}/api/practice/transcribe${qs}`, {
         method: 'POST',
         headers,
         credentials: 'include',
@@ -279,6 +280,25 @@ const Api = {
   debateHistory() { return this.get('/debate/history'); },
   startDebateRebuttal(openingAttemptId) { return this.post('/debate/rebuttal/start', { openingAttemptId }); },
   submitDebateRebuttal(payload) { return this.post('/debate/rebuttal/submit', payload); },
+  submitDebateClosing(payload) { this.invalidateCache('progress'); return this.post('/debate/rebuttal/closing', payload); },
+  joinLiveDebateQueue(payload) { return this.post('/debate/live/queue', payload); },
+  liveDebateQueueStatus() { return this.get('/debate/live/queue/status'); },
+  leaveLiveDebateQueue() { return this.post('/debate/live/queue/leave', {}); },
+  myLiveDebateMatches() { return this.get('/debate/live/matches/me'); },
+  getLiveDebateMatch(id, sinceSignalId = 0) {
+    const q = sinceSignalId ? `?sinceSignalId=${encodeURIComponent(sinceSignalId)}` : '';
+    return this.get(`/debate/live/matches/${id}${q}`);
+  },
+  sendLiveDebateSignal(id, type, payload) {
+    return this.post(`/debate/live/matches/${id}/signal`, { type, payload });
+  },
+  submitLiveDebateTurn(id, payload) {
+    return this.post(`/debate/live/matches/${id}/turn`, payload);
+  },
+  endLiveDebateMatch(id) {
+    this.invalidateCache('progress');
+    return this.post(`/debate/live/matches/${id}/end`, {});
+  },
 
   // story
   storyPrompts() { return this.get('/story/prompts'); },
@@ -294,10 +314,20 @@ const Api = {
   completeLessonSection(lessonId, index) { return this.post(`/lessons/${lessonId}/sections/${index}/complete`); },
 
   // peer
-  joinPeerQueue(topic) { return this.post('/peer/queue', { topic }); },
+  joinPeerQueue(topic, mode = 'human') { return this.post('/peer/queue', { topic, mode }); },
+  peerQueueStatus() { return this.get('/peer/queue/status'); },
   leavePeerQueue() { return this.post('/peer/queue/leave'); },
-  endPeerSession(id) { return this.post(`/peer/sessions/${id}/end`); },
-  ratePeerSession(id, score, comment) { return this.post(`/peer/sessions/${id}/rate`, { score, comment }); },
+  switchPeerQueueToAi(topic) { return this.post('/peer/queue/switch-ai', { topic }); },
+  getPeerSession(id, sinceSignalId = null) {
+    const qs = sinceSignalId ? `?sinceSignalId=${encodeURIComponent(sinceSignalId)}` : '';
+    return this.get(`/peer/sessions/${encodeURIComponent(id)}${qs}`);
+  },
+  sendPeerSignal(id, type, payload = null) {
+    return this.post(`/peer/sessions/${encodeURIComponent(id)}/signal`, { type, payload });
+  },
+  submitPeerTurn(id, payload) { return this.post(`/peer/sessions/${encodeURIComponent(id)}/turn`, payload); },
+  endPeerSession(id) { this.invalidateCache('progress'); return this.post(`/peer/sessions/${encodeURIComponent(id)}/end`); },
+  ratePeerSession(id, score, comment) { return this.post(`/peer/sessions/${encodeURIComponent(id)}/rate`, { score, comment }); },
   myPeerSessions() { return this.get('/peer/sessions/me'); },
 
   // tutor
@@ -586,9 +616,9 @@ const Api = {
 
   // Interest Onboarding & Profile Taxonomy
   getInterestTaxonomy() { return this.get('/profile/interests/taxonomy'); },
-  saveInterests(payload) { this.invalidateCache('progress'); this.invalidateCache('practice'); return this.put('/profile/interests', payload); },
+  saveInterests(payload) { this.invalidateCache('progress'); this.invalidateCache('practice'); this.invalidateCache('reading'); return this.put('/profile/interests', payload); },
   mapInterestFreeText(freeText) { return this.post('/profile/interests/map-freetext', { freeText }); },
-  addTaxonomyInterest(payload) { return this.post('/profile/interests/taxonomy', payload); },
+  addTaxonomyInterest(payload) { this.invalidateCache('profile'); this.invalidateCache('reading'); return this.post('/profile/interests/taxonomy', payload); },
 
   // Scholar's Citadel — Personalized Reading Comprehension
   readingFeed(params = {}) {
@@ -599,21 +629,28 @@ const Api = {
     if (params.lastInterestKey) qs.set('lastInterestKey', params.lastInterestKey);
     if (params.tier) qs.set('tier', params.tier);
     const query = qs.toString() ? `?${qs.toString()}` : '';
-    return this.get(`/reading/feed${query}`);
+    if (params.refresh) {
+      this.invalidateCache('reading/feed');
+      return this.get(`/reading/feed${query}`);
+    }
+    return this.getCached(`/reading/feed${query}`, 120000);
   },
-  readingPassage(id) { return this.get(`/reading/passages/${encodeURIComponent(id)}`); },
+  readingPassage(id) { return this.getCached(`/reading/passages/${encodeURIComponent(id)}`, 300000); },
   readingStart(id) { return this.post(`/reading/passages/${encodeURIComponent(id)}/start`, {}); },
   readingAbandon(id, attemptId) {
     return this.post(`/reading/passages/${encodeURIComponent(id)}/abandon`, { attemptId: attemptId || null });
   },
   readingSubmit(id, payload) {
     this.invalidateCache('progress');
+    this.invalidateCache('reading/feed');
+    this.invalidateCache('reading/history');
+    this.invalidateCache('reading/progress');
     return this.post(`/reading/passages/${encodeURIComponent(id)}/submit`, payload);
   },
   readingFlag(id, reason) { return this.post(`/reading/passages/${encodeURIComponent(id)}/flag`, { reason }); },
   readingFeedback(attemptId, thumb) { return this.post(`/reading/attempts/${encodeURIComponent(attemptId)}/feedback`, { thumb }); },
-  readingHistory(limit = 20) { return this.get(`/reading/history?limit=${limit}`); },
-  readingProgress() { return this.get('/reading/progress'); },
+  readingHistory(limit = 20) { return this.getCached(`/reading/history?limit=${limit}`, 60000); },
+  readingProgress() { return this.getCached('/reading/progress', 60000); },
   readingWordLookup(word, passageId, attemptId) {
     const qs = new URLSearchParams();
     if (passageId) qs.set('passageId', passageId);

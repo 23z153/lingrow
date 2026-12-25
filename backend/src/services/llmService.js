@@ -75,10 +75,37 @@ function generatePhoneticTip(word) {
 }
 
 /* ------------------------------ pronunciation, sentence formation & accent ----------------------------- */
-async function scorePronunciation({ referenceText, transcript, seconds }) {
+function sanitizeSpeechMetrics(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const num = (v, min = 0, max = 10000) => {
+    const n = Number(v);
+    if (!Number.isFinite(n)) return 0;
+    return Math.min(max, Math.max(min, n));
+  };
+  const activeSpeechSeconds = num(raw.activeSpeechSeconds, 0, 3600);
+  const audioSeconds = num(raw.audioSeconds, 0, 3600);
+  if (activeSpeechSeconds <= 0 && audioSeconds <= 0 && !raw.pauseCount && !raw.articulationWpm) {
+    return null;
+  }
+  return {
+    engine: String(raw.engine || 'whisper-local').slice(0, 40),
+    model: String(raw.model || '').slice(0, 80),
+    audioSeconds: Number(audioSeconds.toFixed(2)),
+    activeSpeechSeconds: Number(activeSpeechSeconds.toFixed(2)),
+    pauseCount: Math.round(num(raw.pauseCount, 0, 500)),
+    longPauseCount: Math.round(num(raw.longPauseCount, 0, 200)),
+    avgPauseSeconds: Number(num(raw.avgPauseSeconds, 0, 60).toFixed(2)),
+    maxPauseSeconds: Number(num(raw.maxPauseSeconds, 0, 60).toFixed(2)),
+    silenceRatio: Number(num(raw.silenceRatio, 0, 1).toFixed(2)),
+    articulationWpm: Math.round(num(raw.articulationWpm, 0, 350)),
+  };
+}
+
+async function scorePronunciation({ referenceText, transcript, seconds, speechMetrics = null }) {
   const wordScores = diffWords(referenceText, transcript);
   const accuracy = heuristicAccuracy(wordScores);
   const pronunciationScore = accuracy;
+  const cleanMetrics = sanitizeSpeechMetrics(speechMetrics);
 
   const refCleanWords = referenceText.toLowerCase().replace(/[^a-z0-9' ]/g, '').split(/\s+/).filter(Boolean);
   const spokeCleanWords = transcript.toLowerCase().replace(/[^a-z0-9' ]/g, '').split(/\s+/).filter(Boolean);
@@ -95,11 +122,31 @@ async function scorePronunciation({ referenceText, transcript, seconds }) {
   }
 
   const wpm = seconds > 0 ? Math.round((spokeCleanWords.length / seconds) * 60) : 0;
-  const paceScore = wpm === 0 ? 50 : clamp01to100(100 - Math.abs(130 - wpm) * 0.8);
-  const fluency = Math.round(clamp01to100(pronunciationScore * 0.45 + baseSentenceScore * 0.45 + paceScore * 0.1));
+  const cadenceWpm = cleanMetrics && cleanMetrics.articulationWpm > 0 ? cleanMetrics.articulationWpm : wpm;
+  const paceScore = cadenceWpm === 0 ? 50 : clamp01to100(100 - Math.abs(130 - cadenceWpm) * 0.8);
+
+  let fluency;
+  if (cleanMetrics) {
+    const silencePenalty = cleanMetrics.silenceRatio > 0.35 ? (cleanMetrics.silenceRatio - 0.35) * 40 : 0;
+    const pausePenalty = Math.min(
+      30,
+      cleanMetrics.longPauseCount * 8 + Math.max(0, cleanMetrics.pauseCount - 2) * 3 + silencePenalty
+    );
+    const pauseControlScore = clamp01to100(100 - pausePenalty * 2.5);
+    fluency = Math.round(
+      clamp01to100(
+        pronunciationScore * 0.4 +
+        baseSentenceScore * 0.35 +
+        paceScore * 0.1 +
+        pauseControlScore * 0.15
+      )
+    );
+  } else {
+    fluency = Math.round(clamp01to100(pronunciationScore * 0.45 + baseSentenceScore * 0.45 + paceScore * 0.1));
+  }
 
   // Compute Accent Score & Accent Classification
-  const paceAlignment = (wpm >= 110 && wpm <= 160) ? 100 : (wpm > 0 ? 75 : 50);
+  const paceAlignment = (cadenceWpm >= 110 && cadenceWpm <= 160) ? 100 : (cadenceWpm > 0 ? 75 : 50);
   const accentScore = Math.round(clamp01to100(pronunciationScore * 0.65 + paceAlignment * 0.35));
   let accentClassification = 'Neutral Global Professional Accent';
   if (accentScore >= 88) {
@@ -121,7 +168,11 @@ async function scorePronunciation({ referenceText, transcript, seconds }) {
     accentDrills.push(`Syllable-Stress Drill: Repeat target words "${badWords.slice(0, 3).join('", "')}" focusing on primary syllable stress.`);
     accentDrills.push('Dentalization & Friction Drill: Practice "th" (/ð/, /θ/) sound placement without replacing with "d" or "t".');
   }
-  if (wpm < 100 && wpm > 0) {
+  if (cleanMetrics && cleanMetrics.longPauseCount > 0) {
+    accentDrills.push(
+      `Pause Control Drill: Detected ${cleanMetrics.longPauseCount} long pause(s) (longest ${cleanMetrics.maxPauseSeconds}s). Re-read clause-by-clause without stopping mid-phrase.`
+    );
+  } else if (wpm < 100 && wpm > 0) {
     accentDrills.push('Cadence Drill: Practice reading in breath groups of 4-6 words to increase natural speaking speed.');
   } else {
     accentDrills.push('Intonation & Pitch Contour Drill: Mirror the reference audio pitch changes at sentence midpoints and ends.');
@@ -149,7 +200,9 @@ async function scorePronunciation({ referenceText, transcript, seconds }) {
 
   let defaultImprovements = [
     badWords.length > 0 ? `Practice repeating key words like "${badWords[0]}" slowly using the Phonetic Training Cards below.` : 'Maintain your steady speaking pace.',
-    'Listen to the reference audio clip to mirror native stress, pitch intonation, and rhythm.',
+    cleanMetrics && cleanMetrics.longPauseCount > 0
+      ? `Reduce hesitation pauses (${cleanMetrics.pauseCount} pauses detected, longest ${cleanMetrics.maxPauseSeconds}s) by grouping related words smoothly.`
+      : 'Listen to the reference audio clip to mirror native stress, pitch intonation, and rhythm.',
     'Focus on complete subject-predicate structure for full sentence formation scores.'
   ];
 
@@ -161,10 +214,13 @@ async function scorePronunciation({ referenceText, transcript, seconds }) {
   let sentenceFormationSuggestions = defaultSentenceSuggestions;
   let improvements = defaultImprovements;
 
+  const timingSummary = cleanMetrics
+    ? `\nWhisper Timing Metrics: ${cleanMetrics.pauseCount} pauses (${cleanMetrics.longPauseCount} long >=1.2s, max ${cleanMetrics.maxPauseSeconds}s), active articulation rate ${cleanMetrics.articulationWpm} WPM, silence ratio ${Math.round(cleanMetrics.silenceRatio * 100)}%.`
+    : '';
   // Query Local AI LLM model (Ollama / Qwen / Local Server) if available
   const llamaRes = await generateLocalLlamaResponse(
     'You are an expert speech and ESL coach. Analyze the student\'s read-aloud attempt. Return ONLY a valid JSON object format: {"pronunciationScore": 85, "sentenceFormationScore": 90, "accentScore": 88, "accentClassification": "Neutral Professional Accent", "feedback": "Coaching note...", "pronunciationSuggestions": "Pronunciation tips...", "sentenceFormationSuggestions": "Sentence structure tips...", "improvements": ["Tip 1", "Tip 2"]}',
-    `Reference Text: "${referenceText}"\nStudent Spoken Transcript: "${transcript}"\nPronunciation Accuracy: ${pronunciationScore}%\nSpeaking Speed: ${wpm} WPM.`
+    `Reference Text: "${referenceText}"\nStudent Spoken Transcript: "${transcript}"\nPronunciation Accuracy: ${pronunciationScore}%\nSpeaking Speed: ${wpm} WPM.${timingSummary}`
   );
 
   if (llamaRes && llamaRes.text) {
@@ -204,6 +260,7 @@ async function scorePronunciation({ referenceText, transcript, seconds }) {
     pronunciationSuggestions,
     sentenceFormationSuggestions,
     improvements,
+    speechMetrics: cleanMetrics,
     engine,
   };
 }

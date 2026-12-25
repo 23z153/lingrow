@@ -1,0 +1,51 @@
+{
+  "generatedAt": "2026-12-24T18:29:18.653Z",
+  "branch": "ui-redesign/dragon-map-shell",
+  "head": "16d6a922648cee2d8e1eaebb0df7be50e80e0da2",
+  "files": {
+    "frontend/js/views-student.js": {
+      "bytes": 303235,
+      "sha256": "4DD21D4E95CCDCEEA0C5EE9BC97E77BEF10863EFBBBC04BD708F4CF6BCAD38B3"
+    },
+    "frontend/css/dragon-stitch.css": {
+      "bytes": 79125,
+      "sha256": "6B3C9C6524AF0E06D17A927728F1F6AF111126EA583A0A46B1BF47B13C333F6C"
+    },
+    "frontend/js/views-dragon-academy.js": {
+      "bytes": 172135,
+      "sha256": "F888BE2C24C8B134AB9760B59CB5F3C07DC78DF1D9045A9F43174A973AD412FE"
+    },
+    "frontend/js/map-home.js": {
+      "bytes": 59153,
+      "sha256": "F12946772A0B0233BF5F6D2A3C3ABF975B737E7E3593682B73D235F9B7C0B645"
+    },
+    "frontend/index.html": {
+      "bytes": 7589,
+      "sha256": "C654900BB441843DE72F4E5485FD82F0D41E1EB6317B2DB86611020B44741334"
+    },
+    "docs/stitch/dragon-academy/verification/browser-verification.json": {
+      "bytes": 18502,
+      "sha256": "EAF6B2D879E5C9D3831CA26CAAB8951C37D0ABA3913F0D9705B8ED6B3F17681D"
+    },
+    "docs/stitch/dragon-academy/verification/phase-2/browser-verification.json": {
+      "bytes": 266382,
+      "sha256": "64B5591F047A8CACA9B1F64637ACABBBE1679ACA2139987C76C05E8751337881"
+    },
+    "docs/stitch/dragon-academy/verification/phase-2/phase-2-implementation-report.md": {
+      "bytes": 16862,
+      "sha256": "674275D985F8CBB6A471D1CFD6F6E8414FC1F492B26910813EEAE2F661390095"
+    }
+  },
+  "backups": [
+    {
+      "file": "dragon-stitch.css.20261224-235918.bak",
+      "bytes": 79125,
+      "sha256": "6B3C9C6524AF0E06D17A927728F1F6AF111126EA583A0A46B1BF47B13C333F6C"
+    },
+    {
+      "file": "views-student.js.20261224-235918.bak",
+      "bytes": 303235,
+      "sha256": "4DD21D4E95CCDCEEA0C5EE9BC97E77BEF10863EFBBBC04BD708F4CF6BCAD38B3"
+    }
+  ]
+}

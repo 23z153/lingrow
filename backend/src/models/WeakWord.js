@@ -53,7 +53,7 @@ const weakWordSchema = new mongoose.Schema(
     },
     source: {
       type: String,
-      enum: ['read-aloud', 'world-stage', 'simulator', 'manual', 'reading'],
+      enum: ['read-aloud', 'world-stage', 'simulator', 'manual', 'reading', 'peer', 'debate'],
       default: 'manual',
     },
   },

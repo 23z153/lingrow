@@ -1,0 +1,83 @@
+﻿{
+  "phase": "phase-5-final-browser-verification",
+  "date": "2026-04-11",
+  "mode": "verification-only",
+  "verdict": "PHASE 5 CONDITIONALLY VERIFIED",
+  "sourceFilesModified": false,
+  "singleSessionCreated": true,
+  "sessionCompletedNormally": true,
+  "micAccessed": false,
+  "preflight": {
+    "branch": "ui-redesign/dragon-map-shell",
+    "head": "16d6a922648cee2d8e1eaebb0df7be50e80e0da2",
+    "reportsPresent": {"environmentPreparation": true, "disclosureCorrection": true}
+  },
+  "e2e": {
+    "status": "PASS",
+    "browser": "Playwright Python 1.65.2 + Chromium headless",
+    "baseUrl": "http://127.0.0.1:5000/",
+    "account": "documented Advanced student demo (credentials redacted)",
+    "before": {"totalSessions": 4, "xp": 2459, "bestScore": 84},
+    "after": {"totalSessions": 5, "xp": 2489, "bestScore": 84},
+    "session": {"status": "completed", "stageId": "ted-talk", "mode": "practice", "inputMode": "text", "overall": 72, "xpAwarded": 30, "transcriptLen": 182},
+    "steps": {
+      "openWorldStage": "PASS",
+      "hubRenders": "PASS",
+      "openSetup": "PASS",
+      "disclosureSetupVisibleAll4Facts": "PASS",
+      "selectTextMode": "PASS",
+      "createOneSession": "PASS",
+      "prepareVisible": "PASS",
+      "enterLiveStage": "PASS",
+      "submitTextResponse": "PASS",
+      "responseAppearsCorrectly": "PASS",
+      "audienceQuestionShown": "PASS",
+      "questionAccessibility": "PASS",
+      "questionAnswered": "PASS",
+      "endSessionOnce": "PASS",
+      "processingAndReport": "PASS",
+      "report95PointSubtitle": "PASS",
+      "reportMatchesServerValues": "PASS",
+      "historyShowsCompletedSession": "PASS"
+    }
+  },
+  "retryDedupe": {
+    "status": "PASS",
+    "method": "Playwright route intercepted first POST /api/world-stage/sessions/*/speech with 500; retry clicked",
+    "pendingVisible": true,
+    "retryClicked": true,
+    "duplicateTranscriptCount": 1
+  },
+  "simulatedVoiceStates": {
+    "status": "BLOCKED",
+    "reason": "Single authorized session already used for E2E; no session recreation allowed; no mic access. Code-level handlers/cleanup verified only."
+  },
+  "responsiveThemeMatrix": {
+    "hub": {"1440x900-light":"PASS","1440x900-dark":"PASS","768x1024-light":"PASS","768x1024-dark":"PASS","390x844-light":"PASS","390x844-dark":"PASS"},
+    "setup": {"1440x900-light":"PASS","1440x900-dark":"PASS","768x1024-light":"PASS","768x1024-dark":"PASS","390x844-light":"PASS","390x844-dark":"PASS"},
+    "prepare": {"1440x900-light":"PASS","others":"NOT RUN (would require new session)"},
+    "live": {"1440x900-light":"PASS","others":"NOT RUN (would require new session)"},
+    "processing": {"1440x900-light":"PASS","others":"NOT RUN (would require new session)"},
+    "report": {"1440x900-light":"PASS","1440x900-dark":"PASS","768x1024-light":"PASS","768x1024-dark":"PASS","390x844-light":"PASS","390x844-dark":"PASS"}
+  },
+  "accessibility": {
+    "questionRegion": "PASS",
+    "questionAriaLive": "PASS",
+    "answerDescribedBy": "PASS",
+    "focusAfterQuestion": "PASS",
+    "fullKeyboardFlow": "NOT RUN",
+    "reducedMotionBrowser": "NOT RUN",
+    "formalWcagAudit": "NOT RUN"
+  },
+  "automated": {
+    "vitest": {"command":"cd backend && npx vitest run tests/worldStage.test.js tests/gate3bModuleGates.test.js tests/levelAccess.test.js tests/gate4FrontendIntegration.test.js","filesPassed":4,"testsPassed":62,"status":"PASS"},
+    "nodeCheck": {"status":"PASS"},
+    "gitDiffCheck": {"status":"PASS","note":"LF/CRLF warning only"}
+  },
+  "integrity": {
+    "sourceFilesModified": false,
+    "hashesUnchanged": true,
+    "gitStatusUnchanged": true,
+    "pageErrors": 0
+  }
+}

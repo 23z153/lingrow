@@ -68,6 +68,7 @@ const BADGE_DEFS = {
   consistent_debater: { name: 'Consistent Debater', description: 'Score 70+ on 3 consecutive debate attempts' },
   debate_streak_5: { name: '5-Day Debate Streak', description: 'Practice debate on 5 consecutive days' },
   rebuttal_ready: { name: 'Rebuttal Ready', description: 'Score 70+ on 3 rebuttal rounds' },
+  peer_duelist: { name: 'Peer Duelist', description: 'Complete your first Peer Practice Duel' },
   vocab_master: { name: 'Wordsmith', description: 'Master 20 vocabulary words' },
   word_smith: { name: 'Word Smith', description: 'Master 10 weak words in Weak Words Lab' },
   first_flight: { name: 'First Flight', description: 'Take your first steps as an aspiring Dragon Rider' },

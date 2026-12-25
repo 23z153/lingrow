@@ -1,0 +1,100 @@
+{
+  "steps": [
+    {
+      "name": "listening route renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "clips loaded from real API",
+      "ok": true,
+      "detail": "cards=5"
+    },
+    {
+      "name": "play/record/text/submit controls present",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "empty typed submit blocked client-side",
+      "ok": true,
+      "detail": "status=Type your answer before submitting."
+    },
+    {
+      "name": "no submit request on empty",
+      "ok": true,
+      "detail": "submits=0"
+    },
+    {
+      "name": "play button responds (TTS invoked)",
+      "ok": true,
+      "detail": "playText=Playing..."
+    },
+    {
+      "name": "real typed submit returns score/result",
+      "ok": true,
+      "detail": "result=85\n/100\nTyped answer scored\n\nYou demonstrated a strong understanding of the key points in today's IT technical briefing."
+    },
+    {
+      "name": "only one submit request sent",
+      "ok": true,
+      "detail": "submits=1"
+    },
+    {
+      "name": "blocked-extra-submit",
+      "ok": true,
+      "detail": "intercepted"
+    },
+    {
+      "name": "double-click guard (no extra real submit)",
+      "ok": false,
+      "detail": "totalSubmitRequests=2"
+    },
+    {
+      "name": "desktop dark screenshot",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "tablet-768 light no horizontal overflow",
+      "ok": true,
+      "detail": "scrollWidth-clientWidth=0"
+    },
+    {
+      "name": "tablet-768 dark no horizontal overflow",
+      "ok": true,
+      "detail": "scrollWidth-clientWidth=0"
+    },
+    {
+      "name": "mobile-390 light no horizontal overflow",
+      "ok": true,
+      "detail": "scrollWidth-clientWidth=0"
+    },
+    {
+      "name": "mobile-390 dark no horizontal overflow",
+      "ok": true,
+      "detail": "scrollWidth-clientWidth=0"
+    },
+    {
+      "name": "keyboard focus visible (sample)",
+      "ok": true,
+      "detail": "{\"tag\": \"BUTTON\", \"id\": \"\", \"cls\": \"role-tab \", \"text\": \"Admin\", \"outline\": \"solid\", \"boxShadow\": false}"
+    },
+    {
+      "name": "reduced motion respected",
+      "ok": true,
+      "detail": "{\"reduced\": true, \"skAnim\": \"none\", \"skDur\": \"n/a\", \"barDur\": \"n/a\"}"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0"
+    }
+  ],
+  "request_counts": {
+    "listening_clips": 1,
+    "submit_listening": 2
+  },
+  "critical_page_errors": [],
+  "critical_console_errors_count": 0
+}

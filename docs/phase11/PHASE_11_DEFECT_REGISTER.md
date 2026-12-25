@@ -13,7 +13,7 @@ No P0 defects found. No other P1/P2 defects reproduced during journey/integratio
 ## Live-verification additions (post-Phase 11)
 | ID | Sev | Module | Defect | Fix + evidence |
 |---|---|---|---|---|
-| DEF-1 | P1 | teacher/admin/notifications/peer routes + server | Invalid ObjectId in unguarded async handlers crashed the whole process (live-reproduced: `GET /api/teacher/students/not-an-id` → CastError → exit 1) | ID guards (404) on teacher detail/comment, admin status/delete, notification read, peer end/rate + global `unhandledRejection` guard in `server.js`; regression tests (invalid-ID barrage + peer participation) in `phase11Integration.test.js`; live matrix re-run clean |
+| DEF-1 | P1 | teacher/admin/notifications/peer routes + server | Invalid ObjectId in unguarded async handlers crashed the whole process (live-reproduced: `GET /api/teacher/students/not-an-id` → CastError → exit 1) | ID guards on teacher detail/comment, admin status/delete, notification read (malformed IDs → 404), and peer end/rate (malformed IDs → 400, valid-but-missing session IDs → 404) + global `unhandledRejection` guard in `server.js`; regression tests (invalid-ID barrage + peer participation) in `phase11Integration.test.js`; live matrix re-run clean |
 | DEF-2 | P2 | peer.js | Session end/rate had no participant check (IDOR) | Participant-only 403; tests for outsider vs participant |
 | DEF-3 | P2 | views-student lessons | Blank page on empty lessons catalog | Empty-state render; live re-verified + test |
 | DEF-4 | P3 | tutor intent routing | Some correction phrasings route to generic fallback reply instead of correction (live qwen follow-ups correct) | Open — routing tuning future work |

@@ -1,0 +1,327 @@
+{
+  "phase": "phase-3",
+  "generatedAt": "2026-12-24T18:37:33.372Z",
+  "appUrl": "http://127.0.0.1:5000",
+  "browser": "Google Chrome via backend/node_modules/playwright-core",
+  "checks": {
+    "catalogueApi": {
+      "totalTopics": 243,
+      "progress": {
+        "completedCount": 2,
+        "totalTopics": 243,
+        "passPercent": 50,
+        "bestScoresCount": 4
+      },
+      "currentTopic": {
+        "_id": "6b22dd8626973e1734057907",
+        "title": "What is a sentence?",
+        "level": "Beginner",
+        "index": 0
+      },
+      "firstLocked": {
+        "_id": "6b22dd8626973e173405793a",
+        "title": "Subject"
+      }
+    },
+    "advancedFlow": {
+      "currentTopic": {
+        "_id": "6b22dd8626973e1734057907",
+        "title": "What is a sentence?"
+      },
+      "lessonRuleMatches": true,
+      "keyCheck": {
+        "label": "advanced-desktop-light",
+        "step": "test-keyboard-check",
+        "status": 200,
+        "isCorrect": true,
+        "correctOption": 1,
+        "explanation": "A complete sentence must contain a subject and a verb to express a complete thought.",
+        "locked": true
+      },
+      "q0State": {
+        "cls": "ui-card grammar-q-card is-answered is-checked-correct",
+        "allDisabled": true,
+        "feedback": "Correct A complete sentence must contain a subject and a verb to express a complete thought.",
+        "correctSparkIdx": 1,
+        "wrongShakeIdx": -1
+      },
+      "resultUi": {
+        "score": "20%",
+        "meta": "2 of 10 questions correct · pass mark 50%",
+        "heroCls": "ui-card grammar-result__hero is-failed"
+      },
+      "attemptsAfter": {
+        "score": 20,
+        "topicTitle": "What is a sentence?"
+      },
+      "expectedBest": 40,
+      "testRequestsTotal": 2
+    },
+    "responsive": {
+      "tablet-768-light": {
+        "snap": {
+          "headerCount": "0 / 243 topics completed",
+          "filteredCount": "Showing 1–10 of 243 topics (Page 1 of 25)",
+          "heroChips": [
+            "243 sequential topics",
+            "Pass mark 50%"
+          ]
+        },
+        "lessonTitle": "What is a sentence?",
+        "minCardH": 145
+      },
+      "mobile-390-light": {
+        "snap": {
+          "headerCount": "0 / 243 topics completed",
+          "filteredCount": "Showing 1–10 of 243 topics (Page 1 of 25)",
+          "heroChips": [
+            "243 sequential topics",
+            "Pass mark 50%"
+          ]
+        },
+        "lessonTitle": "What is a sentence?",
+        "minCardH": 145
+      },
+      "mobile-390-dark": {
+        "snap": {
+          "headerCount": "0 / 243 topics completed",
+          "filteredCount": "Showing 1–10 of 243 topics (Page 1 of 25)",
+          "heroChips": [
+            "243 sequential topics",
+            "Pass mark 50%"
+          ]
+        },
+        "lessonTitle": "What is a sentence?",
+        "minCardH": 145
+      },
+      "desktop-1440-dark": {
+        "snap": {
+          "headerCount": "0 / 243 topics completed",
+          "filteredCount": "Showing 1–10 of 243 topics (Page 1 of 25)",
+          "heroChips": [
+            "243 sequential topics",
+            "Pass mark 50%"
+          ]
+        },
+        "lessonTitle": "What is a sentence?",
+        "minCardH": 145
+      }
+    },
+    "expiredRecovery": {
+      "expiredText": "This attempt has expired Your answers were not submitted. Start a new attempt to keep practising. Start a new attempt",
+      "testsBefore": 1,
+      "testsAfter": 2
+    },
+    "intermediate": {
+      "account": {
+        "name": "Reel QA One",
+        "email": "reelqa1@lingrow.demo",
+        "level": "Intermediate",
+        "role": "student",
+        "xp": 70,
+        "onboardingCompleted": true,
+        "interestsOnboardingCompleted": false,
+        "initialView": "interests-onboarding"
+      },
+      "advTopic": {
+        "_id": "6b22dd8626973e1734057a6c",
+        "title": "Advanced Negative Inversions & Rhetorical Fronting"
+      },
+      "intTopic": {
+        "_id": "6b22dd8626973e1734057a06",
+        "title": "Conditionals in Action (Zero, First, Second & Third)"
+      },
+      "tierProbe": {
+        "ok": false,
+        "status": 403,
+        "locked": true,
+        "requiredLevel": "Advanced",
+        "message": "This grammar topic is in the Advanced tier, which is currently locked. Complete previous level activities to unlock."
+      },
+      "seqLockedVisibleTitle": "Subject"
+    },
+    "beginnerMatrix": {
+      "cardStates": [
+        "Locked",
+        "Locked",
+        "Locked"
+      ]
+    },
+    "actualBeginnerGate": {
+      "account": {
+        "name": "Chandran Mohan (ECE-A)",
+        "email": "student.c@lingrow.demo",
+        "level": "Beginner",
+        "role": "student",
+        "xp": 900,
+        "onboardingCompleted": false,
+        "interestsOnboardingCompleted": false,
+        "initialView": "onboarding"
+      },
+      "probe": {
+        "status": 403,
+        "code": "ONBOARDING_REQUIRED",
+        "error": "Onboarding required. Please complete the Dragon Egg Trial or self-select your starting level before accessing learning modules."
+      }
+    },
+    "reducedMotion": {
+      "prefersReduced": true,
+      "cardTransition": "1e-05s"
+    },
+    "integrity": {
+      "protectedNow": [
+        {
+          "path": "frontend/js/map-home.js",
+          "baseline": "F12946772A0B0233BF5F6D2A3C3ABF975B737E7E3593682B73D235F9B7C0B645",
+          "actual": "F12946772A0B0233BF5F6D2A3C3ABF975B737E7E3593682B73D235F9B7C0B645",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/index.html",
+          "baseline": "C654900BB441843DE72F4E5485FD82F0D41E1EB6317B2DB86611020B44741334",
+          "actual": "C654900BB441843DE72F4E5485FD82F0D41E1EB6317B2DB86611020B44741334",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/views-dragon-academy.js",
+          "baseline": "F888BE2C24C8B134AB9760B59CB5F3C07DC78DF1D9045A9F43174A973AD412FE",
+          "actual": "F888BE2C24C8B134AB9760B59CB5F3C07DC78DF1D9045A9F43174A973AD412FE",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/browser-verification.json",
+          "baseline": "EAF6B2D879E5C9D3831CA26CAAB8951C37D0ABA3913F0D9705B8ED6B3F17681D",
+          "actual": "EAF6B2D879E5C9D3831CA26CAAB8951C37D0ABA3913F0D9705B8ED6B3F17681D",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/phase-2/browser-verification.json",
+          "baseline": "64B5591F047A8CACA9B1F64637ACABBBE1679ACA2139987C76C05E8751337881",
+          "actual": "64B5591F047A8CACA9B1F64637ACABBBE1679ACA2139987C76C05E8751337881",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/phase-2/phase-2-implementation-report.md",
+          "baseline": "674275D985F8CBB6A471D1CFD6F6E8414FC1F492B26910813EEAE2F661390095",
+          "actual": "674275D985F8CBB6A471D1CFD6F6E8414FC1F492B26910813EEAE2F661390095",
+          "unchanged": true
+        }
+      ],
+      "jsPrefixSame": true,
+      "jsSuffixSame": true,
+      "cssPrefixSame": true,
+      "backupJsBytes": 302634,
+      "currentJsBytes": 309198,
+      "backupCssBytes": 79125,
+      "currentCssBytes": 95031,
+      "current": {
+        "frontend/js/views-student.js": {
+          "bytes": 309799,
+          "sha256": "5EDEF566B040C7D07471103C422065116223C69432E6D51FCF5CB7D33315A322"
+        },
+        "frontend/css/dragon-stitch.css": {
+          "bytes": 95031,
+          "sha256": "90AE9F47418B3AB2945CD0DFADDD060D6D252B3A3D80B0BACC83A34429F368BF"
+        }
+      },
+      "baselineTargets": {
+        "frontend/js/views-student.js": {
+          "bytes": 303235,
+          "sha256": "4DD21D4E95CCDCEEA0C5EE9BC97E77BEF10863EFBBBC04BD708F4CF6BCAD38B3"
+        },
+        "frontend/css/dragon-stitch.css": {
+          "bytes": 79125,
+          "sha256": "6B3C9C6524AF0E06D17A927728F1F6AF111126EA583A0A46B1BF47B13C333F6C"
+        }
+      }
+    }
+  },
+  "accounts": {
+    "advanced": {
+      "name": "Aarav Krishnan",
+      "email": "student@lingrow.demo",
+      "level": "Advanced",
+      "role": "student",
+      "xp": 2279,
+      "onboardingCompleted": true,
+      "interestsOnboardingCompleted": true,
+      "initialView": "map"
+    },
+    "intermediate": {
+      "name": "Reel QA One",
+      "email": "reelqa1@lingrow.demo",
+      "level": "Intermediate",
+      "role": "student",
+      "xp": 70,
+      "onboardingCompleted": true,
+      "interestsOnboardingCompleted": false,
+      "initialView": "interests-onboarding"
+    }
+  },
+  "harnessNotes": [
+    "Pre-existing catalogue/progress discrepancy preserved unchanged: topics list marks 0 topics completed while GET /grammar/progress reports completedCount=2 (bestScores entries=4). Initial catalogue header derives from the list; Back navigation and post-submit header use the progress endpoint. Not introduced by Phase 3.",
+    "After submit, DragonMascot failure overlay was shown and dismissed via its close button before using Retry (existing app behaviour).",
+    "Expiry was simulated by fulfilling the submit request with a 410 ATTEMPT_EXPIRED JSON response (Playwright route interception); the real server expiry path (2h GrammarTestSession TTL) was not waited out.",
+    "Intermediate account reelqa1@lingrow.demo has interestsOnboardingCompleted=false; verification set it in browser memory only to reach Grammar. API data and tier gate are real for the account. With zero completions every Advanced topic is also sequentially locked, so the catalogue shows the sequential Locked state (which takes display precedence); tier authority was proven by the direct 403 probe. The Requires-<level> state renders for sequentially-unlocked-but-tier-locked topics when such a topic exists.",
+    "No seeded Beginner account is onboarded, so Beginner tier indicators were exercised with the real Advanced session plus an in-memory S.user.level=Beginner override (front-end matrix only, labeled beginner-matrix). Backend tier authority was probed separately with the Intermediate account and a real Beginner token (onboarding 403)."
+  ],
+  "failures": [],
+  "consoleErrors": [
+    {
+      "label": "expired-recovery",
+      "step": "expired-submit",
+      "text": "Failed to load resource: the server responded with a status of 410 (Gone)",
+      "location": {
+        "url": "http://127.0.0.1:5000/api/grammar/6b22dd8626973e1734057907/submit",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "label": "expired-recovery",
+      "step": "expired-submit",
+      "text": "Error: This attempt has expired\n    at Object.request (http://127.0.0.1:5000/js/api.js?v=13.2:93:19)\n    at async $.onsubmit (http://127.0.0.1:5000/js/views-student.js?v=12.0:5372:19)",
+      "location": {
+        "url": "http://127.0.0.1:5000/js/app.js?v=11.2",
+        "line": 63,
+        "column": 87,
+        "lineNumber": 63,
+        "columnNumber": 87
+      }
+    },
+    {
+      "label": "intermediate",
+      "step": "tier-filter",
+      "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "location": {
+        "url": "http://127.0.0.1:5000/api/grammar/6b22dd8626973e1734057a6c",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "label": "actual-beginner-gate",
+      "step": null,
+      "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "location": {
+        "url": "http://127.0.0.1:5000/api/grammar/progress",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": [],
+  "summary": {
+    "checksFailed": 0,
+    "consoleErrorCount": 4,
+    "pageErrorCount": 0,
+    "failedRequestCount": 0
+  }
+}

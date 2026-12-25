@@ -1377,16 +1377,1211 @@ VIEW_RENDERERS['dashboard'] = async (mount) => {
 };
 
 /* --------------------------------------------------------------------------
-   VIEW 2: THE 7 DRAGON KINGDOMS (WORLD MAP)
+   VIEW 2: ACADEMY WORLD / MAP (Stitch Phase 2)
+   Five real regions / all real shell modules. All stats are derived from real API
+   responses; no prototype counts, percentages or fake completion are shown.
    -------------------------------------------------------------------------- */
 VIEW_RENDERERS['kingdoms'] = async (mount) => {
-  renderRegionHub(
-    mount,
-    REGIONS.map((r) => r.key),
-    'Kingdoms',
-    'Every region in order. Locked modules stay visible with how to unlock them.',
-    'map'
+  const safe = (value) => (typeof esc === 'function' ? esc(value) : String(value == null ? '' : value));
+  const icon = (name, size = 20) => (typeof lucide === 'function' ? lucide(name, size) : '');
+  const toNum = (value) => {
+    if (value === null || value === undefined || value === '') return null;
+    const n = Number(value);
+    return Number.isFinite(n) ? n : null;
+  };
+
+  const MAP_MEDIA = {
+    build: 'img/stitch/region_grammar_castle.jpg',
+    listen: 'img/stitch/region_vocab_library.jpg',
+    speak: 'img/stitch/region_speaking_arena.jpg',
+    together: 'img/stitch/region_whispering_grove.jpg',
+    prove: 'img/stitch/region_world_stage.jpg',
+  };
+
+  const SOURCE_LABELS = {
+    api: 'academy services',
+    overview: 'account overview',
+    grammar: 'Grammar progress',
+    vocab: 'Vocabulary progress',
+    weak: 'Weak words',
+    lessons: 'Lessons',
+    reading: 'Reading progress',
+    story: 'Stories',
+    situational: 'Everyday conversations',
+    exams: 'Exam Hall',
+    challenges: 'Adventure quests',
+    idioms: 'Idioms & phrasal verbs',
+    simulation: 'Communication simulator',
+    worldStage: 'World Stage',
+    peer: 'Peer practice history',
+    debate: 'Debate history',
+  };
+
+  const shell = window.LinGrowShell || {};
+  const regionList = (typeof REGIONS !== 'undefined' ? REGIONS : null) || shell.REGIONS || [];
+  const user = (typeof S !== 'undefined' && S.user) || {};
+  const userLevel = typeof getStudentLevel === 'function' ? getStudentLevel(user) : (user.level || 'Beginner');
+  const tierTitle = shell.tierTitleFor
+    ? shell.tierTitleFor(userLevel)
+    : (typeof tierTitleFor === 'function' ? tierTitleFor(userLevel) : userLevel);
+  const unlockTextFor = (level) => (shell.unlockText
+    ? shell.unlockText(level)
+    : (typeof unlockText === 'function' ? unlockText(level) : `Reach ${level} to unlock.`));
+  const metaFor = (id) => {
+    if (shell.moduleMeta) return shell.moduleMeta(id);
+    if (typeof moduleMeta === 'function') return moduleMeta(id);
+    if (id === 'peer-gd') {
+      return { id, route: 'peer', tab: 'gd', plain: 'Group discussion', fantasy: 'Dragon Council', detail: 'Join teacher-led discussion rooms', icon: 'users' };
+    }
+    if (id === 'peer-1on1') {
+      return { id, route: 'peer', tab: '1-on-1', plain: 'Peer practice', fantasy: 'Duel of Voices', detail: '1-on-1 anonymized voice practice', icon: 'user-round' };
+    }
+    return { id, route: id, tab: null, plain: id, fantasy: '', detail: '', icon: 'book-open' };
+  };
+  const navFor = (route) => (typeof findNavItem === 'function' ? findNavItem(route) : null);
+  const minLevelFor = (id, meta) => (typeof moduleMinLevel === 'function' ? moduleMinLevel(id, navFor(meta.route)) : 'Beginner');
+  const canAccess = (minLevel) => (typeof canAccessLevel === 'function' ? canAccessLevel(userLevel, minLevel) : true);
+  const RANKS = { Beginner: 1, Intermediate: 2, Advanced: 3 };
+
+  /* Static region + module metadata comes from the existing shell. Only access
+     (not learning progress) is derived here. */
+  const moduleInfo = {};
+  const regionMeta = [];
+  regionList.forEach((region, idx) => {
+    const modules = (region.modules || []).map((id) => {
+      const meta = metaFor(id);
+      const minLevel = minLevelFor(id, meta);
+      const locked = !canAccess(minLevel);
+      const info = { id, meta, minLevel, locked, unlock: unlockTextFor(minLevel), regionKey: region.key };
+      moduleInfo[id] = info;
+      return info;
+    });
+    const open = modules.filter((m) => !m.locked).length;
+    const easiestLevel = modules
+      .slice()
+      .sort((a, b) => (RANKS[a.minLevel] || 1) - (RANKS[b.minLevel] || 1))[0]?.minLevel || 'Beginner';
+    regionMeta.push({
+      key: region.key,
+      name: region.name,
+      fantasy: region.fantasy || '',
+      plain: region.plain || '',
+      icon: region.icon || 'map',
+      index: idx,
+      modules,
+      open,
+      total: modules.length,
+      allLocked: open === 0,
+      easiestLevel,
+      media: MAP_MEDIA[region.key] || '',
+    });
+  });
+  const totalModules = regionMeta.reduce((sum, r) => sum + r.total, 0);
+  const totalOpen = regionMeta.reduce((sum, r) => sum + r.open, 0);
+
+  const state = {
+    filter: 'all',
+    selected: null,
+    userSelected: false,
+    loading: true,
+    loadSeq: 0,
+    errors: {},
+    attempted: [],
+    skipped: [],
+    data: {},
+  };
+
+  let root = null;
+  let canvasHost = null;
+  let inspectorHost = null;
+  let mobileListHost = null;
+
+  /* ------------------------------ data helpers ---------------------------- */
+  const isAlive = () => Boolean(
+    root && root.isConnected && (typeof S === 'undefined' || !S.view || S.view === 'kingdoms')
   );
+
+  function finishModule(info, fields = {}) {
+    if (info.locked) {
+      return {
+        id: info.id,
+        meta: info.meta,
+        minLevel: info.minLevel,
+        locked: true,
+        unlockText: info.unlock,
+        completionKnown: false,
+        completed: false,
+        activityKnown: false,
+        activityCount: 0,
+        active: false,
+        sourceError: false,
+        summary: `Requires ${info.minLevel}`,
+        detail: '',
+        pct: null,
+        status: 'locked',
+        statusLabel: 'Locked',
+      };
+    }
+    const m = Object.assign({
+      id: info.id,
+      meta: info.meta,
+      minLevel: info.minLevel,
+      locked: false,
+      unlockText: info.unlock,
+      completionKnown: false,
+      completed: false,
+      activityKnown: false,
+      activityCount: 0,
+      active: false,
+      sourceError: false,
+      summary: 'Progress unavailable',
+      detail: '',
+      pct: null,
+      status: 'unavailable',
+      statusLabel: 'Progress unavailable',
+    }, fields);
+    if (m.sourceError) {
+      m.completed = false;
+      m.active = false;
+      m.status = 'error';
+      m.statusLabel = 'Progress unavailable';
+      return m;
+    }
+    m.active = !m.completed && m.activityKnown && Number(m.activityCount) > 0;
+    if (m.completed) {
+      m.status = 'completed';
+      m.statusLabel = 'Completed';
+      m.active = false;
+    } else if (m.active) {
+      m.status = 'progress';
+      m.statusLabel = 'In progress';
+    } else if (m.completionKnown) {
+      m.status = 'neutral';
+      m.statusLabel = 'Not started';
+    } else {
+      m.status = 'unavailable';
+      m.statusLabel = 'Progress unavailable';
+    }
+    return m;
+  }
+
+  function buildModuleStat(info) {
+    if (info.locked) return finishModule(info);
+    const id = info.id;
+    if (id === 'discover') {
+      return finishModule(info, {
+        summary: 'Progress is tracked inside Discover.',
+        detail: 'Open Discover to see videos and practice history.',
+      });
+    }
+
+    const sourceKey = {
+      grammar: 'grammar',
+      vocabulary: 'vocab',
+      idioms: 'idioms',
+      weakwords: 'weak',
+      lessons: 'lessons',
+      listening: 'overview',
+      reading: 'reading',
+      story: 'story',
+      'read-aloud': 'overview',
+      situational: 'situational',
+      simulator: 'simulation',
+      'world-stage': 'worldStage',
+      'peer-gd': 'peer',
+      'peer-1on1': 'peer',
+      debate: 'debate',
+      exams: 'exams',
+      adventures: 'challenges',
+    }[id];
+    if (sourceKey && state.errors[sourceKey]) {
+      return finishModule(info, {
+        sourceError: true,
+        summary: `Could not load ${SOURCE_LABELS[sourceKey] || 'this progress'}.`,
+      });
+    }
+
+    if (id === 'grammar') {
+      const d = state.data.grammar;
+      const completedCount = toNum(d && d.completedCount);
+      const totalTopics = toNum(d && d.totalTopics);
+      if (completedCount === null || totalTopics === null) return finishModule(info);
+      const known = totalTopics > 0;
+      return finishModule(info, {
+        completionKnown: known,
+        completed: known && completedCount >= totalTopics,
+        activityKnown: true,
+        activityCount: completedCount,
+        pct: known ? Math.min(100, Math.round((completedCount / totalTopics) * 100)) : null,
+        summary: known ? `${completedCount} of ${totalTopics} topics completed` : 'No grammar topics available',
+      });
+    }
+
+    if (id === 'vocabulary') {
+      const words = state.data.vocab;
+      if (!Array.isArray(words)) return finishModule(info);
+      const total = words.length;
+      const mastered = words.filter((w) => w && w.mastered === true).length;
+      const known = total > 0;
+      return finishModule(info, {
+        completionKnown: known,
+        completed: known && mastered >= total,
+        activityKnown: true,
+        activityCount: mastered,
+        pct: total > 0 ? Math.min(100, Math.round((mastered / total) * 100)) : null,
+        summary: total > 0 ? `${mastered} of ${total} words mastered` : 'No vocabulary words available',
+      });
+    }
+
+    if (id === 'idioms') {
+      const d = state.data.idioms;
+      const total = toNum(d && d.total);
+      const mastered = toNum(d && d.mastered);
+      if (total === null || mastered === null) return finishModule(info);
+      const states = d && d.states && typeof d.states === 'object' ? d.states : null;
+      const inReview = states
+        ? ['learning', 'familiar', 'strong'].reduce((sum, k) => sum + (toNum(states[k]) || 0), 0)
+        : (toNum(d && d.familiar) || 0);
+      const engaged = states
+        ? ['learning', 'familiar', 'strong', 'mastered'].reduce((sum, k) => sum + (toNum(states[k]) || 0), 0)
+        : mastered + inReview;
+      const known = total > 0;
+      return finishModule(info, {
+        completionKnown: known,
+        completed: known && mastered >= total,
+        activityKnown: true,
+        activityCount: Math.max(engaged, mastered),
+        pct: total > 0 ? Math.min(100, Math.round((mastered / total) * 100)) : null,
+        summary: total > 0 ? `${mastered} of ${total} expressions mastered` : 'No idioms or phrasal verbs available',
+        detail: inReview > 0 ? `${inReview} in review` : '',
+      });
+    }
+
+    if (id === 'weakwords') {
+      const d = state.data.weak;
+      if (!d || typeof d !== 'object') return finishModule(info);
+      const today = toNum(d.wordsLearntToday);
+      const goal = toNum(d.dailyGoal);
+      const lifetime = toNum(d.totalWordsLearnt);
+      if (today === null && lifetime === null) return finishModule(info);
+      const parts = [];
+      if (today !== null && goal !== null && goal > 0) parts.push(`${today} of ${goal} daily words today`);
+      else if (today !== null) parts.push(`${today} daily word${today === 1 ? '' : 's'} today`);
+      if (lifetime !== null) parts.push(`${lifetime} word${lifetime === 1 ? '' : 's'} learnt overall`);
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: lifetime !== null ? lifetime : today,
+        summary: parts.join(' · '),
+      });
+    }
+
+    if (id === 'lessons') {
+      const lessons = state.data.lessons;
+      if (!Array.isArray(lessons)) return finishModule(info);
+      const total = lessons.length;
+      const completedCount = lessons.filter((l) => l && l.completed === true).length;
+      const lockedCount = lessons.filter((l) => l && l.isLocked === true).length;
+      const known = total > 0;
+      return finishModule(info, {
+        completionKnown: known,
+        completed: known && completedCount >= total,
+        activityKnown: true,
+        activityCount: completedCount,
+        pct: total > 0 ? Math.min(100, Math.round((completedCount / total) * 100)) : null,
+        summary: total > 0 ? `${completedCount} of ${total} lessons completed` : 'No lessons available',
+        detail: lockedCount > 0 ? `${lockedCount} lesson${lockedCount === 1 ? '' : 's'} locked by level` : '',
+      });
+    }
+
+    if (id === 'listening') {
+      const oa = state.data.overview && state.data.overview.overallActivity;
+      const count = toNum(oa && oa.listeningCount);
+      if (count === null) return finishModule(info);
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: count,
+        summary: count > 0
+          ? `${count} listening attempt${count === 1 ? '' : 's'} recorded`
+          : 'No listening attempts recorded yet',
+      });
+    }
+
+    if (id === 'reading') {
+      const d = state.data.reading;
+      const count = toNum(d && d.totalCompleted);
+      if (count === null) return finishModule(info);
+      const avgScore = toNum(d && d.avgScore);
+      const avgWpm = toNum(d && d.avgWpm);
+      const parts = [];
+      if (count > 0 && avgScore !== null && avgScore > 0) parts.push(`avg score ${avgScore}`);
+      if (count > 0 && avgWpm !== null && avgWpm > 0) parts.push(`${avgWpm} WPM`);
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: count,
+        summary: count > 0
+          ? `${count} reading passage${count === 1 ? '' : 's'} completed`
+          : 'No reading passages completed yet',
+        detail: parts.join(' · '),
+      });
+    }
+
+    if (id === 'story') {
+      const attempts = state.data.story;
+      if (!Array.isArray(attempts)) return finishModule(info);
+      const count = attempts.length;
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: count,
+        summary: count > 0
+          ? `${count} stor${count === 1 ? 'y' : 'ies'} written`
+          : 'No stories written yet',
+      });
+    }
+
+    if (id === 'read-aloud') {
+      const oa = state.data.overview && state.data.overview.overallActivity;
+      const count = toNum(oa && oa.readAloudCount);
+      if (count === null) return finishModule(info);
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: count,
+        summary: count > 0
+          ? `${count} read-aloud attempt${count === 1 ? '' : 's'} recorded`
+          : 'No read-aloud attempts recorded yet',
+      });
+    }
+
+    if (id === 'situational') {
+      const attempts = state.data.situational;
+      if (!Array.isArray(attempts)) return finishModule(info);
+      const count = attempts.length;
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: count,
+        summary: count > 0
+          ? `${count} everyday conversation attempt${count === 1 ? '' : 's'} recorded`
+          : 'No conversation attempts recorded yet',
+      });
+    }
+
+    if (id === 'simulator') {
+      const d = state.data.simulation;
+      const totalSessions = toNum(d && d.totalSessions);
+      if (totalSessions === null) return finishModule(info);
+      const avgScore = toNum(d && d.avgScore);
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: totalSessions,
+        summary: totalSessions > 0
+          ? `${totalSessions} simulator session${totalSessions === 1 ? '' : 's'} completed`
+          : 'No simulator sessions completed yet',
+        detail: totalSessions > 0 && avgScore !== null ? `Average score ${avgScore}` : '',
+      });
+    }
+
+    if (id === 'world-stage') {
+      const d = state.data.worldStage;
+      const totalSessions = toNum(d && d.totalSessions);
+      if (totalSessions === null) return finishModule(info);
+      const avgScore = toNum(d && d.avgScore);
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: totalSessions,
+        summary: totalSessions > 0
+          ? `${totalSessions} public speaking session${totalSessions === 1 ? '' : 's'} completed`
+          : 'No World Stage sessions completed yet',
+        detail: totalSessions > 0 && avgScore !== null ? `Average score ${avgScore}` : '',
+      });
+    }
+
+    if (id === 'peer-gd' || id === 'peer-1on1') {
+      const sessions = state.data.peer;
+      if (!Array.isArray(sessions)) return finishModule(info);
+      const count = sessions.length;
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: count,
+        summary: count > 0
+          ? `${count} peer session${count === 1 ? '' : 's'} recorded across Together modes`
+          : 'No peer sessions recorded yet',
+        detail: 'Peer session history does not separate Group discussion from Peer practice.',
+      });
+    }
+
+    if (id === 'debate') {
+      const attempts = state.data.debate;
+      if (!Array.isArray(attempts)) return finishModule(info);
+      const count = attempts.length;
+      return finishModule(info, {
+        activityKnown: true,
+        activityCount: count,
+        summary: count > 0
+          ? `${count} debate attempt${count === 1 ? '' : 's'} recorded`
+          : 'No debate attempts recorded yet',
+      });
+    }
+
+    if (id === 'exams') {
+      const d = state.data.exams;
+      const exams = d && Array.isArray(d.exams) ? d.exams : null;
+      if (!exams) return finishModule(info);
+      const totalAssigned = exams.length;
+      const submitted = exams.filter((ex) => ex && ex.attempt && ex.attempt.status === 'submitted').length;
+      const inProgress = exams.filter((ex) => ex && ex.attempt && ex.attempt.status === 'in_progress').length;
+      const engaged = submitted + inProgress;
+      const known = totalAssigned > 0;
+      return finishModule(info, {
+        completionKnown: known,
+        completed: known && submitted >= totalAssigned,
+        activityKnown: true,
+        activityCount: engaged,
+        pct: totalAssigned > 0 ? Math.min(100, Math.round((submitted / totalAssigned) * 100)) : null,
+        summary: totalAssigned > 0
+          ? `${submitted} of ${totalAssigned} assigned exam${totalAssigned === 1 ? '' : 's'} submitted`
+          : 'No exams assigned yet',
+        detail: inProgress > 0 ? `${inProgress} exam${inProgress === 1 ? '' : 's'} in progress` : '',
+      });
+    }
+
+    if (id === 'adventures') {
+      const d = state.data.challenges;
+      const levels = d && d.levels && typeof d.levels === 'object' ? d.levels : null;
+      if (!levels) return finishModule(info);
+      let total = 0;
+      let completed = 0;
+      let hasLevels = false;
+      ['Beginner', 'Intermediate', 'Advanced'].forEach((lvl) => {
+        const level = levels[lvl];
+        if (!level) return;
+        const t = toNum(level.total);
+        const c = toNum(level.completed);
+        if (t !== null && c !== null) {
+          hasLevels = true;
+          total += t;
+          completed += c;
+        }
+      });
+      if (!hasLevels) return finishModule(info);
+      const known = total > 0;
+      return finishModule(info, {
+        completionKnown: known,
+        completed: known && completed >= total,
+        activityKnown: true,
+        activityCount: completed,
+        pct: total > 0 ? Math.min(100, Math.round((completed / total) * 100)) : null,
+        summary: total > 0 ? `${completed} of ${total} adventure quests completed` : 'No adventure quests available',
+      });
+    }
+
+    return finishModule(info);
+  }
+
+  function buildModel() {
+    const moduleStats = {};
+    regionMeta.forEach((rm) => {
+      rm.modules.forEach((info) => {
+        moduleStats[info.id] = buildModuleStat(info);
+      });
+    });
+
+    const regions = regionMeta.map((rm) => {
+      const modules = rm.modules.map((info) => moduleStats[info.id]);
+      const open = modules.filter((m) => !m.locked).length;
+      const total = modules.length;
+      const allLocked = open === 0;
+      const lockedCount = total - open;
+      const completionEstablished = total > 0 && modules.every((m) => m.completionKnown);
+      const completedModules = modules.filter((m) => m.completionKnown && m.completed).length;
+      const completed = completionEstablished && completedModules === total;
+      const verifiedModules = modules.filter(
+        (m) => (m.completionKnown && m.completed) || (!m.locked && m.activityKnown && m.activityCount > 0)
+      ).length;
+      const verifiedActivity = verifiedModules > 0;
+      const inProgress = verifiedActivity && !completed;
+      const hasErrors = modules.some((m) => m.sourceError);
+
+      let status = 'unavailable';
+      if (completed) status = 'completed';
+      else if (inProgress) status = 'progress';
+      else if (allLocked) status = 'locked';
+      else if (completionEstablished) status = 'neutral';
+
+      const label = {
+        completed: 'Completed',
+        progress: 'In progress',
+        locked: 'Locked',
+        neutral: 'Not started',
+        unavailable: 'Progress unavailable',
+      }[status];
+      const accessText = allLocked
+        ? `Locked · opens at ${rm.easiestLevel}`
+        : `${open} of ${total} modules open`;
+      const progressLine = completed
+        ? 'All modules complete'
+        : completionEstablished
+          ? `${completedModules} of ${total} modules complete`
+          : 'Progress unavailable';
+
+      return {
+        ...rm,
+        modules,
+        open,
+        total,
+        allLocked,
+        lockedCount,
+        completionEstablished,
+        completedModules,
+        completed,
+        verifiedModules,
+        verifiedActivity,
+        inProgress,
+        hasErrors,
+        status,
+        label,
+        accessText,
+        progressLine,
+      };
+    });
+
+    const counts = {
+      all: regions.length,
+      active: regions.filter((r) => r.inProgress).length,
+      completed: regions.filter((r) => r.completed).length,
+    };
+    const filtered = regions.filter((r) => {
+      if (state.filter === 'active') return r.inProgress;
+      if (state.filter === 'completed') return r.completed;
+      return true;
+    });
+
+    const attempted = state.attempted || [];
+    const fatalError = !state.loading && attempted.length > 0 && attempted.every((k) => state.errors[k]);
+    const errorKeys = Object.keys(state.errors).filter((k) => state.errors[k]);
+
+    if (!state.loading) {
+      const visibleKeys = filtered.map((r) => r.key);
+      if (state.userSelected && state.selected && visibleKeys.includes(state.selected)) {
+        // Keep the user's selected realm.
+      } else if (state.userSelected && state.selected && !visibleKeys.includes(state.selected)) {
+        state.selected = visibleKeys[0] || null;
+      } else {
+        let pick = null;
+        if (state.filter === 'all') {
+          pick = filtered.find((r) => r.inProgress) || filtered.find((r) => r.open > 0) || filtered[0] || null;
+        } else {
+          pick = filtered[0] || null;
+        }
+        state.selected = pick ? pick.key : null;
+      }
+    }
+
+    const selected = regions.find((r) => r.key === state.selected) || null;
+    return { regions, filtered, counts, selected, fatalError, errorKeys };
+  }
+
+  /* ------------------------------ html helpers ----------------------------- */
+  function mediaHtml(region, className, iconSize = 30) {
+    return `
+      <span class="${className} da-map__media" aria-hidden="true">
+        <span class="da-map__media-fallback">${icon(region.icon, iconSize)}</span>
+        ${region.media ? `<img class="da-map__img" src="${safe(region.media)}" alt="" decoding="async">` : ''}
+      </span>`;
+  }
+
+  function statusIcon(status) {
+    if (status === 'completed') return icon('check', 14);
+    if (status === 'progress') return icon('activity', 14);
+    if (status === 'locked') return icon('lock', 14);
+    if (status === 'error') return icon('triangle-alert', 14);
+    if (status === 'neutral') return icon('circle', 12);
+    return icon('compass', 14);
+  }
+
+  function realmCardHtml(region) {
+    const selected = region.key === state.selected;
+    const aria = `${region.name}, ${region.label}. ${region.accessText}. ${region.progressLine}.`;
+    return `
+      <button type="button" class="da-map__realm is-${region.status} ${region.allLocked ? 'is-locked' : ''} ${selected ? 'is-selected' : ''}" data-map-region="${safe(region.key)}" aria-pressed="${selected}" aria-label="${safe(aria)}">
+        <span class="da-map__realm-top">
+          <span class="da-map__realm-index" aria-hidden="true">${String(region.index + 1).padStart(2, '0')}</span>
+          <span class="da-map__badge da-map__badge--${region.status}">${statusIcon(region.status)}<span>${safe(region.label)}</span></span>
+        </span>
+        ${mediaHtml(region, 'da-map__realm-media', 30)}
+        <span class="da-map__realm-body">
+          <span class="da-map__realm-name">${safe(region.name)}</span>
+          <span class="da-map__realm-fantasy">${safe(region.fantasy)}</span>
+          <span class="da-map__realm-plain">${safe(region.plain)}</span>
+        </span>
+        <span class="da-map__realm-foot">
+          <span class="da-map__realm-access">${safe(region.accessText)}</span>
+          <span class="da-map__realm-progress">${safe(region.progressLine)}</span>
+        </span>
+      </button>`;
+  }
+
+  function canvasHtml(model) {
+    return `
+      <div class="da-map__canvas">
+        <svg class="da-map__route" viewBox="0 0 900 560" fill="none" preserveAspectRatio="none" aria-hidden="true" focusable="false">
+          <path class="da-map__route-base" d="M 70 150 C 170 35, 260 260, 430 150 S 700 40, 830 155 C 735 300, 575 250, 445 370 S 180 330, 95 465"></path>
+          <path class="da-map__route-dash" d="M 70 150 C 170 35, 260 260, 430 150 S 700 40, 830 155 C 735 300, 575 250, 445 370 S 180 330, 95 465"></path>
+          <circle class="da-map__route-dot" cx="70" cy="150" r="6"></circle>
+          <circle class="da-map__route-dot" cx="430" cy="150" r="6"></circle>
+          <circle class="da-map__route-dot" cx="830" cy="155" r="6"></circle>
+          <circle class="da-map__route-dot" cx="445" cy="370" r="6"></circle>
+          <circle class="da-map__route-dot" cx="95" cy="465" r="6"></circle>
+        </svg>
+        <div class="da-map__grid">
+          ${model.filtered.map((region) => realmCardHtml(region)).join('')}
+        </div>
+      </div>`;
+  }
+
+  function moduleRowHtml(m) {
+    const meta = m.meta || {};
+    const plain = meta.plain || m.id;
+    const fantasy = meta.fantasy && String(meta.fantasy).toLowerCase() !== String(plain).toLowerCase() ? meta.fantasy : '';
+    const sub = [fantasy, meta.detail].filter(Boolean).join(' · ');
+    const aria = m.locked
+      ? `${plain} (locked). ${m.unlockText}`
+      : `${plain}. ${m.statusLabel}. ${m.summary}`;
+    return `
+      <button type="button" class="da-map__module is-${m.status} ${m.locked ? 'is-locked' : ''} ${m.sourceError ? 'is-error' : ''}" data-map-module="${safe(m.id)}" aria-label="${safe(aria)}">
+        <span class="da-map__module-icon" aria-hidden="true">${icon(meta.icon || 'book-open', 18)}</span>
+        <span class="da-map__module-body">
+          <span class="da-map__module-head">
+            <span class="da-map__module-name">${safe(plain)}</span>
+            <span class="da-map__module-state da-map__module-state--${m.status}">${statusIcon(m.status)}<span>${safe(m.statusLabel)}</span></span>
+          </span>
+          ${sub ? `<span class="da-map__module-sub">${safe(sub)}</span>` : ''}
+          <span class="da-map__module-stat">${safe(m.summary)}</span>
+          ${!m.locked && m.detail ? `<span class="da-map__module-detail">${safe(m.detail)}</span>` : ''}
+          ${m.locked ? `<span class="da-map__module-unlock">${icon('lock', 12)}<span>${safe(m.unlockText)}</span></span>` : ''}
+        </span>
+        <span class="da-map__module-trail" aria-hidden="true">${m.locked ? icon('lock', 16) : icon('chevron-right', 16)}</span>
+      </button>`;
+  }
+
+  function inspectorHtml(region) {
+    const accessPct = region.total > 0 ? Math.round((region.open / region.total) * 100) : 0;
+    const completionPct = region.completionEstablished && region.total > 0
+      ? Math.round((region.completedModules / region.total) * 100)
+      : null;
+    const completionLabel = region.completed
+      ? 'Completed'
+      : region.completionEstablished
+        ? `${region.completedModules} of ${region.total} modules complete`
+        : 'Progress unavailable';
+    let completionHtml = '';
+    if (region.completed) {
+      completionHtml = `<div class="da-map__complete-note">${icon('check', 16)}<span>Completed — every module in this realm reports completion.</span></div>`;
+    } else if (region.completionEstablished) {
+      completionHtml = `<div class="da-map__meter" role="progressbar" aria-label="Modules complete in ${safe(region.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${completionPct}"><span style="width:${completionPct}%"></span></div>`;
+    } else {
+      completionHtml = `<p class="da-map__unavailable-note">${icon('compass', 15)}<span><strong>Progress unavailable</strong> — not every module in this realm reports a completion total. Recorded activity is shown per module below.</span></p>`;
+    }
+    let activityNote = '';
+    if (region.allLocked) {
+      activityNote = 'All modules in this realm are locked at your current level. Unlock requirements are listed with each module.';
+    } else if (region.hasErrors) {
+      activityNote = 'Some module details could not load. Use Retry above to refresh them.';
+    } else if (region.verifiedActivity) {
+      activityNote = `${region.verifiedModules} of ${region.total} modules have recorded activity${region.lockedCount ? `; ${region.lockedCount} module${region.lockedCount === 1 ? '' : 's'} locked` : ''}.`;
+    } else if (region.modules.some((m) => !m.locked && !m.activityKnown)) {
+      activityNote = 'Some modules do not expose a summary here, so verified activity is incomplete.';
+    } else {
+      activityNote = 'No verified activity recorded in this realm yet.';
+    }
+    return `
+      <div class="da-map__detail">
+        <div class="da-map__detail-media-wrap">
+          ${mediaHtml(region, 'da-map__detail-media', 34)}
+          <span class="da-map__badge da-map__badge--${region.status} da-map__detail-badge">${statusIcon(region.status)}<span>${safe(region.label)}</span></span>
+        </div>
+        <div class="da-map__detail-body">
+          <div class="da-map__detail-head">
+            <div>
+              <p class="da-map__detail-fantasy">${safe(region.fantasy)}</p>
+              <h2 class="da-map__detail-title">${safe(region.name)}</h2>
+            </div>
+            <span class="da-map__detail-index" aria-hidden="true">${String(region.index + 1).padStart(2, '0')}</span>
+          </div>
+          <p class="da-map__detail-plain">${safe(region.plain)}</p>
+          <div class="da-map__progress-card">
+            <div class="da-map__progress-row">
+              <span>Module access</span>
+              <span class="da-map__mono">${region.open} of ${region.total} open</span>
+            </div>
+            <div class="da-map__meter" role="progressbar" aria-label="Module access in ${safe(region.name)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${accessPct}">
+              <span style="width:${accessPct}%"></span>
+            </div>
+            <div class="da-map__progress-row da-map__progress-row--split">
+              <span>Completion</span>
+              <span class="da-map__mono">${safe(completionLabel)}</span>
+            </div>
+            ${completionHtml}
+            <p class="da-map__activity-note">${safe(activityNote)}</p>
+          </div>
+          <div class="da-map__modules-head">
+            <h3 class="da-map__modules-title">Modules in this realm</h3>
+            <span class="da-map__mono">${region.open} open · ${region.lockedCount} locked</span>
+          </div>
+          <div class="da-map__modules">
+            ${region.modules.map(moduleRowHtml).join('')}
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function mobileItemHtml(region) {
+    const selected = region.key === state.selected;
+    const aria = `${region.name}, ${region.label}. ${region.accessText}. ${region.progressLine}.`;
+    return `
+      <li class="da-map__vitem-wrap">
+        <button type="button" class="da-map__vitem is-${region.status} ${region.allLocked ? 'is-locked' : ''} ${selected ? 'is-selected' : ''}" data-map-region="${safe(region.key)}" aria-pressed="${selected}" aria-label="${safe(aria)}">
+          <span class="da-map__vindex" aria-hidden="true">${region.index + 1}</span>
+          ${mediaHtml(region, 'da-map__vthumb', 22)}
+          <span class="da-map__vbody">
+            <span class="da-map__vhead">
+              <span class="da-map__vname">${safe(region.name)}</span>
+              <span class="da-map__badge da-map__badge--sm da-map__badge--${region.status}">${statusIcon(region.status)}<span>${safe(region.label)}</span></span>
+            </span>
+            <span class="da-map__vplain">${safe(region.plain)}</span>
+            <span class="da-map__vmeta">${safe(region.accessText)} · ${safe(region.progressLine)}</span>
+          </span>
+          <span class="da-map__vtrail" aria-hidden="true">${region.allLocked ? icon('lock', 16) : icon('chevron-right', 16)}</span>
+        </button>
+      </li>`;
+  }
+
+  function loadingCanvasHtml(model) {
+    const list = model.regions.length ? model.regions : regionMeta;
+    return `
+      <div class="da-map__canvas da-map__canvas--loading" aria-busy="true">
+        <div class="da-map__grid">
+          ${list.map((r) => `
+            <div class="da-map__realm da-map__realm--skeleton" role="status">
+              <span class="da-map__sr-only">Loading ${safe(r.name)} progress</span>
+              <span class="da-map__realm-media da-map__media da-map__media--skeleton" aria-hidden="true"><span class="da-map__media-fallback">${icon(r.icon, 28)}</span></span>
+              <span class="da-skeleton da-skeleton--title"></span>
+              <span class="da-skeleton da-skeleton--wide"></span>
+              <span class="da-skeleton da-skeleton--half"></span>
+            </div>`).join('')}
+        </div>
+      </div>`;
+  }
+
+  function loadingInspectorHtml() {
+    return `
+      <div class="da-map__detail da-map__detail--loading" role="status" aria-busy="true">
+        <span class="da-map__sr-only">Loading selected realm details</span>
+        <div class="da-map__detail-media da-map__detail-media--skeleton"></div>
+        <div class="da-map__detail-body">
+          <span class="da-skeleton da-skeleton--title"></span>
+          <span class="da-skeleton da-skeleton--wide"></span>
+          <span class="da-skeleton da-skeleton--half"></span>
+          <div class="da-map__loading-panel">
+            <span class="da-skeleton da-skeleton--wide"></span>
+            <span class="da-skeleton da-skeleton--half"></span>
+          </div>
+          <div class="da-map__loading-row"><span class="da-skeleton da-skeleton--block"></span></div>
+          <div class="da-map__loading-row"><span class="da-skeleton da-skeleton--block"></span></div>
+        </div>
+      </div>`;
+  }
+
+  function loadingListHtml(model) {
+    const list = model.regions.length ? model.regions : regionMeta;
+    return `
+      <ol class="da-map__vlist" aria-busy="true">
+        ${list.map((r) => `
+          <li class="da-map__vitem-wrap">
+            <div class="da-map__vitem da-map__vitem--skeleton" role="status">
+              <span class="da-map__sr-only">Loading ${safe(r.name)}</span>
+              <span class="da-map__vthumb da-map__media da-map__media--skeleton" aria-hidden="true"></span>
+              <span class="da-map__vbody">
+                <span class="da-skeleton da-skeleton--title"></span>
+                <span class="da-skeleton da-skeleton--wide"></span>
+              </span>
+            </div>
+          </li>`).join('')}
+      </ol>`;
+  }
+
+  function emptyBoardHtml() {
+    const filter = state.filter;
+    const title = filter === 'completed'
+      ? 'No completed realms yet'
+      : filter === 'active'
+        ? 'No realms in progress yet'
+        : 'No realms to show';
+    const sub = filter === 'completed'
+      ? 'A realm appears here only when every module in it reports reliable completion. Other realms show Progress unavailable.'
+      : filter === 'active'
+        ? 'A realm appears here only when at least one module has verified activity and the realm is not complete.'
+        : 'Try another filter.';
+    return `
+      <div class="da-map__state da-map__state--empty">
+        <span class="da-map__state-icon" aria-hidden="true">${icon('compass', 30)}</span>
+        <h2 class="da-map__state-title">${safe(title)}</h2>
+        <p class="da-map__state-sub">${safe(sub)}</p>
+      </div>`;
+  }
+
+  function emptyInspectorHtml() {
+    const filterLabel = state.filter === 'completed' ? 'Completed' : state.filter === 'active' ? 'In Progress' : 'All';
+    return `
+      <div class="da-map__state da-map__state--empty da-map__state--panel">
+        <span class="da-map__state-icon" aria-hidden="true">${icon('map', 28)}</span>
+        <h2 class="da-map__state-title">${safe(filterLabel === 'All' ? 'No realm selected' : `No realms match ${filterLabel}`)}</h2>
+        <p class="da-map__state-sub">${safe(filterLabel === 'All' ? 'Select a realm to inspect its modules.' : 'Filter counts use verified activity and completion data only.')}</p>
+        ${state.filter !== 'all' ? `<button type="button" class="da-map__btn da-map__btn--primary" data-map-show-all>Show all realms</button>` : ''}
+      </div>`;
+  }
+
+  function emptyListHtml() {
+    return `<div class="da-map__vlist-empty">No realms match this filter.</div>`;
+  }
+
+  function paint() {
+    if (!isAlive()) return;
+    const model = buildModel();
+
+    let focusInfo = null;
+    const active = document.activeElement;
+    if (active && active.closest && root.contains(active)) {
+      const host = active.closest('#da-map-canvas-host, #da-map-inspector-host, #da-map-mobile-list-host');
+      if (host) {
+        if (active.hasAttribute('data-map-region')) {
+          focusInfo = { hostId: host.id, attr: 'data-map-region', value: active.getAttribute('data-map-region') };
+        } else if (active.hasAttribute('data-map-module')) {
+          focusInfo = { hostId: host.id, attr: 'data-map-module', value: active.getAttribute('data-map-module') };
+        }
+      }
+    }
+
+    root.classList.toggle('is-fatal', Boolean(model.fatalError));
+    updateFilterBar(model);
+    renderErrorHost(model);
+
+    const mobileCount = root.querySelector('#da-map-mobile-list-count');
+    if (mobileCount) {
+      if (state.loading) mobileCount.textContent = 'Loading…';
+      else if (model.fatalError) mobileCount.textContent = '';
+      else mobileCount.textContent = state.filter === 'all'
+        ? `${model.counts.all} realm${model.counts.all === 1 ? '' : 's'}`
+        : `${model.filtered.length} shown`;
+    }
+
+    if (state.loading) {
+      canvasHost.innerHTML = loadingCanvasHtml(model);
+      inspectorHost.innerHTML = loadingInspectorHtml();
+      mobileListHost.innerHTML = loadingListHtml(model);
+      return;
+    }
+
+    if (model.fatalError) {
+      canvasHost.innerHTML = '';
+      inspectorHost.innerHTML = '';
+      mobileListHost.innerHTML = '';
+      return;
+    }
+
+    if (!model.filtered.length) {
+      canvasHost.innerHTML = emptyBoardHtml(model);
+      inspectorHost.innerHTML = emptyInspectorHtml(model);
+      mobileListHost.innerHTML = emptyListHtml(model);
+      restoreFocus(focusInfo);
+      return;
+    }
+
+    canvasHost.innerHTML = canvasHtml(model);
+    inspectorHost.innerHTML = model.selected ? inspectorHtml(model.selected) : emptyInspectorHtml(model);
+    const mobileItems = model.filtered.map((region) => mobileItemHtml(region)).join('');
+    mobileListHost.innerHTML = mobileItems ? `<ol class="da-map__vlist">${mobileItems}</ol>` : emptyListHtml();
+    restoreFocus(focusInfo);
+  }
+
+  function restoreFocus(focusInfo) {
+    if (!focusInfo) return;
+    const host = root.querySelector(`#${focusInfo.hostId}`);
+    if (!host) return;
+    const target = host.querySelector(`[${focusInfo.attr}="${focusInfo.value}"]`);
+    if (target && typeof target.focus === 'function') {
+      try { target.focus({ preventScroll: true }); } catch (_) { target.focus(); }
+    }
+  }
+
+  function updateFilterBar(model) {
+    root.querySelectorAll('[data-map-filter]').forEach((btn) => {
+      const key = btn.getAttribute('data-map-filter');
+      btn.setAttribute('aria-pressed', String(state.filter === key));
+      const countEl = btn.querySelector('[data-map-filter-count]');
+      if (!countEl) return;
+      if (state.loading || model.fatalError) {
+        countEl.textContent = key === 'all' ? `(${model.regions.length})` : '(…)';
+      } else {
+        const count = key === 'all'
+          ? model.counts.all
+          : key === 'active'
+            ? model.counts.active
+            : model.counts.completed;
+        countEl.textContent = `(${count})`;
+      }
+    });
+  }
+
+  function renderErrorHost(model) {
+    const host = root.querySelector('#da-map-error-host');
+    if (!host) return;
+    if (state.loading) {
+      host.innerHTML = '';
+      return;
+    }
+    if (model.fatalError) {
+      host.innerHTML = `
+        <div class="da-map__state da-map__state--error" role="alert">
+          <span class="da-map__state-icon" aria-hidden="true">${icon('triangle-alert', 30)}</span>
+          <h2 class="da-map__state-title">We couldn't load the academy map data</h2>
+          <p class="da-map__state-sub">The academy services did not respond. No placeholder progress is shown. Check your connection and try again.</p>
+          <button type="button" class="da-map__btn da-map__btn--primary" data-map-retry>${icon('activity', 16)}<span>Retry</span></button>
+        </div>`;
+      return;
+    }
+    if (model.errorKeys.length) {
+      const labels = [...new Set(model.errorKeys.map((key) => SOURCE_LABELS[key] || key))];
+      host.innerHTML = `
+        <div class="da-map__alert" role="alert">
+          <span class="da-map__alert-msg">${icon('triangle-alert', 18)}<span>Some progress details could not load (${safe(labels.join(', '))}). Unavailable details say 'Progress unavailable'.</span></span>
+          <button type="button" class="da-map__btn da-map__btn--ghost da-map__btn--sm" data-map-retry><span>Retry</span></button>
+        </div>`;
+      return;
+    }
+    host.innerHTML = '';
+  }
+
+  function announce(text) {
+    const live = root.querySelector('#da-map-live');
+    if (!live) return;
+    live.textContent = '';
+    setTimeout(() => {
+      if (live.isConnected) live.textContent = text;
+    }, 30);
+  }
+
+  function openModuleFromMap(id) {
+    if (!id) return;
+    const info = moduleInfo[id];
+    const meta = info ? info.meta : metaFor(id);
+    if (!meta) return;
+    const minLevel = info ? info.minLevel : minLevelFor(id, meta);
+    const currentLevel = typeof getStudentLevel === 'function' ? getStudentLevel(S.user) : userLevel;
+    const lockedNow = typeof canAccessLevel === 'function' ? !canAccessLevel(currentLevel, minLevel) : Boolean(info && info.locked);
+    if (lockedNow) {
+      if (typeof window.showLevelLockedModal === 'function') {
+        window.showLevelLockedModal({ requiredLevel: minLevel, currentLevel, moduleName: meta.plain || id });
+      } else if (typeof toast === 'function') {
+        toast(`${meta.plain || id} requires ${minLevel} rank to unlock.`, 'coral');
+      }
+      return;
+    }
+    if (shell.openModule) shell.openModule(meta.route, meta.tab);
+    else if (typeof openModule === 'function') openModule(meta.route, meta.tab);
+  }
+
+  async function runLoad() {
+    const seq = ++state.loadSeq;
+    state.loading = true;
+    state.errors = {};
+    state.attempted = [];
+    state.skipped = [];
+    state.data = {};
+    paint();
+
+    if (typeof Api === 'undefined') {
+      if (seq !== state.loadSeq || !isAlive()) return;
+      state.errors.api = true;
+      state.attempted = ['api'];
+      state.loading = false;
+      paint();
+      return;
+    }
+
+    const sourceAllowed = (moduleIds) => moduleIds.some((id) => moduleInfo[id] && !moduleInfo[id].locked);
+    const requests = [
+      { key: 'overview', modules: [], fetch: () => Api.dashboardOverview(), apply: (r) => { state.data.overview = r; } },
+      { key: 'grammar', modules: ['grammar'], fetch: () => Api.grammarProgress(), apply: (r) => { state.data.grammar = r; } },
+      { key: 'vocab', modules: ['vocabulary'], fetch: () => Api.vocab(), apply: (r) => { state.data.vocab = r; } },
+      { key: 'weak', modules: ['weakwords'], fetch: () => Api.getWeakWordsDaily(), apply: (r) => { state.data.weak = r; } },
+      { key: 'lessons', modules: ['lessons'], fetch: () => Api.lessons(), apply: (r) => { state.data.lessons = r; } },
+      { key: 'reading', modules: ['reading'], fetch: () => Api.readingProgress(), apply: (r) => { state.data.reading = r; } },
+      { key: 'story', modules: ['story'], fetch: () => Api.myStoryAttempts(), apply: (r) => { state.data.story = r; } },
+      { key: 'situational', modules: ['situational'], fetch: () => Api.mySituationalAttempts(), apply: (r) => { state.data.situational = r; } },
+      { key: 'exams', modules: ['exams'], fetch: () => Api.myExams(), apply: (r) => { state.data.exams = r; } },
+      { key: 'challenges', modules: ['adventures'], fetch: () => Api.getChallenges(), apply: (r) => { state.data.challenges = r; } },
+      { key: 'idioms', modules: ['idioms'], fetch: () => Api.getIdiomsStats(), apply: (r) => { state.data.idioms = r; } },
+      { key: 'simulation', modules: ['simulator'], fetch: () => Api.simulationStats(), apply: (r) => { state.data.simulation = r; } },
+      { key: 'worldStage', modules: ['world-stage'], fetch: () => Api.worldStageStats(), apply: (r) => { state.data.worldStage = r; } },
+      { key: 'peer', modules: ['peer-gd', 'peer-1on1'], fetch: () => Api.myPeerSessions(), apply: (r) => { state.data.peer = r; } },
+      { key: 'debate', modules: ['debate'], fetch: () => Api.myDebateAttempts(), apply: (r) => { state.data.debate = r; } },
+    ];
+
+    const tasks = [];
+    requests.forEach((req) => {
+      if (req.modules.length && !sourceAllowed(req.modules)) {
+        state.skipped.push(req.key);
+        return;
+      }
+      state.attempted.push(req.key);
+      tasks.push(
+        Promise.resolve()
+          .then(req.fetch)
+          .then((result) => {
+            if (seq !== state.loadSeq || !isAlive()) return;
+            req.apply(result);
+          })
+          .catch(() => {
+            if (seq !== state.loadSeq || !isAlive()) return;
+            state.errors[req.key] = true;
+          })
+      );
+    });
+
+    await Promise.allSettled(tasks);
+    if (seq !== state.loadSeq || !isAlive()) return;
+    state.loading = false;
+    paint();
+  }
+
+  /* ------------------------------- markup -------------------------------- */
+  mount.innerHTML = `
+    <div class="da-map">
+      <header class="da-map__header">
+        <div class="da-map__header-top">
+          <button type="button" class="da-map__back" data-map-back-home>${icon('chevron-right', 16)}<span>Back to home</span></button>
+          <div class="da-map__header-chips">
+            <span class="da-map__chip">${icon('shield', 15)}<span>${safe(tierTitle)} · ${safe(userLevel)}</span></span>
+            <span class="da-map__chip">${icon('map', 15)}<span>${totalOpen} of ${totalModules} modules open at your level</span></span>
+          </div>
+        </div>
+        <div class="da-map__header-main">
+          <p class="da-map__eyebrow">Dragon Academy</p>
+          <h1 class="da-map__title">Academy World</h1>
+          <p class="da-map__sub">Explore all five realms and ${totalModules} modules. Each realm shows real access rules and the progress recorded for your account; where the data cannot establish completion, it says so.</p>
+        </div>
+      </header>
+
+      <div class="da-map__toolbar">
+        <div class="da-map__filters" role="group" aria-label="Filter realms">
+          <button type="button" class="da-map__filter" data-map-filter="all" aria-pressed="true"><span>All</span><span class="da-map__filter-count" data-map-filter-count>(${regionMeta.length})</span></button>
+          <button type="button" class="da-map__filter" data-map-filter="active" aria-pressed="false"><span>In Progress</span><span class="da-map__filter-count" data-map-filter-count>(…)</span></button>
+          <button type="button" class="da-map__filter" data-map-filter="completed" aria-pressed="false"><span>Completed</span><span class="da-map__filter-count" data-map-filter-count>(…)</span></button>
+        </div>
+        <p class="da-map__hint">${icon('compass', 16)}<span>Select a realm on the map or in the list to inspect its modules.</span></p>
+      </div>
+
+      <div id="da-map-error-host"></div>
+
+      <div class="da-map__workspace">
+        <section class="da-map__board" aria-labelledby="da-map-board-title">
+          <div class="da-map__board-head">
+            <div>
+              <h2 class="da-map__board-title" id="da-map-board-title">Map of the realms</h2>
+              <p class="da-map__board-sub">Five realms connected in learning order. Select a realm to inspect its modules.</p>
+            </div>
+          </div>
+          <div id="da-map-canvas-host"></div>
+        </section>
+        <aside class="da-map__inspector" id="da-map-inspector-host" aria-label="Selected realm details"></aside>
+      </div>
+
+      <section class="da-map__mobile-list" aria-labelledby="da-map-mobile-list-title">
+        <div class="da-map__vlist-head">
+          <h2 class="da-map__vlist-title" id="da-map-mobile-list-title">Realms</h2>
+          <span class="da-map__mono" id="da-map-mobile-list-count"></span>
+        </div>
+        <div id="da-map-mobile-list-host"></div>
+      </section>
+
+      <p class="da-map__sr-only" id="da-map-live" role="status" aria-live="polite"></p>
+    </div>`;
+
+  root = mount.querySelector('.da-map');
+  canvasHost = mount.querySelector('#da-map-canvas-host');
+  inspectorHost = mount.querySelector('#da-map-inspector-host');
+  mobileListHost = mount.querySelector('#da-map-mobile-list-host');
+
+  /* ------------------------------- events -------------------------------- */
+  root.addEventListener('error', (e) => {
+    const img = e.target;
+    if (img && img.tagName === 'IMG' && img.classList.contains('da-map__img')) {
+      img.classList.add('is-broken');
+    }
+  }, true);
+
+  root.addEventListener('click', (e) => {
+    const target = e.target;
+    if (!target || typeof target.closest !== 'function') return;
+
+    if (target.closest('[data-map-retry]')) {
+      runLoad();
+      return;
+    }
+
+    if (target.closest('[data-map-show-all]')) {
+      state.filter = 'all';
+      state.userSelected = false;
+      paint();
+      announce('Showing all realms.');
+      return;
+    }
+
+    if (target.closest('[data-map-back-home]')) {
+      if (typeof setView === 'function') setView('map');
+      return;
+    }
+
+    const filterBtn = target.closest('[data-map-filter]');
+    if (filterBtn) {
+      const next = filterBtn.getAttribute('data-map-filter');
+      if (!next || next === state.filter) return;
+      state.filter = next;
+      state.userSelected = false;
+      paint();
+      const model = buildModel();
+      const count = next === 'all'
+        ? model.counts.all
+        : next === 'active'
+          ? model.counts.active
+          : model.counts.completed;
+      const label = next === 'all' ? 'All realms' : next === 'active' ? 'In Progress' : 'Completed';
+      announce(`${label}: ${count} realm${count === 1 ? '' : 's'} shown.`);
+      return;
+    }
+
+    const moduleBtn = target.closest('[data-map-module]');
+    if (moduleBtn) {
+      openModuleFromMap(moduleBtn.getAttribute('data-map-module'));
+      return;
+    }
+
+    const regionBtn = target.closest('[data-map-region]');
+    if (regionBtn) {
+      const key = regionBtn.getAttribute('data-map-region');
+      if (!key) return;
+      state.selected = key;
+      state.userSelected = true;
+      paint();
+      const region = buildModel().regions.find((r) => r.key === key);
+      if (region) announce(`${region.name} selected. ${region.label}. ${region.progressLine}.`);
+    }
+  });
+
+  /* -------------------------------- start -------------------------------- */
+  // First visits should open at the top; setView restores a saved position
+  // afterwards when this view is revisited.
+  const viewScroller = document.getElementById('view');
+  if (viewScroller) viewScroller.scrollTop = 0;
+  runLoad();
 };
 
 /* --------------------------------------------------------------------------

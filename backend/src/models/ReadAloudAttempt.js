@@ -34,6 +34,18 @@ const readAloudAttemptSchema = new mongoose.Schema(
     improvements: [{ type: String }],            // Actionable improvement steps
     accentTraining: [accentTrainingWordSchema],  // Targeted phonetic training cards for mispronounced words
     accentDrills: [{ type: String }],            // Accent training drills
+    speechMetrics: {
+      engine: { type: String, default: '' },
+      model: { type: String, default: '' },
+      audioSeconds: { type: Number, default: 0 },
+      activeSpeechSeconds: { type: Number, default: 0 },
+      pauseCount: { type: Number, default: 0 },
+      longPauseCount: { type: Number, default: 0 },
+      avgPauseSeconds: { type: Number, default: 0 },
+      maxPauseSeconds: { type: Number, default: 0 },
+      silenceRatio: { type: Number, default: 0 },
+      articulationWpm: { type: Number, default: 0 },
+    },
     teacherComment: { type: String, default: '' },
   },
   { timestamps: true }

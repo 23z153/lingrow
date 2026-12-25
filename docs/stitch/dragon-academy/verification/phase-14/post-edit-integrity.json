@@ -1,0 +1,133 @@
+{
+  "checks": {
+    "branch": true,
+    "head": true,
+    "protectedFilesUnchanged": true,
+    "baselineNonTargetFilesUnchanged": true,
+    "phase13BackupsUnchanged": true,
+    "priorPhaseEvidenceInventoryUnchanged": true,
+    "jsBackupHash": true,
+    "cssBackupHash": true,
+    "jsSingleMarkers": true,
+    "jsPrefixByteIdentical": true,
+    "jsSuffixByteIdentical": true,
+    "cssBackupExactPrefix": true,
+    "cssAppendStartsWithMarker": true,
+    "cssSelectorsScoped": true,
+    "jsSyntaxCheckedSeparately": true,
+    "internalExpectedPrefix": true,
+    "screenshotsInventory": true,
+    "browserResultsAllPass": true
+  },
+  "details": {
+    "branch": "ui-redesign/dragon-map-shell",
+    "head": "16d6a922648cee2d8e1eaebb0df7be50e80e0da2",
+    "protectedFilesUnchanged": {
+      "count": 11,
+      "bad": []
+    },
+    "baselineNonTargetFilesUnchanged": {
+      "count": 43,
+      "bad": []
+    },
+    "phase13BackupsUnchanged": {
+      "count": 2,
+      "bad": []
+    },
+    "priorPhaseEvidenceInventoryUnchanged": {
+      "phasesChecked": 12,
+      "bad": []
+    },
+    "jsBackupHash": {
+      "bytes": 335705,
+      "sha": "8348ef79dbf42e0366edd03463429fe268e0d9af33bca4e63030c202c3eeea6c"
+    },
+    "cssBackupHash": {
+      "bytes": 190096,
+      "sha": "f8d64b63edbd85c1f8c9331d044d1aa53cb832428b762efb51cad4622d7676dc"
+    },
+    "jsSingleMarkers": {
+      "raByte": 14451,
+      "vocabByte": 64522
+    },
+    "jsPrefixByteIdentical": {
+      "prefixHash": "26ef0386acc12d40fbcb2126d8a3e53597b1338da7f6429755291c560ce93cb6",
+      "expected": "26ef0386acc12d40fbcb2126d8a3e53597b1338da7f6429755291c560ce93cb6"
+    },
+    "jsSuffixByteIdentical": {
+      "suffixHash": "c61e3e4d5d305f3a4d6883b0ad522fbd32b72d28e97c4dc3a91b98e4c2c68d3b",
+      "expected": "c61e3e4d5d305f3a4d6883b0ad522fbd32b72d28e97c4dc3a91b98e4c2c68d3b"
+    },
+    "cssBackupExactPrefix": {
+      "backupBytes": 190096,
+      "targetBytes": 219265,
+      "appendedBytes": 29169
+    },
+    "cssAppendStartsWithMarker": {
+      "markerCount": 1,
+      "first80": "\"\\r\\n/* Phase 14 — Speaking Volcano / Read Aloud */\\r\\n\\r\\n.da-readaloud,\\r\\n.da-readalou\""
+    },
+    "cssSelectorsScoped": {
+      "selectorCount": 194,
+      "unscoped": []
+    },
+    "targetHashes": {
+      "frontend/js/views-student.js": {
+        "bytes": 373903,
+        "sha256": "a758cfc2283caf797361c5993c426727b75a1fb8c1910c06149971141ef4a9bd",
+        "blockBytes": 50071,
+        "blockSha256": "5a7c80083c8e99f6f0a8a1b52c60996f6a9cc1661246660ebefe1ac5d26c5075",
+        "prefixSha256": "26ef0386acc12d40fbcb2126d8a3e53597b1338da7f6429755291c560ce93cb6",
+        "suffixSha256": "c61e3e4d5d305f3a4d6883b0ad522fbd32b72d28e97c4dc3a91b98e4c2c68d3b",
+        "normalisedLines": 7416
+      },
+      "frontend/css/dragon-stitch.css": {
+        "bytes": 219265,
+        "sha256": "45be99c06fc09117c9a9e24e6b4d3376636c4779ec22a30f4c3b7ad2ac78bb6c",
+        "appendedBytes": 29169,
+        "appendedSha256": "0cd82d5fe09b909ebd26dba23e4066e2e35ea035ed7df5b7b71eb552a6c04067"
+      },
+      "backups": {
+        "views-student.js.20261225-153216.bak": {
+          "bytes": 335705,
+          "sha256": "8348ef79dbf42e0366edd03463429fe268e0d9af33bca4e63030c202c3eeea6c"
+        },
+        "dragon-stitch.css.20261225-153216.bak": {
+          "bytes": 190096,
+          "sha256": "f8d64b63edbd85c1f8c9331d044d1aa53cb832428b762efb51cad4622d7676dc"
+        }
+      }
+    },
+    "screenshotsInventory": {
+      "files": [
+        "browser-results.json",
+        "empty-1440-light-mocked.png",
+        "error-1440-light-mocked.png",
+        "grading-failure-1440-light-mocked.png",
+        "library-1440-light-mocked.png",
+        "library-390-dark-mocked.png",
+        "library-390-light-mocked.png",
+        "loading-1440-light-mocked.png",
+        "matrix-1440-dark-mocked.png",
+        "matrix-1440-light-mocked.png",
+        "matrix-768-dark-mocked.png",
+        "matrix-768-light-mocked.png",
+        "reading-1440-light-mocked.png",
+        "reading-390-dark-mocked.png",
+        "reading-390-light-mocked.png",
+        "recording-1440-light-mocked.png",
+        "reduced-motion-1440-light-mocked.png",
+        "result-1440-light-mocked.png"
+      ],
+      "missingReq": []
+    },
+    "browserResultsAllPass": {
+      "total": 25,
+      "passed": 25,
+      "failedCount": 0,
+      "failed": [],
+      "notTested": []
+    }
+  },
+  "allOk": true
+}

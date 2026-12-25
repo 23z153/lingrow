@@ -1,0 +1,113 @@
+PHASE 14 READ-ONLY PREFLIGHT BASELINE
+timestamp=20261225-145436
+branch=ui-redesign/dragon-map-shell
+head=16d6a922648cee2d8e1eaebb0df7be50e80e0da2
+
+GIT STATUS --SHORT
+M frontend/index.html
+ M frontend/js/discover/discover.js
+ M frontend/js/map-home.js
+ M frontend/js/views-dragon-academy.js
+ M frontend/js/views-idioms.js
+ M frontend/js/views-reading.js
+ M frontend/js/views-simulator.js
+ M frontend/js/views-student.js
+ M frontend/js/views-weakwords.js
+ M frontend/js/views-world-stage.js
+?? docs/stitch/
+?? frontend/css/dragon-stitch.css
+?? frontend/img/stitch/
+?? opencode.jsonc
+
+PHASE EVIDENCE DIRECTORIES
+phase-2: files=57 dirs=1
+phase-3: files=30 dirs=1
+phase-4: files=26 dirs=1
+phase-5: files=67 dirs=6
+phase-6: files=17 dirs=1
+phase-7: files=22 dirs=1
+phase-8: files=21 dirs=1
+phase-9: files=20 dirs=1
+phase-10: files=19 dirs=1
+phase-11: files=20 dirs=1
+phase-12: files=17 dirs=1
+phase-13: files=19 dirs=1
+phase-14: files=0 dirs=0
+
+SOURCE HASHES
+frontend/js/shell.js :: 17001 bytes sha256=AECC4D22C4A7C21B60DE5FED594DDB661ECC72AFC2DB70DB6DA477BFD9812D52
+frontend/js/app.js :: 72443 bytes sha256=3A6E5B0F08A316E2D9D58274080F140444F5FA09462364E9C22DEA5C64259C90
+frontend/js/api.js :: 33461 bytes sha256=E4FA09471593CB9DEC63AC1D5B14E25DAB0929C8BD88EF14892FF01956C1E0C8
+frontend/js/speech.js :: 19619 bytes sha256=B301855DC6434020B3E28F4EA40EE453EEA6BCF1F1B68ECF5ABE8E9995C0DFDF
+frontend/js/mic-ui.js :: 5953 bytes sha256=8EEA74BAD792F4C9B5CA76792EB52A3303DF371E2A2F56C703DD8557FBB88DF2
+frontend/js/practice-ui.js :: 6345 bytes sha256=59BBF396F0C07365236C8A22D738B8C24D3E15E36557105D608C4E4E140EA0B9
+frontend/js/views-student.js :: 335705 bytes sha256=8348EF79DBF42E0366EDD03463429FE268E0D9AF33BCA4E63030C202C3EEEA6C
+frontend/js/views-dragon-academy.js :: 172135 bytes sha256=F888BE2C24C8B134AB9760B59CB5F3C07DC78DF1D9045A9F43174A973AD412FE
+frontend/js/map-home.js :: 59153 bytes sha256=F12946772A0B0233BF5F6D2A3C3ABF975B737E7E3593682B73D235F9B7C0B645
+frontend/js/views-world-stage.js :: 57711 bytes sha256=735CF05C052517A2A0467ABAC0872E9A02CB0F53C8EF30D5FCC33A97EBA18F49
+frontend/js/views-simulator.js :: 58510 bytes sha256=5F07714739F9A2A6EA73AB7F7BE0BB6C5362BE97531E803FF465C7EF53A747F0
+frontend/js/views-weakwords.js :: 44403 bytes sha256=787261A1C4BE5E6FD2B4A77A323A35FAEC445E949C7A3B1CAE3B09859D3CA640
+frontend/js/views-idioms.js :: 60285 bytes sha256=3F66F17C098AC681FAC13EA75E1F9435B5AF539DFC3517EFA9F403E8AAE60619
+frontend/js/views-reading.js :: 42365 bytes sha256=F3C4CA481B0D176056A7611A727042456F5D679B0F9987685D8DEC6037A885A4
+frontend/js/discover/discover.js :: 5975 bytes sha256=30B0CBD09C3D9B1064ACD3E729A908852E8B84D75E5D8190EF8074757A127473
+frontend/js/discover/discover-api.js :: 4572 bytes sha256=6DB57CA01AC882C630A4A249B482FB4411E54258EF867A883B3E984BAF49717C
+frontend/js/discover/discover-player.js :: 15451 bytes sha256=7D57CE020E8E8B7C6772BE3ACF1E3ED0C5DC93631C8AD48259751278B489F035
+frontend/js/discover/discover-preferences.js :: 7734 bytes sha256=6C7BD0D682596E882787BF007B7ED5FEABDE435EA2D970825698040144324519
+frontend/js/discover/discover-interactions.js :: 2741 bytes sha256=8C658E83DC97E1D4445353CB9C0893C55DFA71D98BED570B5357A466788B8DB5
+frontend/js/discover/discover-booster.js :: 9984 bytes sha256=CF219469CF61A09B46433B074B7394EDA177C7A29C25F45FFD856CF047084269
+frontend/js/discover/discover-progress.js :: 3238 bytes sha256=48942252FA907D5729F6D6B83D5BCD92F6F71B803103AED21E83524C4F149464
+frontend/js/discover/discover-feed.js :: 38058 bytes sha256=0955FE2CDF93B3E369E5A45CB02989FF005995274AFDC2EC234B0898568DE039
+frontend/js/discover/discover-admin.js :: 23107 bytes sha256=4E22501C77738AA707FC48AFECB97117000B823AFFEA0CBDB35CD40592094AD7
+frontend/css/dragon-stitch.css :: 190096 bytes sha256=F8D64B63EDBD85C1F8C9331D044D1AA53CB832428B762EFB51CAD4622D7676DC
+frontend/css/world-stage.css :: 19429 bytes sha256=077426AA25D9D80E36D5C09FEE56FAC0EC17950BB49C0448BD61B90E76339CEA
+frontend/index.html :: 7589 bytes sha256=C654900BB441843DE72F4E5485FD82F0D41E1EB6317B2DB86611020B44741334
+
+BACKEND HASHES
+backend/src/routes/story.js :: 4668 bytes sha256=A8A21A2F0D6E221C2EE136B33868ECAF180938B8550F791DC58FB534BE3D4666
+backend/src/routes/reading.js :: 18706 bytes sha256=196FB3B785A18204261A5371E3B7942F8BEB2F7B90E19F4029CDF7C84A8C5296
+backend/src/routes/practice.js :: 8736 bytes sha256=EA3416CC23DA59211078839F39261DA3966B218C9FD503B13A5A1CBBE30E3EA6
+backend/src/routes/weakwords.js :: 7522 bytes sha256=1E5A229ECF27E707906DF3DA784BD539CFBC9A93D7809B8AF67FCA2468A2A944
+backend/src/routes/listening.js :: 3633 bytes sha256=4ADB8EA0050F9078FA8C4FBAD94BD301B1D603CBF22368AFE240F35065C0A842
+backend/src/routes/lessons.js :: 2681 bytes sha256=443221284E6D7FA51BF2F29FF773F47A8EB8D64C060320E0C015C73B9DF8AFF3
+backend/src/routes/idioms.js :: 27546 bytes sha256=5DB715D5C76A7A35DCF915631BE207C94C619681D56EF4FF279344A10319D9D1
+backend/src/routes/simulation.js :: 18775 bytes sha256=44852206F73F04A2F26C321C8B942F82C37C1C66D80C5ACB7F00F815A85B40E3
+backend/src/routes/situational.js :: 6411 bytes sha256=EED9ECB9DF45C949F923255A213E221DF05BE31304FB5178E329825F2C0DF902
+backend/src/routes/worldStage.js :: 12475 bytes sha256=F68764D5916ABD827D2033E9A4999717D003CE45FBF6D3F9AA1ECDCED68D5C20
+backend/src/routes/debate.js :: 48661 bytes sha256=3316205B8F68C12AF8C01323168CAB87BF940A0111B950BC6CB39DFAA1FA64E3
+backend/src/routes/peer.js :: 3513 bytes sha256=ABE515B2FA533D67907C21020CABF9744A5049CF7B5462B28C71B30009D8FAEF
+backend/src/routes/exam.js :: 20001 bytes sha256=29DA61A34204D4B86714A6DA478E9D84D04E42AB7C324A3774870CF5154A80BE
+backend/src/routes/challenges.js :: 3415 bytes sha256=D20246F9A7991965DCC1AF179A0B9453CD03EEDE84982AB6C985CD8312B9F0E9
+backend/src/app.js :: 9184 bytes sha256=0B02DF9E015014DF4D1541311973D40A588F2916206EC95D9EAA9BF27663984D
+backend/src/middleware/auth.js :: 1004 bytes sha256=CE2DADB57DB246B11A067F4316C3B55B53E5A76F53A360492D9BA8F67D8C6086
+backend/src/middleware/levelGate.js :: 5097 bytes sha256=175BC0EF4FB0467A9FE274D669F888D1F3D0C9DCF7C80F2D234F4704CD79DF71
+
+PHASE 13 BACKUPS/HASHES
+docs\stitch\dragon-academy\verification\phase-13\dragon-stitch.css.20261225-144150.bak :: 184053 bytes sha256=018F9BD597E9E3B30BEF14AEB382B6D09401B45EF959E854000CB0B2283DF6CD
+docs\stitch\dragon-academy\verification\phase-13\views-student.js.20261225-144150.bak :: 328799 bytes sha256=E65471F31C4F5CCCA4980308C8C2C760E30963B9E561B48E25D2B83027CDB953
+views-student prefix_identical_vs_phase13_backup=True
+views-student suffix_identical_vs_phase13_backup=True
+views-student story_block_bytes_before=9080 after=15986
+dragon-stitch.css phase13_backup_is_exact_prefix=True
+dragon-stitch.css appended_bytes=6043
+
+DISCOVER SUBSYSTEM VS HEAD
+frontend/js/discover/discover-admin.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover-api.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover-booster.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover-feed.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover-interactions.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover-player.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover-preferences.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover-progress.js: matches_HEAD=False modified_in_status=False
+frontend/js/discover/discover.js: matches_HEAD=False modified_in_status=True
+
+MODIFIED FILE VS HEAD BYTES
+frontend/js/discover/discover.js: head_bytes=2981 current_bytes=5975 differs=True
+frontend/js/map-home.js: head_bytes=42236 current_bytes=59153 differs=True
+frontend/js/views-dragon-academy.js: head_bytes=116745 current_bytes=172135 differs=True
+frontend/js/views-idioms.js: head_bytes=56424 current_bytes=60285 differs=True
+frontend/js/views-reading.js: head_bytes=38677 current_bytes=42365 differs=True
+frontend/js/views-simulator.js: head_bytes=56071 current_bytes=58510 differs=True
+frontend/js/views-student.js: head_bytes=297847 current_bytes=335705 differs=True
+frontend/js/views-weakwords.js: head_bytes=41392 current_bytes=44403 differs=True
+frontend/js/views-world-stage.js: head_bytes=55808 current_bytes=57711 differs=True

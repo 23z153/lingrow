@@ -1,0 +1,334 @@
+{
+  "generatedAt": "2026-12-24T12:14:56.354Z",
+  "project": {
+    "id": "17402599972656584044",
+    "name": "projects/17402599972656584044",
+    "title": "LinGrow AI: Dragon Academy"
+  },
+  "referenceRoot": "docs/stitch/dragon-academy",
+  "summary": {
+    "screenCount": 8,
+    "desktopScreenCount": 4,
+    "mobileScreenCount": 4,
+    "desktopDimensions": [
+      "1280 × 1151",
+      "1280 × 1024"
+    ],
+    "mobileDimensions": [
+      "390 × 1249",
+      "390 × 1256",
+      "390 × 884"
+    ],
+    "totalScreenBytes": 43424442,
+    "grammarMobileNote": "The mobile grammar screen is titled \"Grammar Question — Mobile\" and shows the quiz-question state; no \"Grammar Lesson — Mobile\" screen exists in the project."
+  },
+  "designSystemInstance": {
+    "height": 1440,
+    "id": "node_6771385210439864432",
+    "label": "LinGrow AI — Dragon Academy Design System",
+    "sourceAsset": "assets/canvas_node_node_6771385210439864432",
+    "type": "DESIGN_SYSTEM_INSTANCE",
+    "width": 960
+  },
+  "screens": [
+    {
+      "title": "Student Dashboard — Desktop",
+      "slug": "student-dashboard-desktop",
+      "file": "screens/student-dashboard-desktop.html",
+      "path": "docs/stitch/dragon-academy/screens/student-dashboard-desktop.html",
+      "screenName": "projects/17402599972656584044/screens/node_16650622096551217610",
+      "screenId": "node_16650622096551217610",
+      "nodeId": "node_16650622096551217610",
+      "deviceType": "DESKTOP",
+      "width": 1280,
+      "height": 1151,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 8325919,
+      "htmlBytes": 8325935,
+      "htmlSha256": "aa2afdbc84d91d5479e8ac48aa0c7618b34dc6d20a6b97fbd2114e344c9b2055",
+      "embeddedAssetOccurrences": 7,
+      "uniqueEmbeddedAssetCount": 7,
+      "uniqueEmbeddedAssets": [
+        "ignis_academy_hero.jpg",
+        "region_grammar_castle.jpg",
+        "region_speaking_arena.jpg",
+        "region_vocab_library.jpg",
+        "region_whispering_grove.jpg",
+        "region_world_stage.jpg",
+        "student_avatar_arjun.jpg"
+      ],
+      "externalImageReferenceCount": 0,
+      "externalImageReferences": [],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    },
+    {
+      "title": "Student Dashboard — Mobile",
+      "slug": "student-dashboard-mobile",
+      "file": "screens/student-dashboard-mobile.html",
+      "path": "docs/stitch/dragon-academy/screens/student-dashboard-mobile.html",
+      "screenName": "projects/17402599972656584044/screens/node_3204692573409727786",
+      "screenId": "node_3204692573409727786",
+      "nodeId": "node_3204692573409727786",
+      "deviceType": "MOBILE",
+      "width": 390,
+      "height": 1249,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 7418615,
+      "htmlBytes": 7418625,
+      "htmlSha256": "0b46fa7db342a8bb7e3245819d07eb2567e1533a87f959038ccf0996037dd879",
+      "embeddedAssetOccurrences": 6,
+      "uniqueEmbeddedAssetCount": 6,
+      "uniqueEmbeddedAssets": [
+        "ignis_academy_hero.jpg",
+        "region_grammar_castle.jpg",
+        "region_speaking_arena.jpg",
+        "region_vocab_library.jpg",
+        "region_whispering_grove.jpg",
+        "region_world_stage.jpg"
+      ],
+      "externalImageReferenceCount": 0,
+      "externalImageReferences": [],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    },
+    {
+      "title": "Academy Map — Desktop",
+      "slug": "academy-map-desktop",
+      "file": "screens/academy-map-desktop.html",
+      "path": "docs/stitch/dragon-academy/screens/academy-map-desktop.html",
+      "screenName": "projects/17402599972656584044/screens/node_2150302321986041643",
+      "screenId": "node_2150302321986041643",
+      "nodeId": "node_2150302321986041643",
+      "deviceType": "DESKTOP",
+      "width": 1280,
+      "height": 1024,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 10154792,
+      "htmlBytes": 10154827,
+      "htmlSha256": "c5c24f86c3874557c696e99b1e9f83030162e13d589f6f8119cc3190f13c8bfd",
+      "embeddedAssetOccurrences": 8,
+      "uniqueEmbeddedAssetCount": 4,
+      "uniqueEmbeddedAssets": [
+        "region_grammar_castle.jpg",
+        "region_speaking_arena.jpg",
+        "region_vocab_library.jpg",
+        "student_avatar_arjun.jpg"
+      ],
+      "externalImageReferenceCount": 4,
+      "externalImageReferences": [
+        {
+          "originalFilename": "region_whispering_grove.jpg",
+          "alt": "Whispering Grove",
+          "extracted": false,
+          "localFilenameMatchedByName": "region_whispering_grove.jpg"
+        },
+        {
+          "originalFilename": "region_listening_observatory.jpg",
+          "alt": "Listening Observatory",
+          "extracted": false,
+          "localFilenameMatchedByName": null
+        },
+        {
+          "originalFilename": "region_reading_sanctuary.jpg",
+          "alt": "Reading Sanctuary",
+          "extracted": false,
+          "localFilenameMatchedByName": null
+        },
+        {
+          "originalFilename": "region_world_stage.jpg",
+          "alt": "World Stage",
+          "extracted": false,
+          "localFilenameMatchedByName": "region_world_stage.jpg"
+        }
+      ],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    },
+    {
+      "title": "Academy Map — Mobile",
+      "slug": "academy-map-mobile",
+      "file": "screens/academy-map-mobile.html",
+      "path": "docs/stitch/dragon-academy/screens/academy-map-mobile.html",
+      "screenName": "projects/17402599972656584044/screens/node_17294070702940755056",
+      "screenId": "node_17294070702940755056",
+      "nodeId": "node_17294070702940755056",
+      "deviceType": "MOBILE",
+      "width": 390,
+      "height": 1256,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 9252212,
+      "htmlBytes": 9252225,
+      "htmlSha256": "cdb1feedfd188aa6a3bd41e5e942531a787134fa0682c866f3a9520adaa40578",
+      "embeddedAssetOccurrences": 7,
+      "uniqueEmbeddedAssetCount": 3,
+      "uniqueEmbeddedAssets": [
+        "region_grammar_castle.jpg",
+        "region_speaking_arena.jpg",
+        "region_vocab_library.jpg"
+      ],
+      "externalImageReferenceCount": 4,
+      "externalImageReferences": [
+        {
+          "originalFilename": "region_whispering_grove.jpg",
+          "alt": "Whispering Grove",
+          "extracted": false,
+          "localFilenameMatchedByName": "region_whispering_grove.jpg"
+        },
+        {
+          "originalFilename": "region_listening_observatory.jpg",
+          "alt": "Listening Observatory",
+          "extracted": false,
+          "localFilenameMatchedByName": null
+        },
+        {
+          "originalFilename": "region_reading_sanctuary.jpg",
+          "alt": "Reading Sanctuary",
+          "extracted": false,
+          "localFilenameMatchedByName": null
+        },
+        {
+          "originalFilename": "region_world_stage.jpg",
+          "alt": "World Stage",
+          "extracted": false,
+          "localFilenameMatchedByName": "region_world_stage.jpg"
+        }
+      ],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    },
+    {
+      "title": "Grammar Lesson — Desktop",
+      "slug": "grammar-lesson-desktop",
+      "file": "screens/grammar-lesson-desktop.html",
+      "path": "docs/stitch/dragon-academy/screens/grammar-lesson-desktop.html",
+      "screenName": "projects/17402599972656584044/screens/node_9159300174692961862",
+      "screenId": "node_9159300174692961862",
+      "nodeId": "node_9159300174692961862",
+      "deviceType": "DESKTOP",
+      "width": 1280,
+      "height": 1024,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 1959195,
+      "htmlBytes": 1959204,
+      "htmlSha256": "5da31b44f1207639331d7c9bb97ef6d4282e7474049e5ec729698ebcd3ea6ddd",
+      "embeddedAssetOccurrences": 2,
+      "uniqueEmbeddedAssetCount": 2,
+      "uniqueEmbeddedAssets": [
+        "region_grammar_castle.jpg",
+        "student_avatar_arjun.jpg"
+      ],
+      "externalImageReferenceCount": 0,
+      "externalImageReferences": [],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    },
+    {
+      "title": "Grammar Question — Mobile",
+      "slug": "grammar-question-mobile",
+      "file": "screens/grammar-question-mobile.html",
+      "path": "docs/stitch/dragon-academy/screens/grammar-question-mobile.html",
+      "screenName": "projects/17402599972656584044/screens/node_4240903041529661265",
+      "screenId": "node_4240903041529661265",
+      "nodeId": "node_4240903041529661265",
+      "deviceType": "MOBILE",
+      "width": 390,
+      "height": 884,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 19444,
+      "htmlBytes": 19451,
+      "htmlSha256": "0730010f409d3b3d08cdd27e8836c6e57994167b0da12132320d8c7414533424",
+      "embeddedAssetOccurrences": 0,
+      "uniqueEmbeddedAssetCount": 0,
+      "uniqueEmbeddedAssets": [],
+      "externalImageReferenceCount": 0,
+      "externalImageReferences": [],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    },
+    {
+      "title": "Speaking Simulator — Desktop",
+      "slug": "speaking-simulator-desktop",
+      "file": "screens/speaking-simulator-desktop.html",
+      "path": "docs/stitch/dragon-academy/screens/speaking-simulator-desktop.html",
+      "screenName": "projects/17402599972656584044/screens/node_14479359853283378481",
+      "screenId": "node_14479359853283378481",
+      "nodeId": "node_14479359853283378481",
+      "deviceType": "DESKTOP",
+      "width": 1280,
+      "height": 1024,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 5463284,
+      "htmlBytes": 5463295,
+      "htmlSha256": "137eb9f2e1bc7422d489cd4974b9a283b5cf5fb363c8863ff793162e85c26c08",
+      "embeddedAssetOccurrences": 6,
+      "uniqueEmbeddedAssetCount": 3,
+      "uniqueEmbeddedAssets": [
+        "ai_partner_maya.jpg",
+        "region_speaking_arena.jpg",
+        "student_avatar_arjun.jpg"
+      ],
+      "externalImageReferenceCount": 0,
+      "externalImageReferences": [],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    },
+    {
+      "title": "Speaking Simulator — Mobile",
+      "slug": "speaking-simulator-mobile",
+      "file": "screens/speaking-simulator-mobile.html",
+      "path": "docs/stitch/dragon-academy/screens/speaking-simulator-mobile.html",
+      "screenName": "projects/17402599972656584044/screens/node_11063666515032909741",
+      "screenId": "node_11063666515032909741",
+      "nodeId": "node_11063666515032909741",
+      "deviceType": "MOBILE",
+      "width": 390,
+      "height": 884,
+      "screenType": "DESIGN",
+      "htmlMimeType": "text/html",
+      "htmlChars": 830874,
+      "htmlBytes": 830880,
+      "htmlSha256": "d98117e5b31be77544cd4595e45f45389305c945e6d5081d2876946592dcb6c3",
+      "embeddedAssetOccurrences": 1,
+      "uniqueEmbeddedAssetCount": 1,
+      "uniqueEmbeddedAssets": [
+        "ai_partner_maya.jpg"
+      ],
+      "externalImageReferenceCount": 0,
+      "externalImageReferences": [],
+      "perScreenScreenshot": {
+        "availableViaMcp": false,
+        "screenshotMetadata": {},
+        "note": "get_screen/list_screens returned empty screenshot metadata; no per-screen screenshot file resource was available."
+      }
+    }
+  ]
+}

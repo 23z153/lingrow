@@ -45,7 +45,8 @@
 | **Comprehensive Curriculum** | **243 grammar topics** spanning 5 proficiency tiers with **12,150 curated MCQs** from `LinGrow_QBank`, with sequential unlock gating (50% passing threshold). | **Real & Active** |
 | **Idioms & Phrasal Verbs Grove** | Dedicated **4-stage learning module** (Discover, Understand, Use, Master) for **Level 4-5 students** with separable/inseparable handling, base-verb grouping, and LinGrow_QBank style distractor rationales. | **Real & Active** |
 | **Live Group Discussions (GD)** | Multi-participant real-time transcript sync (1s interval), auto-silence speech detection, explicit submit, and centered bubble conversation UI. | **Real & Active** |
-| **1-on-1 Peer Practice** | Anonymized student matchmaking queue with randomized debate/speaking topics and post-session peer ratings. | **Real & Active** |
+| **1-on-1 Peer Practice Duels** | Anonymized 2-student live matchmaking with P2P WebRTC live voice + Web Audio formant masking, queue polling (`GET /api/peer/queue/status`), instant AI Sparring Partner switching, synchronized transcript turns + TTS fallback, post-duel 4-metric evaluation, server XP + `Peer Duelist` badge, WeakWords logging, and 1–5 star ratings. | **Real & Active** |
+| **Dragon Debate Arena** | 3-round adversarial debate arena supporting **1v1 vs Veritas-Drake AI** (Opening → Counter-Rebuttal → Closing Verdict) AND **Live 1v1 Student-vs-Student WebRTC Voice Debates** (`/api/debate/live/*`) with queue matchmaking, FOR/AGAINST side assignment, Web Audio formant voice masking, 3-round argument logging, and AI Judge scoring + XP. | **Real & Active** |
 | **Weak Words Lab** | Persistent error-tracking engine capturing mispronounced or failed words across all exercises, with targeted spaced-repetition drills. | **Real & Active** |
 | **World Stage** | Public speaking simulator with an interactive **Audience Engine** (bored, engaged, impressed, critical) reacting dynamically to speech tempo, pauses, and clarity. | **Real & Active** |
 | **Communication Simulator** | Scenario-based dialogue engine (Job Interviews, Tech Pitches, Campus Encounters, Daily Conversations) with instant multi-criteria rubric feedback. | **Real & Active** |
@@ -247,6 +248,10 @@ USER QUERY / ESSAY / SPEECH
 - **Student Reading (`/api/reading`, `requireOnboarded`):** `GET /api/reading/feed`, `GET /api/reading/passages/:id`, `POST /api/reading/passages/:id/start`, `POST /api/reading/passages/:id/submit`, `POST /api/reading/passages/:id/flag`, `POST /api/reading/attempts/:attemptId/feedback`, `GET /api/reading/history`, `GET /api/reading/progress`, `GET /api/reading/words/:word`, `POST /api/reading/words/:word/forge`.
 - **Teacher / Admin (`/api/reading`):** `GET /api/reading/analytics`, `GET/POST /api/reading/admin/passages`, `PUT /api/reading/admin/passages/:id`, `PATCH /api/reading/admin/passages/:id/status`, `POST /api/reading/admin/generate`.
 
+### ⚔️ Dragon Debate Arena Live 1v1 WebRTC API Summary (`/api/debate/live`, `requireOnboarded` + `requireModuleAccess('debate')`)
+- **Matchmaking & Signalling:** `POST /api/debate/live/queue`, `GET /api/debate/live/queue/status`, `POST /api/debate/live/queue/leave`, `GET /api/debate/live/matches/me`, `GET /api/debate/live/matches/:id?sinceSignalId=...`, `POST /api/debate/live/matches/:id/signal`.
+- **3-Round Clash & AI Judging:** `POST /api/debate/live/matches/:id/turn`, `POST /api/debate/live/matches/:id/end` *(computes FOR vs AGAINST verdict, awards idempotent server XP/badges, and logs missed debate keyTerms to `WeakWord`)* .
+
 ### 🛡️ Administrator Console (`views-admin.js`)
 - **User & Role Provisioning**: Manage student, teacher, and admin accounts.
 - **Curriculum Library Editor**: Add, edit, or reorder curriculum passages, vocabulary lists, and debate topics.
@@ -318,6 +323,7 @@ lingrow-ai/
 │   │   │   ├── activityService.js     # Monthly activity heatmap & timezone-aware streak engine
 │   │   │   ├── vocabularyDistributionService.js # 6-day rotational allocation & 5-question quiz
 │   │   │   ├── readingService.js      # Passage validation, AI pipeline lock, grading, WPM, XP & analytics
+│   │   │   ├── peerService.js         # 1-on-1 Peer Practice Duels matching, AI partner turns & rubric scoring
 │   │   │   ├── recommendationService.js # 70/30 interest/exploration feed & adaptive tier engine
 │   │   │   ├── readabilityService.js  # Word count, avg sentence length & Flesch-Kincaid metrics
 │   │   │   ├── interestTaxonomyService.js # Extendable interest taxonomy & free-text mapper
@@ -334,6 +340,7 @@ lingrow-ai/
 │       ├── setup.js                   # In-memory Mongo test environment
 │       ├── auth.test.js, idioms.test.js, gdRoom.test.js, debatePractice.test.js...
 │       ├── interestOnboarding.test.js, readingCitadel.test.js, personalDashboardDailyChallenge.test.js...
+│       ├── peerDuels.test.js...
 │       └── grammar.test.js, weakwords.test.js, simulation.test.js, examHall.test.js...
 └── frontend/                          # Zero-build static web client
     ├── index.html                     # Main single-page application shell
@@ -348,6 +355,7 @@ lingrow-ai/
         ├── app.js                     # Application controller & navigation router
         ├── api.js                     # Fetch client with auto-refresh token retry
         ├── speech.js                  # SpeechRecognition (STT) & SpeechSynthesis (TTS)
+        ├── peer-webrtc.js             # P2P WebRTC voice audio & Web Audio pitch-masking engine
         ├── dragon-mascot.js           # Procedural animated Dragon Mascot controller
         ├── icons.js                   # SVG icon definitions & theme icons
         ├── views-dragon-academy.js    # Realm map, Dragon Kingdom dashboard & quest hubs

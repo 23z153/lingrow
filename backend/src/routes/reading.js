@@ -61,6 +61,7 @@ router.get('/feed', async (req, res) => {
       mode,
       lastInterestKey,
       tierOverride,
+      taxonomy,
     });
 
     res.json({
@@ -167,7 +168,9 @@ router.get('/passages/:id', async (req, res) => {
     if (!isValidObjectId(req.params.id)) {
       return res.status(400).json({ error: 'Invalid passage ID.' });
     }
-    const passage = await ReadingPassage.findById(req.params.id).lean();
+    const passage = await ReadingPassage.findById(req.params.id)
+      .select('-flags -questions.correctIndex -questions.explanation')
+      .lean();
     if (!passage) return res.status(404).json({ error: 'Passage not found.' });
 
     if (req.user.role === 'student' && passage.status !== 'approved') {
@@ -186,7 +189,9 @@ router.post('/passages/:id/start', async (req, res) => {
     if (!isValidObjectId(req.params.id)) {
       return res.status(400).json({ error: 'Invalid passage ID.' });
     }
-    const passage = await ReadingPassage.findById(req.params.id).lean();
+    const passage = await ReadingPassage.findById(req.params.id)
+      .select('-flags -questions.correctIndex -questions.explanation')
+      .lean();
     if (!passage || (req.user.role === 'student' && passage.status !== 'approved')) {
       return res.status(404).json({ error: 'Passage not available.' });
     }

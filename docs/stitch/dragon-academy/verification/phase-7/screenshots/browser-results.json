@@ -1,0 +1,125 @@
+{
+  "steps": [
+    {
+      "name": "real route renders da-reading",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real feed empty state (0 approved passages in local DB)",
+      "ok": true,
+      "detail": "Reading Feed | My Progress & History | Tier 5 \u00b7 C1 | 1d Streak | Edit Interests | Refresh | All Feed (70/30) | \ud83d\udcbb Technology & Software"
+    },
+    {
+      "name": "[mocked] feed fixture card renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] passage opens reader",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] font/TTS controls respond (headless state)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] glossary modal opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] glossary closes on Escape",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] double-submit guard: exactly 1 submit request",
+      "ok": true,
+      "detail": "count=1"
+    },
+    {
+      "name": "[mocked] results render from mocked response",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "progress tab renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "race-feed: reading shell present before nav-away (loading or rendered)",
+      "ok": true,
+      "detail": "loading=False shell=True"
+    },
+    {
+      "name": "race-feed: stale feed does not overwrite listening",
+      "ok": true,
+      "detail": "stale=False dest=True"
+    },
+    {
+      "name": "race-passage: delayed passage does not overwrite listening",
+      "ok": true,
+      "detail": "staleReader=False dest=True"
+    },
+    {
+      "name": "feed 1440 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "feed 1440 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "feed 768 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "feed 768 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "feed 390 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "feed 390 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "[mocked] mobile reader renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "reduced motion media matched",
+      "ok": true,
+      "detail": "{\"reduced\": true}"
+    },
+    {
+      "name": "keyboard focus sample visible",
+      "ok": true,
+      "detail": "{\"tag\": \"BUTTON\", \"text\": \"Edit Interests\", \"outline\": \"solid\", \"shadow\": false}"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0 []"
+    }
+  ],
+  "page_errors": [],
+  "console_critical": [],
+  "notes": [
+    "Passage/reader/submit flow below uses mocked API fixtures because local DB has 0 approved passages; no real submit/start performed."
+  ],
+  "critical_console_errors": []
+}

@@ -1,0 +1,62 @@
+{
+  "assetName": "assets/canvas_node_node_6771385210439864432",
+  "version": null,
+  "copiedFrom": null,
+  "displayName": "LinGrow AI — Dragon Academy Design System",
+  "manifestKeys": [
+    "components",
+    "identity",
+    "isGeneratingComponents",
+    "designMd",
+    "source",
+    "version",
+    "tokens"
+  ],
+  "manifestJsonLength": 34561,
+  "designMdLength": 8513,
+  "manifestDesignMdMatchesThemeDesignMd": true,
+  "componentFamilies": [
+    {
+      "id": "badge",
+      "name": "Badge",
+      "category": "Feedback",
+      "filePath": "components/badge.html",
+      "variantCount": 2
+    },
+    {
+      "id": "button",
+      "name": "Button",
+      "category": "Actions",
+      "filePath": "components/button.html",
+      "variantCount": 3
+    },
+    {
+      "id": "card",
+      "name": "Card",
+      "category": "Containment",
+      "filePath": "components/card.html",
+      "variantCount": 3
+    },
+    {
+      "id": "tabs",
+      "name": "Tabs",
+      "category": "Navigation",
+      "filePath": "components/tabs.html",
+      "variantCount": 2
+    },
+    {
+      "id": "typography",
+      "name": "Typography",
+      "category": "Components",
+      "filePath": "components/typography.html",
+      "variantCount": 3
+    }
+  ],
+  "tokenCounts": {
+    "type": 11,
+    "colors": 19,
+    "surface": 2,
+    "spacing": 7,
+    "radius": 6
+  }
+}

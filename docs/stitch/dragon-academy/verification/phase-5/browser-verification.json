@@ -1,0 +1,39 @@
+﻿{
+  "phase": "phase-5-world-stage",
+  "date": "2026-04-11",
+  "scope": {
+    "modified": ["frontend/js/views-world-stage.js"],
+    "appended": ["frontend/css/dragon-stitch.css (.da-world-stage block only)"],
+    "untouched": ["frontend/css/world-stage.css","frontend/js/speech.js","frontend/js/mic-ui.js","frontend/js/turn-ui.js","frontend/js/practice-ui.js","frontend/js/api.js","frontend/js/app.js","frontend/js/shell.js","frontend/index.html","backend/**"]
+  },
+  "staticChecks": {
+    "nodeCheckViewsWorldStage": {"command":"node --check frontend/js/views-world-stage.js","exitCode":0,"pass":true},
+    "gitDiffCheck": {"command":"git diff --check -- frontend/js/views-world-stage.js frontend/css/dragon-stitch.css","pass":true,"note":"LF/CRLF warning only; no whitespace/error markers"},
+    "daWorldStageClassCount": 7,
+    "scoreSubtitle95": true,
+    "scoreSubtitle100Present": false,
+    "disclosureSetup": true,
+    "disclosureLive": true,
+    "retryDedupeGuard": true,
+    "questionAriaRegion": true,
+    "questionAriaLive": true,
+    "questionFocus": true
+  },
+  "automatedTests": {
+    "command": "cd backend && npx vitest run tests/worldStage.test.js tests/gate3bModuleGates.test.js tests/levelAccess.test.js tests/gate4FrontendIntegration.test.js",
+    "pass": true,
+    "testFilesPassed": 4,
+    "testsPassed": 62,
+    "duration": "18.10s",
+    "notes": "Pre-existing Mongoose findOneAndUpdate deprecation warnings observed."
+  },
+  "browserVerification": {
+    "realTextModeDemoAccount": {"executed": false, "reason": "No browser automation harness attached in this run and no confirmed running backend+Mongo demo session; no fake evidence claimed."},
+    "simulatedVoiceStates": {"executed": false, "reason": "No real mic requested by instruction; no browser harness attached. Code-level state/handler wiring confirmed unchanged."},
+    "screenshotsCaptured": false
+  },
+  "hashes": {
+    "frontend/js/views-world-stage.js": {"before":"E317C5E4F190911C78CBDEF8A3047A626647468E5BEB54EE53B552DE54FB689D","after":"39C036E7BB3A737D04D19C118AD307678AB5422A2029C4A96123986EBA318922"},
+    "frontend/css/dragon-stitch.css": {"before":"EECA3A869432D1B87C5991C95DEE39E03EDBA0DEDF64CDF9EF8EA8E169AD3B13","after":"65860C54CDCE68E8DBD91DC2432F1B77B65636139E76A9F9A4618A1299F45164"}
+  }
+}

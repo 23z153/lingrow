@@ -1,0 +1,82 @@
+{
+  "capturedAt": "2026-12-25T10:02:24.150Z",
+  "branch": "ui-redesign/dragon-map-shell",
+  "head": "16d6a922648cee2d8e1eaebb0df7be50e80e0da2",
+  "files": {
+    "frontend/js/views-student.js": {
+      "bytes": 335705,
+      "sha256": "8348ef79dbf42e0366edd03463429fe268e0d9af33bca4e63030c202c3eeea6c"
+    },
+    "frontend/css/dragon-stitch.css": {
+      "bytes": 190096,
+      "sha256": "f8d64b63edbd85c1f8c9331d044d1aa53cb832428b762efb51cad4622d7676dc"
+    },
+    "frontend/js/app.js": {
+      "bytes": 72443,
+      "sha256": "3a6e5b0f08a316e2d9d58274080f140444f5fa09462364e9c22dea5c64259c90"
+    },
+    "frontend/js/api.js": {
+      "bytes": 33461,
+      "sha256": "e4fa09471593cb9dec63ac1d5b14e25dab0929c8bd88ef14892ff01956c1e0c8"
+    },
+    "frontend/js/speech.js": {
+      "bytes": 19619,
+      "sha256": "b301855dc6434020b3e28f4ea40ee453eea6bcf1f1b68ecf5abe8e9995c0dfdf"
+    },
+    "frontend/js/mic-ui.js": {
+      "bytes": 5953,
+      "sha256": "8eea74bad792f4c9b5ca76792eb52a3303df371e2a2f56c703dd8557fbb88df2"
+    },
+    "frontend/js/practice-ui.js": {
+      "bytes": 6345,
+      "sha256": "59bbf396f0c07365236c8a22d738b8c24d3e15e36557105d608c4e4e140ea0b9"
+    },
+    "frontend/js/shell.js": {
+      "bytes": 17001,
+      "sha256": "aecc4d22c4a7c21b60de5fed594ddb661ecc72afc2db70db6da477bfd9812d52"
+    },
+    "frontend/index.html": {
+      "bytes": 7589,
+      "sha256": "c654900bb441843de72f4e5485fd82f0d41e1eb6317b2db86611020b44741334"
+    },
+    "backend/src/routes/practice.js": {
+      "bytes": 8736,
+      "sha256": "ea3416cc23da59211078839f39261da3966b218c9fd503b13a5a1cbbe30e3ea6"
+    },
+    "backend/src/routes/weakwords.js": {
+      "bytes": 7522,
+      "sha256": "1e5a229ecf27e707906df3da784bd539cfbc9a93d7809b8af67fca2468a2a944"
+    },
+    "backend/src/routes/story.js": {
+      "bytes": 4668,
+      "sha256": "a8a21a2f0d6e221c2ee136b33868ecaf180938b8550f791dc58fb534be3d4666"
+    },
+    "backend/src/routes/reading.js": {
+      "bytes": 18706,
+      "sha256": "196fb3b785a18204261a5371e3b7942f8beb2f7b90e19f4029cdf7c84a8c5296"
+    }
+  },
+  "viewsStudentBoundaries": {
+    "totalBytes": 335705,
+    "totalLines": 6686,
+    "crlf": true,
+    "readAloudMarkerByte": 14451,
+    "readAloudMarkerLine": 259,
+    "vocabularyMarkerByte": 26324,
+    "vocabularyMarkerLine": 548,
+    "prefixBytes": 14451,
+    "prefixSha256": "26ef0386acc12d40fbcb2126d8a3e53597b1338da7f6429755291c560ce93cb6",
+    "blockBytes": 11873,
+    "blockSha256": "88e7a81a6f8aa336087dc65fc9491e30c7b095576083f939836b9e76ee4b6105",
+    "suffixBytes": 309381,
+    "suffixSha256": "c61e3e4d5d305f3a4d6883b0ad522fbd32b72d28e97c4dc3a91b98e4c2c68d3b",
+    "blockLineCount": 290
+  },
+  "cssBoundaries": {
+    "bytes": 190096,
+    "lines": 4986,
+    "crlf": true,
+    "sha256": "f8d64b63edbd85c1f8c9331d044d1aa53cb832428b762efb51cad4622d7676dc",
+    "tailHex": "746f2021696d706f7274616e743b0d0a20207d0d0a7d0d0a"
+  }
+}

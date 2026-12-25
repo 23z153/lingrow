@@ -1,0 +1,60 @@
+{
+  "capturedAt": "2026-12-25T10:02:32.450Z",
+  "demo": {
+    "email": "student@lingrow.demo",
+    "role": "student",
+    "level": "Advanced",
+    "xp": 2517,
+    "unlockedLevels": [
+      "Beginner"
+    ],
+    "onboardingCompleted": true
+  },
+  "readAloudAttempt": {
+    "total": 1,
+    "demo": 1
+  },
+  "passage": {
+    "total": 3116,
+    "active": 3116
+  },
+  "readingPassage": {
+    "total": 0,
+    "approved": 0
+  },
+  "storyAttempt": {
+    "total": 0,
+    "demo": 0
+  },
+  "demoProgress": {
+    "challengeProgressTotal": 4,
+    "readAloudProgress": 0,
+    "passageProgress": 0
+  },
+  "demoWeakWords": {
+    "total": 8,
+    "bySource": [
+      {
+        "_id": "simulator",
+        "count": 1
+      },
+      {
+        "_id": "manual",
+        "count": 2
+      },
+      {
+        "_id": "read-aloud",
+        "count": 4
+      },
+      {
+        "_id": "world-stage",
+        "count": 1
+      }
+    ]
+  },
+  "collectionsCheck": {
+    "users": 37,
+    "passages": 3116,
+    "readaloudattempts": 1
+  }
+}

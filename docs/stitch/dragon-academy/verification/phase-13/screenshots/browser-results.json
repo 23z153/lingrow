@@ -1,0 +1,141 @@
+{
+  "steps": [
+    {
+      "name": "real story renders da-story",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "real prompt + position present",
+      "ok": true,
+      "detail": "title=Untitled Story stats=1 of 2629 Stories"
+    },
+    {
+      "name": "no fabricated fallback on real load",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "next story navigation changes title",
+      "ok": false,
+      "detail": "t2=Untitled Story"
+    },
+    {
+      "name": "[fixture] fixture story renders",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] empty text blocked client-side",
+      "ok": true,
+      "detail": "status=Type your story continuation before submitting. grade=0"
+    },
+    {
+      "name": "[mocked] triple-click+Enter sends exactly 1 grading request",
+      "ok": true,
+      "detail": "grade=1"
+    },
+    {
+      "name": "[mocked] failure restores retry (truthful status, enabled)",
+      "ok": true,
+      "detail": "Could not grade your story. Please try again."
+    },
+    {
+      "name": "[mocked] retry succeeds (2nd request)",
+      "ok": true,
+      "detail": "grade=2"
+    },
+    {
+      "name": "[mocked] honest XP total 62 displayed (31+31)",
+      "ok": false,
+      "detail": "OVERALL SCORE: 80/100 | +62 XP EARNED | Story XP +31 \u00b7 First-completion bonus +31 | CREATIVITY | 82% | COHERENCE | 78% | VOCABULARY | 81% | GRAMMAR FLOW | 79% | Mocked feedback for t"
+    },
+    {
+      "name": "[mocked] scorecard renders real mocked fields",
+      "ok": false,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] focus lands on result card",
+      "ok": true,
+      "detail": "focused=da-story-result-card"
+    },
+    {
+      "name": "[mocked] zero XP shows no fake award",
+      "ok": false,
+      "detail": "OVERALL SCORE: 10/100 | NO XP AWARDED FOR THIS ATTEMPT | CREATIVITY | 10% | COHERENCE | 10% | VOCABULARY | 10% | GRAMMAR FLOW | 10% | Mocked low."
+    },
+    {
+      "name": "[fixture] genuine empty state, no fabricated story",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[fixture] error state with retry, no fabricated story",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[fixture->real] retry loads real catalogue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "load race: delayed prompts do not overwrite listening",
+      "ok": true,
+      "detail": "stale=False dest=True"
+    },
+    {
+      "name": "story 1440 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "story 1440 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "story 768 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "story 768 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "story 390 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "story 390 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "reduced motion matched",
+      "ok": true,
+      "detail": "{\"reduced\": true, \"heroDur\": \"1e-05s\"}"
+    },
+    {
+      "name": "keyboard focus sample visible",
+      "ok": true,
+      "detail": "{\"tag\": \"TEXTAREA\", \"id\": \"da-story-text\", \"text\": \"\", \"outline\": \"solid\", \"shadow\": false}"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0 []"
+    }
+  ],
+  "page_errors": [],
+  "notes": [
+    "All grading POSTs mocked (intercepted). Prompts GET real except labeled fixture contexts. No real submissions."
+  ],
+  "counts": {
+    "grade": 2
+  }
+}

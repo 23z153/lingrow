@@ -120,13 +120,18 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
     detailsCache: new Map(),
     dirty: false,
   };
+  let _idiomGen = 0;
+  const _nextIdiomGen = () => { _idiomGen += 1; return _idiomGen; };
+  const _isIdiomCurrent = (gen) => gen === _idiomGen && root.isConnected;
+  const _announce = (msg) => { const el = root.querySelector('#grove-live'); if (el) el.textContent = msg; };
 
   mount.innerHTML = '';
   const root = document.createElement('div');
-  root.className = 'grove-app';
+  root.className = 'grove-app da-idioms';
   root.innerHTML = `
     <div id="grove-shell">${groveSkeleton()}</div>
     <div id="grove-player-slot" hidden></div>
+    <span id="grove-live" class="da-idioms-sr-only" aria-live="polite" aria-atomic="true"></span>
   `;
   mount.appendChild(root);
 
@@ -138,17 +143,20 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
     if (state.loadPromise) return state.loadPromise;
     if (state.loaded && !force) return Promise.resolve();
 
+    const _loadGen = _nextIdiomGen();
     state.loadPromise = Promise.all([
       Api.getIdiomsSummary(),
       Api.getIdiomsStats().catch(() => ({})),
     ])
       .then(([summary, stats]) => {
+        if (!_isIdiomCurrent(_loadGen)) return;
         state.expressions = Array.isArray(summary) ? summary : [];
         state.stats = stats && typeof stats === 'object' ? stats : {};
         state.loaded = true;
         renderShell();
       })
       .catch((err) => {
+        if (!_isIdiomCurrent(_loadGen)) return;
         const shell = getShell();
         if (shell) {
           shell.innerHTML = `
@@ -370,6 +378,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
     if (state.dirty) {
       state.dirty = false;
       loadData(true).then(() => {
+        if (!root.isConnected) return;
         if (!state.player) renderShell();
       });
     }
@@ -484,7 +493,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
     return steps
       .map(
         (s) => `
-        <button type="button" class="grove-step" data-state="${s.state}" data-stage="${s.n}" ${s.state === 'locked' ? 'disabled' : ''}>
+        <button type="button" role="tab" id="grove-tab-${s.n}" aria-selected="${s.state === 'current'}" aria-controls="grove-stage-panel" tabindex="${s.state === 'current' ? '0' : '-1'}" class="grove-step" data-state="${s.state}" data-stage="${s.n}" ${s.state === 'locked' ? 'disabled' : ''}>
           <span class="grove-step__num">${s.state === 'done' ? '✓' : s.n}</span>
           <span class="grove-step__label">${s.label}</span>
         </button>`
@@ -522,7 +531,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
             ? renderConversation()
             : `
           <div class="grove-tracker" role="tablist" aria-label="Learning stages">${trackerHtml()}</div>
-          ${renderStage()}
+          <div role="tabpanel" id="grove-stage-panel" aria-labelledby="grove-tab-${p.stage}" tabindex="0">${renderStage()}</div>
         `
         }
       </div>`;
@@ -1009,6 +1018,7 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
   function goStage(n) {
     const p = state.player;
     if (!p) return;
+    _announce('Stage ' + n + ': ' + ['Discover', 'Understand', 'Use', 'Master'][n - 1] + '.');
     if (p.listening && typeof SpeechInput !== 'undefined') SpeechInput.stop();
     p.stage = n;
     if (n === 4) {
@@ -1040,9 +1050,11 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         toast(`+${res.xpEarned} XP`, 'sprout');
         if (typeof addStudentXP === 'function') addStudentXP(res.xpEarned);
       }
+      _announce(res.isCorrect ? 'Correct. Stage 2 passed.' : 'Incorrect. Review the explanation and try again.');
       renderPlayer();
     } catch (err) {
       p.stage2Busy = false;
+      _announce('Could not submit your answer. Please try again.');
       if (typeof apiError === 'function') apiError(err);
       else toast(err.message || 'Something went wrong', 'amber');
       renderPlayer();
@@ -1088,10 +1100,12 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
         toast(`+${res.xpEarned} XP`, 'sprout');
         if (typeof addStudentXP === 'function') addStudentXP(res.xpEarned);
       }
+      _announce(p.stage3Result && p.stage3Result.isPassed ? 'Stage 3 passed.' : 'Stage 3 needs more practice.');
       renderPlayer();
     } catch (err) {
       p.stage3Busy = false;
       p.stage3Error = err.message || 'Could not grade your answers.';
+      _announce('Could not grade your answers. Please try again.');
       renderPlayer();
     }
   }
@@ -1138,10 +1152,12 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
       };
       state.dirty = true;
       applyProgressToCaches(p.id, p.progress);
+      _announce(res.isCorrect ? 'Recall correct.' : 'Recall incorrect. Review rescheduled.');
       renderPlayer();
     } catch (err) {
       p.reviewSubmitting = false;
       p.reviewError = err.message || 'Could not check your recall.';
+      _announce('Could not check your recall. Please try again.');
       renderPlayer();
     }
   }
@@ -1273,6 +1289,23 @@ VIEW_RENDERERS['idioms'] = async (mount) => {
     root.querySelectorAll('.grove-step').forEach((btn) => {
       btn.addEventListener('click', () => goStage(Number(btn.getAttribute('data-stage'))));
     });
+    const _tracker = root.querySelector('.grove-tracker');
+    if (_tracker) {
+      _tracker.addEventListener('keydown', (e) => {
+        if (!['ArrowRight', 'ArrowLeft', 'Home', 'End'].includes(e.key)) return;
+        const tabs = Array.from(root.querySelectorAll('.grove-step:not([disabled])'));
+        if (!tabs.length) return;
+        e.preventDefault();
+        const cur = tabs.findIndex((t) => t.getAttribute('aria-selected') === 'true');
+        let nextIdx = cur;
+        if (e.key === 'ArrowRight') nextIdx = Math.min(tabs.length - 1, (cur < 0 ? 0 : cur + 1));
+        else if (e.key === 'ArrowLeft') nextIdx = Math.max(0, (cur < 0 ? 0 : cur - 1));
+        else if (e.key === 'Home') nextIdx = 0;
+        else if (e.key === 'End') nextIdx = tabs.length - 1;
+        const target = tabs[nextIdx];
+        if (target) { goStage(Number(target.getAttribute('data-stage'))); const nt = root.querySelector(`#grove-tab-${target.getAttribute('data-stage')}`); if (nt) nt.focus(); }
+      });
+    }
 
     if (p.view === 'conversation') {
       on('grove-convo-back', 'click', () => {

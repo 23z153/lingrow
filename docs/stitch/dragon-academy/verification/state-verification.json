@@ -1,0 +1,105 @@
+{
+  "beginner": {
+    "info": {
+      "title": "Good evening, Aarav",
+      "sub": "CSE · CSE-A",
+      "paths": [
+        {
+          "cls": "da-path-node is-current",
+          "text": "Current Build 80% · 4/5 modules open",
+          "lockedAttr": null
+        },
+        {
+          "cls": "da-path-node is-complete",
+          "text": "Listen and read All modules open · 4/4",
+          "lockedAttr": null
+        },
+        {
+          "cls": "da-path-node is-open",
+          "text": "25% Speak 25% open · 1/4",
+          "lockedAttr": null
+        },
+        {
+          "cls": "da-path-node is-locked",
+          "text": "Together Unlocks at Intermediate",
+          "lockedAttr": "Intermediate"
+        },
+        {
+          "cls": "da-path-node is-complete",
+          "text": "Prove All modules open · 2/2",
+          "lockedAttr": null
+        }
+      ],
+      "overflow": false
+    },
+    "sheet": {
+      "present": true,
+      "text": "Together is locked Reach Intermediate (Flame Keeper) to unlock. Take the placement trial from Me, or ask your teacher for a review. See my levelClose"
+    },
+    "mobileOverflow": false,
+    "errors": []
+  },
+  "loading": {
+    "loading": {
+      "skeletons": 29,
+      "skeletonCards": 10,
+      "statusRoles": 10,
+      "errors": 0,
+      "pathNodes": 5,
+      "heroPresent": true
+    },
+    "afterLoad": {
+      "skeletons": 0,
+      "errors": 0,
+      "stepText": "Today's quest Small steps that keep your dragon flame alive 0 / 3 done 1 Vocabulary challenge 0/5 words 2 Weak words 0/5"
+    }
+  },
+  "error": {
+    "errorState": {
+      "errorCards": 10,
+      "messages": [
+        "We could not load your exams. Retry",
+        "We could not load today's quest. Retry",
+        "We could not load the vocabulary challenge. Retry",
+        "We could not load weak words. Retry",
+        "We could not load recent activity. Retry",
+        "We could not load today's goal. Retry",
+        "We could not load your progress. Retry",
+        "We could not load this week. Retry",
+        "We could not load your achievements. Retry",
+        "We could not load your vocabulary. Retry"
+      ],
+      "hasRetry": true,
+      "heroPresent": true,
+      "pathNodes": 5,
+      "pill": "Today's quest unavailable"
+    },
+    "recovered": {
+      "errorCards": 0,
+      "skeletons": 0,
+      "goal": "0% Today's Goal 0 / 3 steps 3 steps left · 0 XP today",
+      "ach": 2
+    }
+  },
+  "empty": {
+    "emptyState": {
+      "emptyTexts": [
+        "No challenge assigned today.",
+        "Nothing completed yet Finish a lesson or practice to see it here.",
+        "No activity recorded yet. Complete a practice to start your week.",
+        "No achievements unlocked yet. Complete activities to earn badges.",
+        "Mastered words will appear here as you practise."
+      ],
+      "daily": "Vocabulary challenge No challenge assigned today.",
+      "recents": "Nothing completed yet Finish a lesson or practice to see it here.",
+      "examBanner": "Upcoming exam: Mid-semester Communication Assessment Starts Dec 26, 03:00 PM Open Exam Hall",
+      "examBtn": true,
+      "wordsSection": "Recently mastered Mastered words will appear here as you practise."
+    },
+    "examNav": {
+      "hash": "#exams",
+      "hasHome": false,
+      "heading": null
+    }
+  }
+}

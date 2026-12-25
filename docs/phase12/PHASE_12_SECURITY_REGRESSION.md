@@ -6,7 +6,7 @@ All Phase 11 fixes re-verified on the final tree (full suite 358/358 incl. `phas
 |---|---|
 | Chat/search/models authentication (P11-D1) | ✅ anon 401 ×3, authed 400/200 (live + tests) |
 | Teacher assigned-class scoping (P11-D2) | ✅ list/detail/comment boundaries (tests + live ECE-student probe) |
-| Invalid ObjectId handling (DEF-1) | ✅ 404s across teacher/admin/notifications/peer; server survives barrage (tests + live) + tiered rejection guard |
+| Invalid ObjectId handling (DEF-1) | ✅ Malformed IDs rejected safely: 404 for teacher/admin/notifications; peer sessions use 400 for malformed IDs and 404 for valid-but-missing session IDs; server survives barrage (tests + live) + tiered rejection guard |
 | Peer participation (DEF-2) | ✅ non-participant 403 end/rate; participant 200 |
 | Refresh rotation / reuse / logout | ✅ harness + live matrix (reuse 401, post-logout 401) |
 | Role gates (student→teacher/admin, teacher→admin) | ✅ 403s (live API matrix) |

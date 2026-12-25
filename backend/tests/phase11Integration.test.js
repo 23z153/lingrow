@@ -98,14 +98,16 @@ describe('Phase 11 product-wide integration & isolation', () => {
     expect(JSON.stringify(notifB.body)).not.toContain('For A only');
   });
 
-  test('invalid ObjectIds return 404 instead of crashing (teacher/admin/notifications/peer)', async () => {
+  test('malformed ObjectIds are rejected without crashing (404 for teacher/admin/notifications; 400 malformed and 404 valid-but-missing for peer sessions)', async () => {
     expect((await request(app).get('/api/teacher/students/not-an-id').set('Authorization', `Bearer ${teacher.token}`)).status).toBe(404);
     expect((await request(app).patch('/api/admin/users/not-an-id/status').set('Authorization', `Bearer ${admin.token}`).send({ status: 'Suspended' })).status).toBe(404);
     expect((await request(app).delete('/api/admin/users/not-an-id').set('Authorization', `Bearer ${admin.token}`)).status).toBe(404);
     expect((await request(app).post('/api/notifications/not-an-id/read').set('Authorization', `Bearer ${studentA.token}`).send({})).status).toBe(404);
     const peerUser = await createTestUser({ role: 'student', level: 'Intermediate' });
-    expect((await request(app).post('/api/peer/sessions/not-an-id/end').set('Authorization', `Bearer ${peerUser.token}`).send({})).status).toBe(404);
-    expect((await request(app).post('/api/peer/sessions/not-an-id/rate').set('Authorization', `Bearer ${peerUser.token}`).send({ score: 5 })).status).toBe(404);
+    expect((await request(app).post('/api/peer/sessions/not-an-id/end').set('Authorization', `Bearer ${peerUser.token}`).send({})).status).toBe(400);
+    expect((await request(app).post('/api/peer/sessions/not-an-id/rate').set('Authorization', `Bearer ${peerUser.token}`).send({ score: 5 })).status).toBe(400);
+    expect((await request(app).post('/api/peer/sessions/000000000000000000000000/end').set('Authorization', `Bearer ${peerUser.token}`).send({})).status).toBe(404);
+    expect((await request(app).post('/api/peer/sessions/000000000000000000000000/rate').set('Authorization', `Bearer ${peerUser.token}`).send({ score: 5 })).status).toBe(404);
     // Server (in-process app) still healthy after the invalid-ID barrage.
     expect((await request(app).get('/api/auth/me').set('Authorization', `Bearer ${studentA.token}`)).status).toBe(200);
   });

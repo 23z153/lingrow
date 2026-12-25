@@ -12,6 +12,8 @@
     'world-stage': 'World Stage',
     'simulator': 'Communication Simulator',
     'reading': "Scholar's Citadel",
+    'peer': 'Peer Practice Duels',
+    'debate': 'Dragon Debate Arena',
     'manual': 'Manual / Forge',
   };
   function formatWeakWordSource(src) {
@@ -41,14 +43,20 @@
     selectedAnswers: [],
     viewMode: 'cards', // 'cards' | 'assessment' | 'complete'
     submittingAssessment: false,
+    _completingWord: false,
   };
+  let _wwGen = 0;
+  const _wwNextGen = () => { _wwGen += 1; return _wwGen; };
+  const _wwIsCurrent = (gen, root) => gen === _wwGen && !!(root && root.querySelector && root.querySelector('.da-weakwords'));
+  const _wwAnnounce = (msg) => { const el = document.getElementById('ww-live'); if (el) el.textContent = msg; };
 
   /**
    * Main Weak Words Lab view entry
    */
   VIEW_RENDERERS['weakwords'] = async function (root) {
+    const _entryGen = _wwNextGen();
     root.innerHTML = `
-      <div class="col gap-md" id="ww-container">
+      <div class="col gap-md da-weakwords" id="ww-container">
         <div class="empty-state">
           <div class="spinner" style="margin:0 auto 12px"></div>
           <div>Fetching today's 5 words from the internet…</div>
@@ -58,11 +66,13 @@
 
     try {
       await loadDailyWeakWords();
+      if (!_wwIsCurrent(_entryGen, root)) return;
       renderWeakWordsView(root);
     } catch (err) {
+      if (!_wwIsCurrent(_entryGen, root)) return;
       console.error('[weakwords] Init error:', err);
       root.innerHTML = `
-        <div class="card empty-state col gap-sm" style="text-align:center;padding:36px">
+        <div class="card empty-state col gap-sm da-weakwords" style="text-align:center;padding:36px">
           <div style="font-size:32px">⚠️</div>
           <h3>Failed to load Weak Words Lab</h3>
           <p style="color:var(--cream-dim)">${esc(err.message || 'Network error')}</p>
@@ -185,9 +195,9 @@
 
     if (WWState.viewMode === 'assessment' && allWordsDone && !WWState.assessmentCompleted) {
       root.innerHTML = `
-        <div class="ww-shell" id="ww-container">
+        <div class="ww-shell da-weakwords" id="ww-container">
           ${renderTopInfoBarHTML()}
-          <div id="ww-card-stage">${renderAssessmentCardHTML()}</div>
+          <span id="ww-live" class="da-weakwords-sr-only" aria-live="polite" aria-atomic="true"></span><div id="ww-card-stage">${renderAssessmentCardHTML()}</div>
         </div>
       `;
       setupAssessmentListeners(root);
@@ -197,9 +207,9 @@
     if (isCardStageDone && allWordsDone && !WWState.assessmentCompleted && !WWState.replayMode) {
       WWState.viewMode = 'assessment';
       root.innerHTML = `
-        <div class="ww-shell" id="ww-container">
+        <div class="ww-shell da-weakwords" id="ww-container">
           ${renderTopInfoBarHTML()}
-          <div id="ww-card-stage">${renderAssessmentCardHTML()}</div>
+          <span id="ww-live" class="da-weakwords-sr-only" aria-live="polite" aria-atomic="true"></span><div id="ww-card-stage">${renderAssessmentCardHTML()}</div>
         </div>
       `;
       setupAssessmentListeners(root);
@@ -208,9 +218,9 @@
 
     const showComplete = isCardStageDone;
     root.innerHTML = `
-      <div class="ww-shell" id="ww-container">
+      <div class="ww-shell da-weakwords" id="ww-container">
         ${renderTopInfoBarHTML()}
-        <div id="ww-card-stage">
+        <span id="ww-live" class="da-weakwords-sr-only" aria-live="polite" aria-atomic="true"></span><div id="ww-card-stage">
           ${showComplete ? renderDailyCompleteCardHTML() : renderQuestionCardHTML()}
         </div>
       </div>
@@ -282,15 +292,15 @@
             <button type="button" class="ww-mic-circle ${WWState.wordSolvedInCard ? 'solved' : ''}" id="btn-card-mic" aria-label="Tap to pronounce word" style="width:64px;height:64px;font-size:25px;margin:4px 0 6px">
               <i class="bi ${WWState.wordSolvedInCard ? 'bi-check-lg' : 'bi-mic-fill'}" id="ww-mic-icon"></i>
             </button>
-            <div style="font-size:13px;color:var(--cream-dim)" id="ww-mic-instruction">
+            <div style="font-size:13px;color:var(--cream-dim)" id="ww-mic-instruction" role="status" aria-live="polite">
               ${WWState.wordSolvedInCard
                 ? `Pronunciation verified for "${esc(displayWord)}"!`
                 : `Tap the microphone and say "${esc(displayWord)}"`}
             </div>
 
-            <div class="ww-interim-transcript" id="ww-interim-text"></div>
+            <div class="ww-interim-transcript" id="ww-interim-text" aria-hidden="true"></div>
 
-            <div id="ww-card-feedback" style="width:100%;max-width:560px">
+            <div id="ww-card-feedback" style="width:100%;max-width:560px" role="status" aria-live="polite">
               ${WWState.lastResultMessage ? `
                 <div class="ww-feedback-badge ${WWState.lastResultMessage.ok ? 'correct' : 'wrong'}" style="font-size:13px;margin-top:6px">
                   <span>${WWState.lastResultMessage.ok ? '✓' : '✗'}</span>
@@ -373,6 +383,8 @@
                       class="ww-assess-opt ${WWState.selectedAnswers[qIdx] === optIdx ? 'selected' : ''}"
                       data-assess-q="${qIdx}"
                       data-assess-opt="${optIdx}"
+                      aria-pressed="${WWState.selectedAnswers[qIdx] === optIdx}"
+                      ${WWState.submittingAssessment ? 'disabled' : ''}
                     >
                       <strong>${String.fromCharCode(65 + optIdx)}.</strong> ${esc(opt)}
                     </button>
@@ -736,15 +748,17 @@
   }
 
   async function markCurrentWordPassed(root, item, spokenText) {
-    if (WWState.wordSolvedInCard) return;
-    WWState.wordSolvedInCard = true;
-    WWState.sessionPassed.add(item.word);
+    if (WWState.wordSolvedInCard || WWState._completingWord) return;
+    WWState._completingWord = true;
+    const _completeGen = _wwGen;
 
     try {
       const res = await Api.completeDailyWeakWord({
         word: item.word,
         spokenTranscript: spokenText,
       });
+      WWState.wordSolvedInCard = true;
+      WWState.sessionPassed.add(item.word);
 
       item.completed = true;
       const xpAwarded = Number(res.xpAwarded) || 0;
@@ -790,13 +804,21 @@
           : `Great pronunciation! Word reviewed cleanly.`,
       };
     } catch (err) {
+      WWState.wordSolvedInCard = false;
+      WWState.sessionPassed.delete(item.word);
       WWState.lastResultMessage = {
-        ok: true,
-        text: `Pronunciation verified!`,
+        ok: false,
+        text: `Could not save your pronunciation${err && err.message ? ' (' + err.message + ')' : ''}. Please try again.`,
       };
+      _wwAnnounce('Could not save your pronunciation. Please try again.');
+    } finally {
+      WWState._completingWord = false;
     }
 
-    renderWeakWordsView(root);
+    if (_wwIsCurrent(_completeGen, root)) {
+      renderWeakWordsView(root);
+      if (WWState.wordSolvedInCard) _wwAnnounce('Pronunciation verified and saved.');
+    }
   }
 
   function advanceToNextWord(root) {
@@ -856,16 +878,20 @@
 
     document.querySelectorAll('.ww-assess-opt[data-assess-q]').forEach((btn) => {
       btn.onclick = () => {
+        if (WWState.submittingAssessment) return;
         const qIdx = Number(btn.dataset.assessQ);
         const optIdx = Number(btn.dataset.assessOpt);
         WWState.selectedAnswers[qIdx] = optIdx;
         renderWeakWordsView(root);
+        const _refocus = document.querySelector(`[data-assess-q="${qIdx}"][data-assess-opt="${optIdx}"]`);
+        if (_refocus) _refocus.focus();
       };
     });
 
     const submitBtn = $('#btn-submit-ww-assessment');
     if (submitBtn) {
       submitBtn.onclick = async () => {
+        if (WWState.submittingAssessment) return;
         if (WWState.selectedAnswers.some((v) => v === null || v === undefined)) {
           toast('Please answer all 5 questions before submitting.', 'amber');
           return;
@@ -904,9 +930,11 @@
           } else {
             toast(`Assessment complete! +${res.xpAwarded || 0} EXP`, 'sprout');
           }
+          _wwAnnounce('Assessment complete.');
           renderWeakWordsView(root);
         } catch (err) {
           WWState.submittingAssessment = false;
+          _wwAnnounce('Assessment submission failed. Please try again.');
           apiError(err);
           renderWeakWordsView(root);
         }

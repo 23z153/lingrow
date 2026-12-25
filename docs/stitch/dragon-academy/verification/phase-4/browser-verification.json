@@ -1,0 +1,344 @@
+{
+  "phase": "phase-4",
+  "generatedAt": "2026-12-24T19:07:13.009Z",
+  "appUrl": "http://127.0.0.1:5000",
+  "browser": "Google Chrome via backend/node_modules/playwright-core",
+  "checks": {
+    "advancedTextFlow": {
+      "sessionId": "6b2d6d4afd056bb0ad2e9553",
+      "turnsAfterRecovery": {
+        "studentCount": 1,
+        "lastStudentText": "I built a small timetable API for our college, and it works smoothly now.",
+        "senders": [
+          "ai",
+          "student",
+          "ai"
+        ]
+      },
+      "hint": {
+        "label": "advanced-desktop-light",
+        "step": "hint",
+        "status": 200,
+        "hasHint": true,
+        "starters": 3
+      },
+      "endResp": {
+        "label": "advanced-desktop-light",
+        "step": "end-guard",
+        "status": 200,
+        "xpAwarded": 36,
+        "overallScore": 81
+      },
+      "reportUi": {
+        "overall": "81",
+        "cats": "Grammar Accuracy (20%) 20/20 Vocabulary Usage (15%) 9/15 Sentence Formation (15%) 15/15 Communication Clarity (15%) 11/15 Response Relevance (15%) 12/15 Fluency & Delivery (20%) 14/20",
+        "metrics": ""
+      },
+      "endPostsDelta": 1
+    },
+    "simulatedVoice": {
+      "turns": [
+        {
+          "label": "simulated-voice-mobile-dark",
+          "step": "voice-record-stop",
+          "status": 200,
+          "turnCount": 1,
+          "aiReplyText": "That's insightful. Could you walk me through the key metrics or outcomes you achieved with that approach? What feedback "
+        }
+      ],
+      "voiceSessionHint": {
+        "studentCount": 1,
+        "lastStudentText": "Simulated spoken answer for verification.",
+        "senders": [
+          "ai",
+          "student",
+          "ai"
+        ]
+      }
+    },
+    "responsive": {
+      "tablet-768-light": {
+        "heroChips": [
+          "6 simulations done",
+          "Average score 68%",
+          "1-day streak"
+        ],
+        "envCount": 5
+      },
+      "mobile-390-light": {
+        "heroChips": [
+          "6 simulations done",
+          "Average score 68%",
+          "1-day streak"
+        ],
+        "envCount": 5
+      },
+      "desktop-1440-dark": {
+        "heroChips": [
+          "6 simulations done",
+          "Average score 68%",
+          "1-day streak"
+        ],
+        "envCount": 5
+      }
+    },
+    "intermediate": {
+      "account": {
+        "name": "Reel QA One",
+        "email": "reelqa1@lingrow.demo",
+        "level": "Intermediate",
+        "role": "student",
+        "xp": 70,
+        "onboardingCompleted": true,
+        "interestsOnboardingCompleted": false,
+        "initialView": "interests-onboarding"
+      },
+      "found": {
+        "envId": "interview",
+        "scenario": {
+          "scenarioId": "interview-behavioral-star",
+          "title": "Behavioral & Leadership Conflict Scenarios",
+          "level": "Advanced",
+          "characterId": "marcus-vp"
+        }
+      },
+      "probe": {
+        "ok": false,
+        "status": 403,
+        "locked": true,
+        "requiredLevel": "Advanced",
+        "message": "Scenario \"Behavioral & Leadership Conflict Scenarios\" is in the Advanced tier, which is currently locked. Complete the previous challenges to unlock."
+      },
+      "tierUi": {
+        "cls": "card sim-scenario-card is-tier-locked",
+        "text": "ADVANCED 10 MIN REQUIRES ADVANCED Behavioral & Leadership Conflict Scenarios Navigate unexpected behavioral questions, handling disagreements with teammates, and demonstrating resilience. Interviewer: MV Marcus Vance (VP",
+        "hasConfigure": false
+      }
+    },
+    "actualBeginnerGate": {
+      "account": {
+        "name": "Chandran Mohan (ECE-A)",
+        "email": "student.c@lingrow.demo",
+        "level": "Beginner",
+        "role": "student",
+        "xp": 900,
+        "onboardingCompleted": false,
+        "interestsOnboardingCompleted": false,
+        "initialView": "onboarding"
+      },
+      "probe": {
+        "status": 403,
+        "code": "ONBOARDING_REQUIRED",
+        "requiredLevel": null,
+        "error": "Onboarding required. Please complete the Dragon Egg Trial or self-select your starting level before accessing learning modules."
+      }
+    },
+    "reducedMotion": {
+      "prefersReduced": true,
+      "cardTransition": "1e-05s"
+    },
+    "integrity": {
+      "protectedNow": [
+        {
+          "path": "frontend/js/views-student.js",
+          "baseline": "5EDEF566B040C7D07471103C422065116223C69432E6D51FCF5CB7D33315A322",
+          "actual": "5EDEF566B040C7D07471103C422065116223C69432E6D51FCF5CB7D33315A322",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/views-world-stage.js",
+          "baseline": "E317C5E4F190911C78CBDEF8A3047A626647468E5BEB54EE53B552DE54FB689D",
+          "actual": "E317C5E4F190911C78CBDEF8A3047A626647468E5BEB54EE53B552DE54FB689D",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/views-dragon-academy.js",
+          "baseline": "F888BE2C24C8B134AB9760B59CB5F3C07DC78DF1D9045A9F43174A973AD412FE",
+          "actual": "F888BE2C24C8B134AB9760B59CB5F3C07DC78DF1D9045A9F43174A973AD412FE",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/map-home.js",
+          "baseline": "F12946772A0B0233BF5F6D2A3C3ABF975B737E7E3593682B73D235F9B7C0B645",
+          "actual": "F12946772A0B0233BF5F6D2A3C3ABF975B737E7E3593682B73D235F9B7C0B645",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/index.html",
+          "baseline": "C654900BB441843DE72F4E5485FD82F0D41E1EB6317B2DB86611020B44741334",
+          "actual": "C654900BB441843DE72F4E5485FD82F0D41E1EB6317B2DB86611020B44741334",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/speech.js",
+          "baseline": "B301855DC6434020B3E28F4EA40EE453EEA6BCF1F1B68ECF5ABE8E9995C0DFDF",
+          "actual": "B301855DC6434020B3E28F4EA40EE453EEA6BCF1F1B68ECF5ABE8E9995C0DFDF",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/mic-ui.js",
+          "baseline": "8EEA74BAD792F4C9B5CA76792EB52A3303DF371E2A2F56C703DD8557FBB88DF2",
+          "actual": "8EEA74BAD792F4C9B5CA76792EB52A3303DF371E2A2F56C703DD8557FBB88DF2",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/turn-ui.js",
+          "baseline": "15371B3C5DC5EDF9A36FF69D1C90851BC9400DB47954231E2DC7B05B9B95C171",
+          "actual": "15371B3C5DC5EDF9A36FF69D1C90851BC9400DB47954231E2DC7B05B9B95C171",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/api.js",
+          "baseline": "E4FA09471593CB9DEC63AC1D5B14E25DAB0929C8BD88EF14892FF01956C1E0C8",
+          "actual": "E4FA09471593CB9DEC63AC1D5B14E25DAB0929C8BD88EF14892FF01956C1E0C8",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/app.js",
+          "baseline": "3A6E5B0F08A316E2D9D58274080F140444F5FA09462364E9C22DEA5C64259C90",
+          "actual": "3A6E5B0F08A316E2D9D58274080F140444F5FA09462364E9C22DEA5C64259C90",
+          "unchanged": true
+        },
+        {
+          "path": "frontend/js/shell.js",
+          "baseline": "AECC4D22C4A7C21B60DE5FED594DDB661ECC72AFC2DB70DB6DA477BFD9812D52",
+          "actual": "AECC4D22C4A7C21B60DE5FED594DDB661ECC72AFC2DB70DB6DA477BFD9812D52",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/browser-verification.json",
+          "baseline": "EAF6B2D879E5C9D3831CA26CAAB8951C37D0ABA3913F0D9705B8ED6B3F17681D",
+          "actual": "EAF6B2D879E5C9D3831CA26CAAB8951C37D0ABA3913F0D9705B8ED6B3F17681D",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/phase-2/browser-verification.json",
+          "baseline": "64B5591F047A8CACA9B1F64637ACABBBE1679ACA2139987C76C05E8751337881",
+          "actual": "64B5591F047A8CACA9B1F64637ACABBBE1679ACA2139987C76C05E8751337881",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/phase-2/phase-2-implementation-report.md",
+          "baseline": "674275D985F8CBB6A471D1CFD6F6E8414FC1F492B26910813EEAE2F661390095",
+          "actual": "674275D985F8CBB6A471D1CFD6F6E8414FC1F492B26910813EEAE2F661390095",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/phase-3/browser-verification.json",
+          "baseline": "7873E0428AAF0CF0B42E205DCE479C4C53218A3ED17E15E2F13087B430151C53",
+          "actual": "7873E0428AAF0CF0B42E205DCE479C4C53218A3ED17E15E2F13087B430151C53",
+          "unchanged": true
+        },
+        {
+          "path": "docs/stitch/dragon-academy/verification/phase-3/phase-3-implementation-report.md",
+          "baseline": "AEFB3FF39721382FC16E1F5B233EDA221C6FD196AE2FB9104B6D0FD605401398",
+          "actual": "AEFB3FF39721382FC16E1F5B233EDA221C6FD196AE2FB9104B6D0FD605401398",
+          "unchanged": true
+        }
+      ],
+      "cssPrefixSame": true,
+      "backupCssBytes": 95031,
+      "currentCssBytes": 111609,
+      "current": {
+        "frontend/js/views-simulator.js": {
+          "bytes": 58510,
+          "sha256": "5F07714739F9A2A6EA73AB7F7BE0BB6C5362BE97531E803FF465C7EF53A747F0"
+        },
+        "frontend/css/dragon-stitch.css": {
+          "bytes": 111609,
+          "sha256": "EECA3A869432D1B87C5991C95DEE39E03EDBA0DEDF64CDF9EF8EA8E169AD3B13"
+        }
+      },
+      "baselineTargets": {
+        "frontend/js/views-simulator.js": {
+          "bytes": 56962,
+          "sha256": "F8C151BCB4BB597B4F517A101A820E5E81C49EBCEE1DB6D642757AF43E7887D2"
+        },
+        "frontend/css/dragon-stitch.css": {
+          "bytes": 95031,
+          "sha256": "90AE9F47418B3AB2945CD0DFADDD060D6D252B3A3D80B0BACC83A34429F368BF"
+        }
+      }
+    }
+  },
+  "accounts": {
+    "advanced": {
+      "name": "Aarav Krishnan",
+      "email": "student@lingrow.demo",
+      "level": "Advanced",
+      "role": "student",
+      "xp": 2423,
+      "onboardingCompleted": true,
+      "interestsOnboardingCompleted": true,
+      "initialView": "map"
+    },
+    "intermediate": {
+      "name": "Reel QA One",
+      "email": "reelqa1@lingrow.demo",
+      "level": "Intermediate",
+      "role": "student",
+      "xp": 70,
+      "onboardingCompleted": true,
+      "interestsOnboardingCompleted": false,
+      "initialView": "interests-onboarding"
+    }
+  },
+  "harnessNotes": [
+    "Voice-mode check on mobile-dark used a STUBBED SpeechInput/MicUI.startWaveform/SpeechOutput (simulated media inputs). No microphone permission was requested and no real recording/transcription occurred; production speech.js/mic-ui.js were not modified.",
+    "Intermediate account reelqa1@lingrow.demo has interestsOnboardingCompleted=false; verification set it in browser memory only. Tier gate probe used the real account token and was rejected by the backend (no session created)."
+  ],
+  "failures": [],
+  "consoleErrors": [
+    {
+      "label": "advanced-desktop-light",
+      "step": "pending-recovery",
+      "text": "Failed to load resource: net::ERR_FAILED",
+      "location": {
+        "url": "http://127.0.0.1:5000/api/simulation/sessions/6b2d6d4afd056bb0ad2e9553/turn",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "label": "intermediate",
+      "step": null,
+      "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "location": {
+        "url": "http://127.0.0.1:5000/api/simulation/sessions",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    },
+    {
+      "label": "actual-beginner-gate",
+      "step": null,
+      "text": "Failed to load resource: the server responded with a status of 403 (Forbidden)",
+      "location": {
+        "url": "http://127.0.0.1:5000/api/simulation/environments",
+        "line": 0,
+        "column": 0,
+        "lineNumber": 0,
+        "columnNumber": 0
+      }
+    }
+  ],
+  "pageErrors": [],
+  "failedRequests": [
+    {
+      "label": "advanced-desktop-light",
+      "step": "pending-recovery",
+      "url": "http://127.0.0.1:5000/api/simulation/sessions/6b2d6d4afd056bb0ad2e9553/turn",
+      "error": "net::ERR_FAILED"
+    }
+  ],
+  "summary": {
+    "checksFailed": 0,
+    "consoleErrorCount": 3,
+    "pageErrorCount": 0,
+    "failedRequestCount": 1
+  }
+}

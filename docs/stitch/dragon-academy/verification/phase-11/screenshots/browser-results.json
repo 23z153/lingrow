@@ -1,0 +1,136 @@
+{
+  "steps": [
+    {
+      "name": "real catalogue renders 6 lessons",
+      "ok": true,
+      "detail": "cards=6"
+    },
+    {
+      "name": "real 16 sections render",
+      "ok": true,
+      "detail": "sections=16"
+    },
+    {
+      "name": "completed sections disabled (demo 10 done)",
+      "ok": true,
+      "detail": "disabledDone=10"
+    },
+    {
+      "name": "real hero stats present",
+      "ok": true,
+      "detail": "6 lessons"
+    },
+    {
+      "name": "[mocked] enabled complete button found",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] triple-click sends exactly 1 request (failure)",
+      "ok": true,
+      "detail": "keys={'6b22dd8740801ac015bebcee:0': 1}"
+    },
+    {
+      "name": "[mocked] control restored after failure",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] retry succeeds, section now done+disabled",
+      "ok": true,
+      "detail": "keys={'6b22dd8740801ac015bebcee:0': 2}"
+    },
+    {
+      "name": "[mocked] focus moved to next pending control",
+      "ok": true,
+      "detail": "focused=1"
+    },
+    {
+      "name": "[mocked] independent sections each send 1 request",
+      "ok": true,
+      "detail": "picked=[('6b22dd8740801ac015bebcee', '1'), ('6b22dd8740801ac015bebcef', '0')] keys={'6b22dd8740801ac015bebcee:0': 2, '6b22dd8740801ac015bebcee:1': 1, '6b22dd8740801ac015bebcef:0': 1}"
+    },
+    {
+      "name": "[fixture] locked lesson distinct, content hidden, done disabled",
+      "ok": true,
+      "detail": "locked=True secretAbsent=True done=True"
+    },
+    {
+      "name": "[fixture] genuine empty state",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked] error state with retry (not empty state)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "[mocked->real] retry loads real catalogue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "load race: delayed lessons load does not overwrite listening",
+      "ok": true,
+      "detail": "stale=False dest=True"
+    },
+    {
+      "name": "lessons 1440 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "lessons 1440 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "lessons 768 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "lessons 768 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "lessons 390 light no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "lessons 390 dark no overflow",
+      "ok": true,
+      "detail": "diff=0"
+    },
+    {
+      "name": "reduced motion media matched",
+      "ok": true,
+      "detail": "{\"reduced\": true, \"skelAnim\": \"loaded\"}"
+    },
+    {
+      "name": "keyboard focus sample visible",
+      "ok": true,
+      "detail": "{\"tag\": \"BUTTON\", \"text\": \"Mark Using Natural Transitions complete\", \"outline\": \"solid\", \"shadow\": false}"
+    },
+    {
+      "name": "no critical page errors",
+      "ok": true,
+      "detail": "count=0 []"
+    }
+  ],
+  "page_errors": [],
+  "notes": [
+    "All complete POSTs mocked (intercepted). GET /lessons real except labeled fixture contexts (locked/empty/error). No real completions."
+  ],
+  "counts": {
+    "complete_keys": {
+      "6b22dd8740801ac015bebcee:0": 2,
+      "6b22dd8740801ac015bebcee:1": 1,
+      "6b22dd8740801ac015bebcef:0": 1
+    },
+    "complete_total": 4
+  }
+}

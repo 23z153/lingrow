@@ -1,0 +1,308 @@
+<!DOCTYPE html><html lang="en"><head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Grammar Question Mobile — LinGrow AI — Dragon Academy</title>
+  <script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+  <script id="tailwind-config" data-stitch-original-src="96cb2b99e4b5d2cc===../../tailwind.config.js">/** @type {import('tailwindcss').Config} */
+globalThis.tailwind = globalThis.tailwind || {};
+globalThis.tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        'electric-cobalt': '#2456E6',
+        'deep-midnight': '#10172A',
+        'coral': '#FF6B4A',
+        'on-coral': '#10172A',
+        'reward-amber': '#FFB020',
+        'on-reward-amber': '#10172A',
+        'success': '#15803D',
+        'on-success': '#FFFFFF',
+        'error': '#C62828',
+        'on-error': '#FFFFFF',
+        'light-primary': '#2456E6',
+        'light-on-primary': '#FFFFFF',
+        'light-primary-container': '#EFEFFF',
+        'light-on-primary-container': '#001551',
+        'light-secondary': '#10172A',
+        'light-on-secondary': '#FFFFFF',
+        'light-secondary-container': '#E2E1ED',
+        'light-on-secondary-container': '#141B2E',
+        'light-tertiary-container': '#FFEDE9',
+        'light-on-tertiary-container': '#3D0600',
+        'light-success-container': '#DCFCE7',
+        'light-on-success-container': '#14532D',
+        'light-warning-container': '#FEF3C7',
+        'light-on-warning-container': '#78350F',
+        'light-error-container': '#FEE2E2',
+        'light-on-error-container': '#7F1D1D',
+        'light-background': '#F4F7FB',
+        'light-on-background': '#10172A',
+        'light-surface': '#FFFFFF',
+        'light-on-surface': '#10172A',
+        'light-surface-container': '#EEF0F6',
+        'light-on-surface-variant': '#454650',
+        'light-outline': '#757681',
+        'light-outline-variant': '#DCE1EC',
+        'dark-primary': '#6989FF',
+        'dark-on-primary': '#001551',
+        'dark-primary-container': '#002681',
+        'dark-on-primary-container': '#DCE1FF',
+        'dark-secondary': '#DBE2FC',
+        'dark-on-secondary': '#141B2E',
+        'dark-secondary-container': '#293044',
+        'dark-on-secondary-container': '#DBE2FC',
+        'dark-tertiary-container': '#630F00',
+        'dark-on-tertiary-container': '#FFDAD2',
+        'dark-success-container': '#14532D',
+        'dark-on-success-container': '#DCFCE7',
+        'dark-warning-container': '#78350F',
+        'dark-on-warning-container': '#FEF3C7',
+        'dark-error-container': '#7F1D1D',
+        'dark-on-error-container': '#FEE2E2',
+        'dark-background': '#0B1220',
+        'dark-on-background': '#F4F7FB',
+        'dark-surface': '#151F32',
+        'dark-on-surface': '#F4F7FB',
+        'dark-surface-container': '#1E293B',
+        'dark-on-surface-variant': '#BFC6E0',
+        'dark-outline': '#8990A8',
+        'dark-outline-variant': '#293044',
+      },
+      borderRadius: {
+        'sm': '6px',
+        'DEFAULT': '10px',
+        'md': '12px',
+        'lg': '16px',
+        'xl': '24px',
+        'full': '9999px',
+      },
+      spacing: {
+        'gutter-xs': '4px',
+        'gutter-sm': '8px',
+        'gutter-md': '16px',
+        'gutter-lg': '24px',
+        'gutter-xl': '32px',
+        'section': '40px',
+        'page-margin': '24px',
+      },
+      fontFamily: {
+        'display': ['"Instrument Sans"', 'sans-serif'],
+        'headline': ['"Instrument Sans"', 'sans-serif'],
+        'title': ['"Instrument Sans"', 'sans-serif'],
+        'body': ['"Manrope"', 'sans-serif'],
+        'label': ['"Manrope"', 'sans-serif'],
+        'mono': ['"Red Hat Mono"', 'monospace'],
+      },
+      fontSize: {
+        'display-lg': ['44px', { lineHeight: '50px', letterSpacing: '-0.5px', fontWeight: '700' }],
+        'display-lg-mobile': ['30px', { lineHeight: '36px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg': ['34px', { lineHeight: '40px', letterSpacing: '-0.25px', fontWeight: '700' }],
+        'headline-lg-mobile': ['24px', { lineHeight: '30px', letterSpacing: '-0.2px', fontWeight: '700' }],
+        'headline-md': ['24px', { lineHeight: '30px', letterSpacing: '-0.15px', fontWeight: '600' }],
+        'title-lg': ['20px', { lineHeight: '26px', letterSpacing: '-0.1px', fontWeight: '600' }],
+        'title-md': ['16px', { lineHeight: '22px', letterSpacing: '0px', fontWeight: '600' }],
+        'body-lg': ['16px', { lineHeight: '24px', letterSpacing: '0px', fontWeight: '400' }],
+        'body-md': ['14px', { lineHeight: '21px', letterSpacing: '0px', fontWeight: '400' }],
+        'label-lg': ['14px', { lineHeight: '20px', letterSpacing: '0.1px', fontWeight: '600' }],
+        'label-md': ['12px', { lineHeight: '16px', letterSpacing: '0.2px', fontWeight: '600' }],
+        'label-sm': ['12px', { lineHeight: '14px', letterSpacing: '0.3px', fontWeight: '600' }],
+        'mono-md': ['13px', { lineHeight: '18px', letterSpacing: '0px', fontWeight: '500' }],
+      },
+      transitionDuration: {
+        'state-change': '120ms',
+        'surface-enter': '240ms',
+        'surface-exit': '160ms',
+        'progress-fill': '500ms',
+      },
+      transitionDelay: {
+        'state-change': '0ms',
+        'surface-enter': '0ms',
+        'surface-exit': '0ms',
+        'progress-fill': '0ms',
+      },
+      transitionTimingFunction: {
+        'state-change': 'ease-out',
+        'surface-enter': 'cubic-bezier(0.2, 0, 0, 1)',
+        'surface-exit': 'cubic-bezier(0.3, 0, 1, 1)',
+        'progress-fill': 'cubic-bezier(0.2, 0, 0, 1)',
+      },
+    },
+  },
+};
+if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
+</script>
+  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;700&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Red+Hat+Mono:wght@500&amp;display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=block" rel="stylesheet">
+  <style>
+    .material-symbols-outlined { display: inline-block; width: 1em; height: 1em; line-height: 1 !important; box-sizing: content-box; overflow: hidden; white-space: nowrap; direction: ltr; vertical-align: middle; }
+    [hidden] { display: none !important; }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+    }
+  </style>
+</head>
+<body class="bg-light-background dark:bg-dark-background text-light-on-background dark:text-dark-on-background font-body antialiased">
+
+  <!-- Task Flow Shell: Back button + Progress bar, no root bottom tabs -->
+  <div class="min-h-screen flex flex-col justify-between pb-6">
+    <!-- Top Task Header -->
+    <header class="sticky top-0 z-20 bg-light-surface dark:bg-dark-surface border-b border-light-outline-variant dark:border-dark-outline-variant px-gutter-md py-3 flex items-center gap-3">
+      <a href="#grammar-lesson" aria-label="Exit drill" class="w-11 h-11 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface flex items-center justify-center shrink-0">
+        <span class="material-symbols-outlined text-[20px]" aria-hidden="true">close</span>
+      </a>
+
+      <div class="flex-1 flex flex-col gap-1.5">
+        <div class="flex items-center justify-between">
+          <span data-design-text-token="label-sm" class="font-label text-label-sm text-light-on-surface-variant dark:text-dark-on-surface-variant">Question 4 of 8</span>
+          <span data-design-text-token="mono-md" class="font-mono text-mono-md tabular-nums text-light-primary dark:text-dark-primary">+30 XP</span>
+        </div>
+        <div class="h-2 w-full rounded-full bg-light-surface-container dark:bg-dark-surface-container overflow-hidden">
+          <div class="h-full w-1/2 rounded-full bg-electric-cobalt transition-transform duration-progress-fill"></div>
+        </div>
+      </div>
+
+      <button id="mobile-theme-toggle" data-component-id="button-icon" data-component-type="button" data-component-variant="icon" type="button" aria-label="Toggle dark mode" class="w-11 h-11 rounded bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface flex items-center justify-center shrink-0">
+        <span id="mobile-theme-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">dark_mode</span>
+      </button>
+    </header>
+
+    <!-- Main Question & Options -->
+    <main class="flex-1 flex flex-col gap-5 px-gutter-md pt-6">
+      <div class="flex items-center gap-2">
+        <span class="px-2.5 py-1 rounded-full bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label text-label-sm">
+          Mixed Conditionals
+        </span>
+        <span class="px-2.5 py-1 rounded-full bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface-variant dark:text-dark-on-surface-variant font-label text-label-sm">
+          Interview Precision
+        </span>
+      </div>
+
+      <!-- Question Prompt Card -->
+      <section aria-label="Question" class="bg-light-surface dark:bg-dark-surface rounded-xl border border-light-outline-variant dark:border-dark-outline-variant p-5 flex flex-col gap-3">
+        <h1 data-design-text-token="title-lg" class="font-title text-title-lg text-light-on-surface dark:text-dark-on-surface leading-snug">
+          Choose the option that completes the sentence accurately:
+        </h1>
+        <p data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface dark:text-dark-on-surface">
+          &#34;If our team <span id="blank-slot" class="inline-block px-2.5 py-0.5 mx-1 rounded bg-light-primary-container dark:bg-dark-primary-container text-light-on-primary-container dark:text-dark-on-primary-container font-label">______</span> the latency bottleneck earlier, the demo would run smoothly today.&#34;
+        </p>
+      </section>
+
+      <!-- Four Large Answer Options (Accessible, 56px+ height) -->
+      <section aria-label="Answer options" class="flex flex-col gap-3" role="radiogroup">
+        <button type="button" data-option="A" data-correct="false" class="answer-option w-full text-left min-h-[56px] p-4 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-3 hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+          <div class="flex items-center gap-3">
+            <span class="option-letter w-8 h-8 rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md flex items-center justify-center shrink-0">A</span>
+            <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface dark:text-dark-on-surface">would have caught</span>
+          </div>
+          <span class="option-status-icon material-symbols-outlined text-[20px] hidden" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" data-option="B" data-correct="true" class="answer-option w-full text-left min-h-[56px] p-4 rounded-xl bg-light-surface dark:bg-dark-surface border-2 border-electric-cobalt ring-2 ring-light-primary-container dark:ring-dark-primary-container flex items-center justify-between gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+          <div class="flex items-center gap-3">
+            <span class="option-letter w-8 h-8 rounded-md bg-electric-cobalt text-light-on-primary font-mono text-mono-md flex items-center justify-center shrink-0">B</span>
+            <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface dark:text-dark-on-surface">had caught</span>
+          </div>
+          <span class="option-status-icon material-symbols-outlined text-[20px] hidden" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" data-option="C" data-correct="false" class="answer-option w-full text-left min-h-[56px] p-4 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-3 hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+          <div class="flex items-center gap-3">
+            <span class="option-letter w-8 h-8 rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md flex items-center justify-center shrink-0">C</span>
+            <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface dark:text-dark-on-surface">was catching</span>
+          </div>
+          <span class="option-status-icon material-symbols-outlined text-[20px] hidden" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" data-option="D" data-correct="false" class="answer-option w-full text-left min-h-[56px] p-4 rounded-xl bg-light-surface dark:bg-dark-surface border border-light-outline-variant dark:border-dark-outline-variant flex items-center justify-between gap-3 hover:border-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary transition-colors duration-state-change">
+          <div class="flex items-center gap-3">
+            <span class="option-letter w-8 h-8 rounded-md bg-light-surface-container dark:bg-dark-surface-container text-light-on-surface dark:text-dark-on-surface font-mono text-mono-md flex items-center justify-center shrink-0">D</span>
+            <span data-design-text-token="body-lg" class="font-body text-body-lg text-light-on-surface dark:text-dark-on-surface">would catch</span>
+          </div>
+          <span class="option-status-icon material-symbols-outlined text-[20px] hidden" aria-hidden="true"></span>
+        </button>
+      </section>
+
+      <!-- Explanation Panel (Shown after Check Answer) -->
+      <section id="feedback-panel" hidden aria-live="polite" class="rounded-xl p-4 bg-light-success-container dark:bg-dark-success-container border border-success flex flex-col gap-2">
+        <div class="flex items-center gap-2 text-light-on-success-container dark:text-dark-on-success-container">
+          <span id="feedback-icon" class="material-symbols-outlined text-[20px]" aria-hidden="true">check_circle</span>
+          <h2 id="feedback-title" data-design-text-token="title-md" class="font-title text-title-md">Correct · +10 XP</h2>
+        </div>
+        <p id="feedback-body" data-design-text-token="body-md" class="font-body text-body-md text-light-on-success-container dark:text-dark-on-success-container">
+          Use past perfect (<strong>had caught</strong>) in the <em>if</em>-clause to describe an unreal past action affecting the present.
+        </p>
+      </section>
+    </main>
+
+    <!-- Bottom Action Dock -->
+    <footer class="px-gutter-md pt-6">
+      <button id="check-btn" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" type="button" class="w-full inline-flex items-center justify-center gap-2 min-h-[48px] px-5 py-3 rounded bg-electric-cobalt text-light-on-primary font-label active:scale-[0.98] transition-transform duration-state-change">
+        <span id="check-btn-label" data-design-text-token="label-lg" class="font-label text-label-lg">Check answer</span>
+        <span class="material-symbols-outlined text-[18px]" aria-hidden="true">check</span>
+      </button>
+    </footer>
+  </div>
+
+  <script>
+    (function () {
+      const toggle = document.getElementById('mobile-theme-toggle');
+      const icon = document.getElementById('mobile-theme-icon');
+      toggle.addEventListener('click', function () {
+        const isDark = document.documentElement.classList.toggle('dark');
+        icon.textContent = isDark ? 'light_mode' : 'dark_mode';
+      });
+
+      const options = document.querySelectorAll('.answer-option');
+      const blankSlot = document.getElementById('blank-slot');
+      const checkBtn = document.getElementById('check-btn');
+      const checkBtnLabel = document.getElementById('check-btn-label');
+      const feedbackPanel = document.getElementById('feedback-panel');
+      const feedbackTitle = document.getElementById('feedback-title');
+      const feedbackIcon = document.getElementById('feedback-icon');
+      let selected = document.querySelector('[data-option="B"]');
+      let checked = false;
+
+      options.forEach(function (opt) {
+        opt.addEventListener('click', function () {
+          if (checked) return;
+          selected = opt;
+          options.forEach(function (o) {
+            o.classList.remove('border-2', 'border-electric-cobalt', 'ring-2', 'ring-light-primary-container', 'dark:ring-dark-primary-container');
+            o.classList.add('border', 'border-light-outline-variant', 'dark:border-dark-outline-variant');
+            const letter = o.querySelector('.option-letter');
+            letter.classList.remove('bg-electric-cobalt', 'text-light-on-primary');
+            letter.classList.add('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface', 'dark:text-dark-on-surface');
+          });
+          opt.classList.remove('border', 'border-light-outline-variant', 'dark:border-dark-outline-variant');
+          opt.classList.add('border-2', 'border-electric-cobalt', 'ring-2', 'ring-light-primary-container', 'dark:ring-dark-primary-container');
+          const letter = opt.querySelector('.option-letter');
+          letter.classList.remove('bg-light-surface-container', 'dark:bg-dark-surface-container', 'text-light-on-surface', 'dark:text-dark-on-surface');
+          letter.classList.add('bg-electric-cobalt', 'text-light-on-primary');
+          blankSlot.textContent = opt.querySelector('[data-design-text-token="body-lg"]').textContent;
+        });
+      });
+
+      checkBtn.addEventListener('click', function () {
+        if (checked) return;
+        checked = true;
+        const isCorrect = selected && selected.dataset.correct === 'true';
+        feedbackPanel.hidden = false;
+        if (isCorrect) {
+          feedbackPanel.className = 'rounded-xl p-4 bg-light-success-container dark:bg-dark-success-container border border-success flex flex-col gap-2';
+          feedbackIcon.textContent = 'check_circle';
+          feedbackTitle.textContent = 'Correct · +10 XP';
+        } else {
+          feedbackPanel.className = 'rounded-xl p-4 bg-light-error-container dark:bg-dark-error-container border border-error text-light-on-error-container dark:text-dark-on-error-container flex flex-col gap-2';
+          feedbackIcon.textContent = 'cancel';
+          feedbackTitle.textContent = 'Not quite · Correct answer: B (had caught)';
+        }
+        checkBtnLabel.textContent = 'Next question';
+      });
+    })();
+  </script>
+
+
+</body></html>

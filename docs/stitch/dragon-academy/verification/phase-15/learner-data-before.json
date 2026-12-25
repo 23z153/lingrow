@@ -1,0 +1,326 @@
+{
+  "capturedAt": "2026-12-25T12:07:35.681Z",
+  "dbName": "lingrow_ai",
+  "counts": {
+    "users": 37,
+    "situationalphrases": 7,
+    "situationalattempts": 6,
+    "challengeprogresses": 9,
+    "weakwords": 8,
+    "readaloudattempts": 1,
+    "passages": 3116,
+    "readingpassages": 0,
+    "storyattempts": 0,
+    "notifications": 3
+  },
+  "demo": {
+    "_id": "6a7c5544e9bbe4d7cf18c6c9",
+    "name": "Aarav Krishnan",
+    "email": "student@lingrow.demo",
+    "role": "student",
+    "level": "Advanced",
+    "unlockedLevels": [
+      "Beginner"
+    ],
+    "xp": 2517,
+    "onboardingCompleted": true,
+    "interestsOnboardingCompleted": true,
+    "interests": [
+      "technology-software",
+      "engineering",
+      "science-space",
+      "entertainment-media"
+    ],
+    "streak": 1,
+    "longestStreak": 3,
+    "timezone": "Asia/Kolkata",
+    "challengeProgress": [
+      {
+        "challengeId": "discover:discover-quiz-6b2366bcaf6bd35540d787eb",
+        "level": "Beginner",
+        "category": "discover",
+        "score": 100,
+        "xpEarned": 0
+      },
+      {
+        "challengeId": "world-stage:ted-talk",
+        "level": "Advanced",
+        "category": "world-stage",
+        "score": 70,
+        "xpEarned": 0
+      },
+      {
+        "challengeId": "simulation:interview-hr-intro",
+        "level": "Intermediate",
+        "category": "interview",
+        "score": 0,
+        "xpEarned": 20
+      },
+      {
+        "challengeId": "listening:6ac6793f0a1301a44f4a1963",
+        "level": "Advanced",
+        "category": "listening",
+        "score": 85,
+        "xpEarned": 14
+      }
+    ],
+    "weakWords": [
+      {
+        "source": "read-aloud",
+        "level": null
+      },
+      {
+        "source": "read-aloud",
+        "level": null
+      },
+      {
+        "source": "world-stage",
+        "level": null
+      },
+      {
+        "source": "simulator",
+        "level": null
+      },
+      {
+        "source": "manual",
+        "level": null
+      },
+      {
+        "source": "read-aloud",
+        "level": null
+      },
+      {
+        "source": "read-aloud",
+        "level": null
+      },
+      {
+        "source": "manual",
+        "level": null
+      }
+    ],
+    "weakWordSourceCounts": {
+      "read-aloud": 4,
+      "world-stage": 1,
+      "simulator": 1,
+      "manual": 2
+    },
+    "situationalAttempts": [
+      {
+        "id": "6a7c692cae40bee95827aae3",
+        "scenario": "6a7c68a74136df8b704c3be9",
+        "score": 100,
+        "correctCount": 1,
+        "totalQuestions": 1,
+        "xpEarned": 30,
+        "answers": [
+          {
+            "questionIndex": 0,
+            "selectedOption": 1,
+            "isCorrect": true,
+            "_id": "6a7c692cae40bee95827aae4"
+          }
+        ],
+        "createdAt": "2026-08-12T12:38:04.863Z"
+      },
+      {
+        "id": "6a7c6f3a1e347964800307b4",
+        "scenario": "6a7c68a74136df8b704c3bf1",
+        "score": 100,
+        "correctCount": 1,
+        "totalQuestions": 1,
+        "xpEarned": 30,
+        "answers": [
+          {
+            "questionIndex": 0,
+            "selectedOption": 1,
+            "isCorrect": true,
+            "_id": "6a7c6f3a1e347964800307b5"
+          }
+        ],
+        "createdAt": "2026-08-12T13:03:54.948Z"
+      },
+      {
+        "id": "6a7c767e13948c3dbc25bc41",
+        "scenario": "6a7c761595d3c28fcceb197b",
+        "score": 100,
+        "correctCount": 3,
+        "totalQuestions": 3,
+        "xpEarned": 30,
+        "answers": [
+          {
+            "questionIndex": 0,
+            "selectedOption": 1,
+            "isCorrect": true,
+            "_id": "6a7c767e13948c3dbc25bc42"
+          },
+          {
+            "questionIndex": 1,
+            "selectedOption": 1,
+            "isCorrect": true,
+            "_id": "6a7c767e13948c3dbc25bc43"
+          },
+          {
+            "questionIndex": 2,
+            "selectedOption": 0,
+            "isCorrect": true,
+            "_id": "6a7c767e13948c3dbc25bc44"
+          }
+        ],
+        "createdAt": "2026-08-12T13:34:54.851Z"
+      },
+      {
+        "id": "6b2ad2c970d90b1842abe4d9",
+        "scenario": "6b22dd8726973e173405a970",
+        "score": 33,
+        "correctCount": 1,
+        "totalQuestions": 3,
+        "xpEarned": 0,
+        "answers": [
+          {
+            "questionIndex": 0,
+            "selectedOption": 0,
+            "isCorrect": false,
+            "_id": "6b2ad2c970d90b1842abe4da"
+          },
+          {
+            "questionIndex": 1,
+            "selectedOption": 0,
+            "isCorrect": false,
+            "_id": "6b2ad2c970d90b1842abe4db"
+          },
+          {
+            "questionIndex": 2,
+            "selectedOption": 0,
+            "isCorrect": true,
+            "_id": "6b2ad2c970d90b1842abe4dc"
+          }
+        ],
+        "createdAt": "2026-12-22T19:43:05.351Z"
+      },
+      {
+        "id": "6b2bf85ddd72cdc6b729e3ec",
+        "scenario": "6b22dd8726973e173405a970",
+        "score": 33,
+        "correctCount": 1,
+        "totalQuestions": 3,
+        "xpEarned": 0,
+        "answers": [
+          {
+            "questionIndex": 0,
+            "selectedOption": 0,
+            "isCorrect": false,
+            "_id": "6b2bf85ddd72cdc6b729e3ed"
+          },
+          {
+            "questionIndex": 1,
+            "selectedOption": 0,
+            "isCorrect": false,
+            "_id": "6b2bf85ddd72cdc6b729e3ee"
+          },
+          {
+            "questionIndex": 2,
+            "selectedOption": 0,
+            "isCorrect": true,
+            "_id": "6b2bf85ddd72cdc6b729e3ef"
+          }
+        ],
+        "createdAt": "2026-12-23T16:35:41.719Z"
+      },
+      {
+        "id": "6b2bf88ddd72cdc6b729e440",
+        "scenario": "6b22dd8726973e173405a970",
+        "score": 33,
+        "correctCount": 1,
+        "totalQuestions": 3,
+        "xpEarned": 0,
+        "answers": [
+          {
+            "questionIndex": 0,
+            "selectedOption": 0,
+            "isCorrect": false,
+            "_id": "6b2bf88ddd72cdc6b729e441"
+          },
+          {
+            "questionIndex": 1,
+            "selectedOption": 0,
+            "isCorrect": false,
+            "_id": "6b2bf88ddd72cdc6b729e442"
+          },
+          {
+            "questionIndex": 2,
+            "selectedOption": 0,
+            "isCorrect": true,
+            "_id": "6b2bf88ddd72cdc6b729e443"
+          }
+        ],
+        "createdAt": "2026-12-23T16:36:29.529Z"
+      }
+    ]
+  },
+  "totalSituationalAttempts": 6,
+  "catalog": [
+    {
+      "_id": "6b22dd8726973e173405a970",
+      "title": "Politely Asking a Professor for a Deadline Extension",
+      "category": "Campus Life",
+      "level": "Beginner",
+      "phraseCount": 3,
+      "promptCount": 3,
+      "createdAt": "2026-12-16T18:50:47.196Z"
+    },
+    {
+      "_id": "6b22dd8726973e173405a977",
+      "title": "Group Project Introduction & Task Division",
+      "category": "Campus Life",
+      "level": "Beginner",
+      "phraseCount": 3,
+      "promptCount": 3,
+      "createdAt": "2026-12-16T18:50:47.196Z"
+    },
+    {
+      "_id": "6b22dd8726973e173405a97e",
+      "title": "Asking for Clarification During a Technical Lecture",
+      "category": "Campus Life",
+      "level": "Beginner",
+      "phraseCount": 2,
+      "promptCount": 3,
+      "createdAt": "2026-12-16T18:50:47.196Z"
+    },
+    {
+      "_id": "6b22dd8726973e173405a984",
+      "title": "Ordering Food at the Campus Canteen & Paying",
+      "category": "Social & Daily",
+      "level": "Beginner",
+      "phraseCount": 2,
+      "promptCount": 3,
+      "createdAt": "2026-12-16T18:50:47.196Z"
+    },
+    {
+      "_id": "6b22dd8726973e173405a98a",
+      "title": "Answering \"Tell Me About Yourself\" in a Job Interview",
+      "category": "Professional & Jobs",
+      "level": "Beginner",
+      "phraseCount": 3,
+      "promptCount": 3,
+      "createdAt": "2026-12-16T18:50:47.196Z"
+    },
+    {
+      "_id": "6b22dd8740801ac015bebcea",
+      "title": "Participating in an Agile Standup & Communicating Blockers",
+      "category": "Professional & Jobs",
+      "level": "Intermediate",
+      "phraseCount": 2,
+      "promptCount": 1,
+      "createdAt": "2026-12-16T18:50:47.366Z"
+    },
+    {
+      "_id": "6b22dd8740801ac015bebceb",
+      "title": "Executive Salary & Compensation Package Negotiation",
+      "category": "Professional & Jobs",
+      "level": "Advanced",
+      "phraseCount": 1,
+      "promptCount": 1,
+      "createdAt": "2026-12-16T18:50:47.367Z"
+    }
+  ]
+}
