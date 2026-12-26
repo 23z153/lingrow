@@ -1,0 +1,1548 @@
+{
+  "feature": "phase3-tamil-educational-quality-browser",
+  "mode": "live backend + real WSL IndicTrans2 GPU inference (no API mocks except one simulated 503 error/retry probe)",
+  "startedAt": "2026-12-26T09:31:53.721Z",
+  "baseUrl": "http://127.0.0.1:5000",
+  "serviceUrl": "http://127.0.0.1:8001",
+  "browser": "System Chrome via backend/node_modules/playwright-core",
+  "student": {
+    "pseudonymous": "existing onboarded demo student",
+    "role": "student",
+    "level": "Advanced",
+    "onboardingCompleted": true
+  },
+  "dataSafety": {
+    "tokenInjected": true,
+    "tokenPersistedToDisk": false,
+    "allowedApiMethods": [
+      "GET",
+      "HEAD",
+      "OPTIONS",
+      "POST /api/translate/ta"
+    ],
+    "personalStudentDataInResults": false,
+    "note": "No login/logout/refresh, test submit, assessment answer, review, prompt, or progress writes were permitted or observed."
+  },
+  "serviceBefore": {
+    "health": {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "service": "indictrans2-translation",
+        "provider": "indictrans2",
+        "ready": true,
+        "loading": false,
+        "load_seconds": 5.41,
+        "device": "cuda",
+        "dtype": "float16",
+        "model_loaded": true,
+        "batch_size": 4,
+        "num_beams": 1,
+        "max_text_chars": 2000,
+        "gpu_total_mb": 8187.5,
+        "gpu_free_mb": 5796,
+        "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+      }
+    },
+    "ready": {
+      "status": 200,
+      "body": {
+        "ready": true,
+        "status": "ready",
+        "service": "indictrans2-translation",
+        "provider": "indictrans2",
+        "device": "cuda",
+        "dtype": "float16",
+        "model_loaded": true,
+        "batch_size": 4,
+        "num_beams": 1,
+        "max_text_chars": 2000,
+        "gpu_total_mb": 8187.5,
+        "gpu_free_mb": 5796,
+        "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+      }
+    },
+    "backend": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "service": "lingrow-ai-backend",
+        "timestamp": "2026-12-26T09:31:53.831Z",
+        "twoModelPipeline": {
+          "status": "operational",
+          "primaryModel": "qwen2.5:3b",
+          "verifierModel": "qwen2.5:3b",
+          "gpu": {
+            "detected": true,
+            "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+            "vramTotal": "8188 MiB",
+            "vramUsed": "1393 MiB",
+            "utilization": "0%"
+          },
+          "target": "RTX 3050 Laptop GPU (6GB VRAM) Sequential Execution"
+        }
+      }
+    }
+  },
+  "checks": {
+    "live student exists and is onboarded (read-only DB lookup, no PII stored)": true,
+    "real GPU service is ready before browser run": true,
+    "Node backend health endpoint is ready before browser run": true,
+    "grammar: live route renders Grammar Castle for authenticated student": true,
+    "grammar: real English grammar topics render from backend": true,
+    "grammar: Tamil toggle visible, collapsed, and off by default": true,
+    "grammar: translation slots exist and are hidden before opt-in": true,
+    "grammar: zero translation requests before opt-in": true,
+    "grammar: no horizontal overflow before translation at 1440px": true,
+    "grammar: all real Tamil slots finish successfully and become visible": true,
+    "grammar: toggle reflects on state after success": true,
+    "grammar: toolbar note describes English-first layout": true,
+    "grammar: polite live region announces Tamil state": true,
+    "grammar: all English topic titles remain unchanged and visible with Tamil on": true,
+    "grammar: no horizontal overflow after real Tamil renders at 1440px": true,
+    "grammar: page does not expose service internals or configuration secrets": true,
+    "grammar: every rendered Tamil slot matches a live 200 /api/translate/ta response": true,
+    "grammar: live POST /api/translate/ta requests use exact text/context contract and exact {language,text} responses": true,
+    "grammar: toggle returns to off state when clicked again": true,
+    "grammar: Tamil slots hide and clear their display when toggled off": true,
+    "grammar: English content stays intact after toggling Tamil off": true,
+    "grammar: toggling Tamil off triggers zero new translation requests": true,
+    "grammar: re-enabling Tamil reuses in-memory cache with zero duplicate network requests": true,
+    "grammar: re-enabled slots restore identical Tamil outputs from cache": true,
+    "grammar lesson: real lesson renders grammar_title, description/rule, and instruction Tamil slots": true,
+    "grammar lesson: every rendered Tamil slot finishes successfully": true,
+    "grammar lesson: Tamil toolbar state persists across in-view navigation": true,
+    "grammar lesson: no horizontal overflow after Tamil renders at 1440px": true,
+    "grammar lesson: page does not expose service internals or configuration secrets": true,
+    "grammar lesson: every rendered Tamil slot matches a live 200 /api/translate/ta response": true,
+    "grammar lesson: new lesson slots fetch live translations exactly once": true,
+    "grammar navigation: returning to topic list reuses cached Tamil with zero new requests": true,
+    "grammar navigation: topic list slots are rendered from cache after returning": true,
+    "vocabulary: live route renders Vocabulary Forest/library for student": true,
+    "vocabulary: real English word, meaning, and example render from backend": true,
+    "vocabulary: Tamil toggle visible, collapsed, and off by default": true,
+    "vocabulary: translation slots exist and are hidden before opt-in": true,
+    "vocabulary: zero translation requests on navigation before opt-in": true,
+    "vocabulary: no horizontal overflow before translation at 1440px": true,
+    "vocabulary: flashcard flips using existing deck control": true,
+    "vocabulary: English meaning and example remain present after Tamil render": true,
+    "vocabulary: meaning and example Tamil slots exist on flashcard": true,
+    "vocabulary: all real Tamil slots finish successfully and become visible": true,
+    "vocabulary: toggle reflects on state after success": true,
+    "vocabulary: toolbar note describes English-first layout": true,
+    "vocabulary: no horizontal overflow after real Tamil renders at 1440px": true,
+    "vocabulary: page does not expose service internals or configuration secrets": true,
+    "vocabulary: every rendered Tamil slot matches a live 200 /api/translate/ta response": true,
+    "vocabulary: live POST /api/translate/ta requests use exact text/context contract and exact {language,text} responses": true,
+    "vocabulary: toggling Tamil off hides slots while English meaning/example remain": true,
+    "vocabulary: toggling Tamil off triggers zero new translation requests": true,
+    "vocabulary: re-enabling Tamil reuses in-memory cache with zero duplicate network requests": true,
+    "repeated navigation: grammar -> vocabulary -> grammar reuses cached Tamil with zero duplicate requests": true,
+    "repeated navigation: Grammar Castle renders cached Tamil when preference persists": true,
+    "repeated navigation: Vocabulary Forest renders cached Tamil when preference persists": true,
+    "idioms grove: live route renders Idioms & Phrasal Verbs content read-only": true,
+    "idioms grove: no Tamil slot/toggle hooks today (documented known limitation, not modified)": true,
+    "idioms grove: zero translation requests on read-only visit": true,
+    "idioms grove: no horizontal overflow at 1440px": true,
+    "desktop session: every unique (text, context) pair was requested at most once (client cache + no duplicate fetches)": true,
+    "data safety: zero non-readonly API requests besides /api/translate/ta": true,
+    "data safety: every observed API request was allowlisted": true,
+    "desktop diagnostics: zero browser console errors": true,
+    "desktop diagnostics: zero uncaught browser page errors": true,
+    "mobile 390px: Grammar Castle renders English content before opt-in": true,
+    "mobile 390px: no horizontal overflow before translation": true,
+    "mobile 390px: zero translation requests before opt-in": true,
+    "mobile 390px loading: toggle shows visible loading state with skeleton and aria-busy before response": true,
+    "mobile 390px error: exactly one simulated 503 produces one slot error state (no backend write)": true,
+    "mobile 390px error: error slot shows message, Retry button, and accessible label": true,
+    "mobile 390px error: unaffected slots still render real Tamil successfully": true,
+    "mobile 390px error: simulated 503 is isolated to the expected slot request": true,
+    "mobile 390px error: toggle stays on and note remains English-first": true,
+    "mobile 390px error: no horizontal overflow while error slot is visible": true,
+    "mobile 390px after retry: every rendered Tamil slot matches a live 200 /api/translate/ta response": true,
+    "mobile 390px retry: error slot recovers to successful Tamil output and all slots are done": true,
+    "mobile 390px retry: exactly one successful translate call per slot (failed attempt retried once)": true,
+    "mobile 390px retry: no duplicate successful translate calls for the same text/context": true,
+    "mobile 390px retry: Tamil remains on and layout has no horizontal overflow after success": true,
+    "mobile 390px: page does not expose service internals or configuration secrets": true,
+    "mobile diagnostics: zero uncaught browser page errors": true,
+    "mobile diagnostics: zero unexpected browser console errors (simulated 503 console entries classified separately)": true,
+    "diagnostics: zero failed browser network requests": true,
+    "diagnostics: zero unexpected HTTP >=400 responses (only the simulated 503 probe)": true,
+    "data safety: zero non-readonly API requests across both browser contexts": true,
+    "data safety: every observed API request across both contexts was allowlisted": true,
+    "real GPU service remains healthy after browser runs": true,
+    "Node backend remains healthy after browser runs": true,
+    "single model load unchanged across browser runs (no reload/retrain)": true
+  },
+  "failures": [],
+  "apiRequests": [
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "url": "http://127.0.0.1:5000/api/auth/me",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/levels/config",
+      "url": "http://127.0.0.1:5000/api/levels/config",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/grammar",
+      "url": "http://127.0.0.1:5000/api/grammar",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "What is a sentence?",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Subject",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Predicate",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Object",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Complement",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Conditionals in Action (Zero, First, Second & Third)",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Essential Phrasal Verbs for Fluent Speech",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Advanced Negative Inversions & Rhetorical Fronting",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Mixed Conditionals & Subjunctive Precision",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Adjectives",
+        "context": "grammar_title"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/grammar/6b22dd8626973e1734057907",
+      "url": "http://127.0.0.1:5000/api/grammar/6b22dd8626973e1734057907",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "No video for this topic. Read the rule summary and start your test.",
+        "context": "grammar_instruction"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Core principles, usage guidelines, and practical examples for What is a sentence?.",
+        "context": "grammar_rule"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.",
+        "context": "grammar_instruction"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/grammar/progress",
+      "url": "http://127.0.0.1:5000/api/grammar/progress",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/vocabulary",
+      "url": "http://127.0.0.1:5000/api/vocabulary",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/vocabulary/daily",
+      "url": "http://127.0.0.1:5000/api/vocabulary/daily",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "Truthful and straightforward; frank.",
+        "context": "vocab_meaning"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "POST",
+      "path": "/api/translate/ta",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "allowed": true,
+      "body": {
+        "text": "I appreciated her candid feedback on my presentation.",
+        "context": "vocab_example"
+      }
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/idioms",
+      "url": "http://127.0.0.1:5000/api/idioms",
+      "allowed": true
+    },
+    {
+      "viewport": "1440x1000",
+      "method": "GET",
+      "path": "/api/idioms/stats",
+      "url": "http://127.0.0.1:5000/api/idioms/stats",
+      "allowed": true
+    },
+    {
+      "viewport": "390x844",
+      "method": "GET",
+      "path": "/api/auth/me",
+      "url": "http://127.0.0.1:5000/api/auth/me",
+      "allowed": true
+    },
+    {
+      "viewport": "390x844",
+      "method": "GET",
+      "path": "/api/levels/config",
+      "url": "http://127.0.0.1:5000/api/levels/config",
+      "allowed": true
+    },
+    {
+      "viewport": "390x844",
+      "method": "GET",
+      "path": "/api/grammar",
+      "url": "http://127.0.0.1:5000/api/grammar",
+      "allowed": true
+    }
+  ],
+  "translateExchanges": [
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "What is a sentence?",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "வாக்கியம் என்றால் என்ன?"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Subject",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "எழுவாய்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Predicate",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "பயனிலை"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Object",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "செயப்படுபொருள்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Complement",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "நிரப்பு"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Conditionals in Action (Zero, First, Second & Third)",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "செயல்பாட்டில் உள்ள நிபந்தனைகள் (பூஜ்ஜியம், முதல், இரண்டாவது மற்றும் மூன்றாவது)"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Essential Phrasal Verbs for Fluent Speech",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "சரளமான பேச்சுக்கான அத்தியாவசிய சொற்றொடர்கள் வினைச்சொற்கள்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Advanced Negative Inversions & Rhetorical Fronting",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "மேம்பட்ட எதிர்மறை தலைகீழான மற்றும் சொல்லாட்சி முனையங்கள்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Mixed Conditionals & Subjunctive Precision",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "கலப்பு நிபந்தனைகள் மற்றும் சப்ஜாக்டிவ் துல்லியம்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_list",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Adjectives",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "பெயரடை"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_lesson",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "No video for this topic. Read the rule summary and start your test.",
+        "context": "grammar_instruction"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "இந்த தலைப்புக்கு வீடியோ இல்லை. விதியின் சுருக்கத்தைப் படித்து உங்கள் சோதனையைத் தொடங்குங்கள்."
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_lesson",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Core principles, usage guidelines, and practical examples for What is a sentence?.",
+        "context": "grammar_rule"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "முக்கிய கொள்கைகள், பயன்பாட்டு வழிகாட்டுதல்கள் மற்றும் ஒரு வாக்கியம் என்றால் என்ன என்பதற்கான நடைமுறை எடுத்துக்காட்டுகள்."
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "grammar_lesson",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.",
+        "context": "grammar_instruction"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "நீங்கள் ஸ்டார்ட் என்பதைத் தட்டும்போது மட்டுமே உங்கள் சோதனை தொடங்குகிறது. ஒவ்வொரு பதிலையும் நீங்கள் உடனடியாக சரிபார்க்கலாம்; சரிபார்க்கப்பட்ட பதில் பூட்டப்படுகிறது."
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "vocabulary",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Truthful and straightforward; frank.",
+        "context": "vocab_meaning"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "நேர்மையான மற்றும் நேரடியான; வெளிப்படையான."
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": "vocabulary",
+      "viewport": "1440x1000",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "I appreciated her candid feedback on my presentation.",
+        "context": "vocab_example"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "எனது விளக்கக்காட்சியில் அவரது நேர்மையான கருத்தை நான் பாராட்டினேன்."
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Subject",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "எழுவாய்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Predicate",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "பயனிலை"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Object",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "செயப்படுபொருள்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Complement",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "நிரப்பு"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Conditionals in Action (Zero, First, Second & Third)",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "செயல்பாட்டில் உள்ள நிபந்தனைகள் (பூஜ்ஜியம், முதல், இரண்டாவது மற்றும் மூன்றாவது)"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Essential Phrasal Verbs for Fluent Speech",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "சரளமான பேச்சுக்கான அத்தியாவசிய சொற்றொடர்கள் வினைச்சொற்கள்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Advanced Negative Inversions & Rhetorical Fronting",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "மேம்பட்ட எதிர்மறை தலைகீழான மற்றும் சொல்லாட்சி முனையங்கள்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Mixed Conditionals & Subjunctive Precision",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "கலப்பு நிபந்தனைகள் மற்றும் சப்ஜாக்டிவ் துல்லியம்"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "Adjectives",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "பெயரடை"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 503,
+      "requestBody": {
+        "text": "What is a sentence?",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "error": "Tamil translation service is temporarily unavailable"
+      },
+      "responseKeys": [
+        "error"
+      ]
+    },
+    {
+      "stage": null,
+      "viewport": "390x844",
+      "url": "http://127.0.0.1:5000/api/translate/ta",
+      "method": "POST",
+      "status": 200,
+      "requestBody": {
+        "text": "What is a sentence?",
+        "context": "grammar_title"
+      },
+      "requestBodyKeys": [
+        "context",
+        "text"
+      ],
+      "response": {
+        "language": "ta",
+        "text": "வாக்கியம் என்றால் என்ன?"
+      },
+      "responseKeys": [
+        "language",
+        "text"
+      ]
+    }
+  ],
+  "blockedNonReadonlyRequests": [],
+  "diagnostics": {
+    "consoleErrors": [],
+    "pageErrors": [],
+    "failedRequests": [],
+    "httpErrorResponses": [],
+    "simulatedHttpErrorResponses": [
+      {
+        "url": "http://127.0.0.1:5000/api/translate/ta",
+        "status": 503,
+        "method": "POST"
+      }
+    ],
+    "expectedSimulatedConsoleMessages": [
+      {
+        "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+        "location": {
+          "url": "http://127.0.0.1:5000/api/translate/ta",
+          "line": 0,
+          "column": 0,
+          "lineNumber": 0,
+          "columnNumber": 0
+        }
+      }
+    ]
+  },
+  "screenshots": [
+    "screenshots/grammar-castle-english-default.png",
+    "screenshots/grammar-castle-tamil-live.png",
+    "screenshots/grammar-lesson-tamil-live.png",
+    "screenshots/vocabulary-forest-english-default.png",
+    "screenshots/vocabulary-forest-tamil-live.png",
+    "screenshots/idioms-grove-readonly.png",
+    "screenshots/grammar-mobile-tamil-loading.png",
+    "screenshots/grammar-mobile-tamil-error.png",
+    "screenshots/grammar-mobile-tamil-after-retry.png"
+  ],
+  "grammar": {
+    "before": {
+      "view": "grammar",
+      "heroTitle": "Grammar Castle",
+      "topicCount": 10,
+      "englishTopics": [
+        "What is a sentence?",
+        "Subject",
+        "Predicate",
+        "Object",
+        "Complement",
+        "Conditionals in Action (Zero, First, Second & Third)",
+        "Essential Phrasal Verbs for Fluent Speech",
+        "Advanced Negative Inversions & Rhetorical Fronting",
+        "Mixed Conditionals & Subjunctive Precision",
+        "Adjectives"
+      ],
+      "slotsHidden": true,
+      "slotCount": 10,
+      "toggle": {
+        "text": "தமிழில் பார்க்க",
+        "pressed": "false",
+        "expanded": "false",
+        "hasLanguagesIcon": true
+      },
+      "overflow": false
+    },
+    "after": {
+      "toggle": {
+        "text": "தமிழில் பார்க்க",
+        "pressed": "true",
+        "expanded": "true",
+        "hasLanguagesIcon": true
+      },
+      "note": "Tamil appears below the English content. English always stays visible.",
+      "live": "Showing Tamil translations below the English content.",
+      "overflow": false,
+      "englishTopics": [
+        "What is a sentence?",
+        "Subject",
+        "Predicate",
+        "Object",
+        "Complement",
+        "Conditionals in Action (Zero, First, Second & Third)",
+        "Essential Phrasal Verbs for Fluent Speech",
+        "Advanced Negative Inversions & Rhetorical Fronting",
+        "Mixed Conditionals & Subjunctive Precision",
+        "Adjectives"
+      ],
+      "slotCount": 10,
+      "slots": [
+        {
+          "context": "grammar_title",
+          "input": "What is a sentence?",
+          "output": "வாக்கியம் என்றால் என்ன?",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Subject",
+          "output": "எழுவாய்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Predicate",
+          "output": "பயனிலை",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Object",
+          "output": "செயப்படுபொருள்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Complement",
+          "output": "நிரப்பு",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Conditionals in Action (Zero, First, Second & Third)",
+          "output": "செயல்பாட்டில் உள்ள நிபந்தனைகள் (பூஜ்ஜியம், முதல், இரண்டாவது மற்றும் மூன்றாவது)",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Essential Phrasal Verbs for Fluent Speech",
+          "output": "சரளமான பேச்சுக்கான அத்தியாவசிய சொற்றொடர்கள் வினைச்சொற்கள்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Advanced Negative Inversions & Rhetorical Fronting",
+          "output": "மேம்பட்ட எதிர்மறை தலைகீழான மற்றும் சொல்லாட்சி முனையங்கள்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Mixed Conditionals & Subjunctive Precision",
+          "output": "கலப்பு நிபந்தனைகள் மற்றும் சப்ஜாக்டிவ் துல்லியம்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Adjectives",
+          "output": "பெயரடை",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        }
+      ],
+      "translateExchangeCount": 10
+    },
+    "toggleOff": {
+      "toggle": {
+        "text": "தமிழில் பார்க்க",
+        "pressed": "false",
+        "expanded": "false",
+        "hasLanguagesIcon": true
+      },
+      "allHidden": true,
+      "newRequests": 0
+    },
+    "toggleOnAgain": {
+      "newRequests": 0,
+      "slotCount": 10,
+      "cachedOutputsMatch": true
+    },
+    "lesson": {
+      "title": "What is a sentence?",
+      "slotCount": 4,
+      "contexts": [
+        "grammar_title",
+        "grammar_instruction",
+        "grammar_rule"
+      ],
+      "slots": [
+        {
+          "context": "grammar_title",
+          "input": "What is a sentence?",
+          "output": "வாக்கியம் என்றால் என்ன?",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_instruction",
+          "input": "No video for this topic. Read the rule summary and start your test.",
+          "output": "இந்த தலைப்புக்கு வீடியோ இல்லை. விதியின் சுருக்கத்தைப் படித்து உங்கள் சோதனையைத் தொடங்குங்கள்.",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_rule",
+          "input": "Core principles, usage guidelines, and practical examples for What is a sentence?.",
+          "output": "முக்கிய கொள்கைகள், பயன்பாட்டு வழிகாட்டுதல்கள் மற்றும் ஒரு வாக்கியம் என்றால் என்ன என்பதற்கான நடைமுறை எடுத்துக்காட்டுகள்.",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_instruction",
+          "input": "Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.",
+          "output": "நீங்கள் ஸ்டார்ட் என்பதைத் தட்டும்போது மட்டுமே உங்கள் சோதனை தொடங்குகிறது. ஒவ்வொரு பதிலையும் நீங்கள் உடனடியாக சரிபார்க்கலாம்; சரிபார்க்கப்பட்ட பதில் பூட்டப்படுகிறது.",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        }
+      ],
+      "newRequests": 3
+    }
+  },
+  "vocabulary": {
+    "before": {
+      "view": "vocabulary",
+      "heading": "Vocabulary Library",
+      "word": "Candid",
+      "meaningText": "Definition: Truthful and straightforward; frank.",
+      "exampleText": "\"I appreciated her candid feedback on my presentation.\"",
+      "slotCount": 2,
+      "slotsHidden": true,
+      "toggle": {
+        "text": "தமிழில் பார்க்க",
+        "pressed": "false",
+        "expanded": "false",
+        "hasLanguagesIcon": true
+      },
+      "overflow": false
+    },
+    "after": {
+      "word": "Candid",
+      "flipped": true,
+      "toggle": {
+        "text": "தமிழில் பார்க்க",
+        "pressed": "true",
+        "expanded": "true",
+        "hasLanguagesIcon": true
+      },
+      "note": "Tamil appears below the English content. English always stays visible.",
+      "live": "Showing Tamil translations below the English content.",
+      "overflow": false,
+      "slotCount": 2,
+      "slots": [
+        {
+          "context": "vocab_meaning",
+          "input": "Truthful and straightforward; frank.",
+          "output": "நேர்மையான மற்றும் நேரடியான; வெளிப்படையான.",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "vocab_example",
+          "input": "I appreciated her candid feedback on my presentation.",
+          "output": "எனது விளக்கக்காட்சியில் அவரது நேர்மையான கருத்தை நான் பாராட்டினேன்.",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        }
+      ],
+      "translateExchangeCount": 2
+    },
+    "toggleOff": {
+      "newRequests": 0,
+      "englishRemains": true
+    }
+  },
+  "mobileErrorFlow": {
+    "viewport": "390x844",
+    "before": {
+      "view": "grammar",
+      "englishTopics": [
+        "What is a sentence?",
+        "Subject",
+        "Predicate",
+        "Object",
+        "Complement",
+        "Conditionals in Action (Zero, First, Second & Third)",
+        "Essential Phrasal Verbs for Fluent Speech",
+        "Advanced Negative Inversions & Rhetorical Fronting",
+        "Mixed Conditionals & Subjunctive Precision",
+        "Adjectives"
+      ],
+      "slotsHidden": true,
+      "overflow": false,
+      "innerWidth": 390,
+      "scrollWidth": 390
+    },
+    "loading": {
+      "loadingCount": 1,
+      "hasSkeleton": true,
+      "ariaBusy": true,
+      "srOnlyText": "Loading Tamil translation"
+    },
+    "error": {
+      "simulated503Count": 1,
+      "errorCount": 1,
+      "errorSlot": {
+        "context": "grammar_title",
+        "input": "What is a sentence?",
+        "errorText": "Tamil translation couldn't load.",
+        "retry": {
+          "text": "Retry",
+          "ariaLabel": "Retry Tamil translation"
+        }
+      },
+      "unaffectedDoneCount": 9
+    },
+    "retry": {
+      "slotCount": 10,
+      "slots": [
+        {
+          "context": "grammar_title",
+          "input": "What is a sentence?",
+          "output": "வாக்கியம் என்றால் என்ன?",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Subject",
+          "output": "எழுவாய்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Predicate",
+          "output": "பயனிலை",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Object",
+          "output": "செயப்படுபொருள்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Complement",
+          "output": "நிரப்பு",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Conditionals in Action (Zero, First, Second & Third)",
+          "output": "செயல்பாட்டில் உள்ள நிபந்தனைகள் (பூஜ்ஜியம், முதல், இரண்டாவது மற்றும் மூன்றாவது)",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Essential Phrasal Verbs for Fluent Speech",
+          "output": "சரளமான பேச்சுக்கான அத்தியாவசிய சொற்றொடர்கள் வினைச்சொற்கள்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Advanced Negative Inversions & Rhetorical Fronting",
+          "output": "மேம்பட்ட எதிர்மறை தலைகீழான மற்றும் சொல்லாட்சி முனையங்கள்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Mixed Conditionals & Subjunctive Precision",
+          "output": "கலப்பு நிபந்தனைகள் மற்றும் சப்ஜாக்டிவ் துல்லியம்",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        },
+        {
+          "context": "grammar_title",
+          "input": "Adjectives",
+          "output": "பெயரடை",
+          "slotState": "done",
+          "matchedLiveResponse": true,
+          "ok": true
+        }
+      ],
+      "successfulCalls": 10,
+      "duplicateSuccessKeys": []
+    },
+    "expectedDiagnostics": {
+      "simulatedHttpErrorResponses": [
+        {
+          "url": "http://127.0.0.1:5000/api/translate/ta",
+          "status": 503,
+          "method": "POST"
+        }
+      ],
+      "expectedSimulatedConsoleMessages": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "location": {
+            "url": "http://127.0.0.1:5000/api/translate/ta",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          }
+        }
+      ]
+    }
+  },
+  "idiomsGrove": {
+    "view": "idioms",
+    "hash": "#idioms",
+    "hasRoot": true,
+    "rootClass": "grove-app da-idioms",
+    "heading": "Idioms & Phrasal Verbs",
+    "pageTextSample": "Whispering Grove Idioms & Phrasal Verbs Learn expressions. Speak naturally. 0 mastered 24 expressions AllIdiomsPhrasal verbs All masteryNewLearningFamiliarStrongMasteredDue for review All Workplace & CorporateCampus & AcademicsPlacement & InterviewsDaily Life & SocialLeadership & Negotiation 24 expressions Tap an expression to begin Idiom New Bite the bullet To face an inevitable, difficult, or unpleasant situation with courage and resolve. Workplace & Corporate Idiom Strong Break the ice To sta",
+    "tamilSlotCount": 0,
+    "tamilToggleCount": 0,
+    "overflow": false
+  },
+  "repeatedNavigation": {
+    "exchangesBefore": 15,
+    "exchangesAfterGrammarReturn": 15,
+    "exchangesAfterVocabularyReturn": 15,
+    "parameterKey": "location.hash navigation; module-level translator cache retained across view rerenders"
+  },
+  "serviceAfter": {
+    "health": {
+      "status": 200,
+      "body": {
+        "status": "ok",
+        "service": "indictrans2-translation",
+        "provider": "indictrans2",
+        "ready": true,
+        "loading": false,
+        "load_seconds": 5.41,
+        "device": "cuda",
+        "dtype": "float16",
+        "model_loaded": true,
+        "batch_size": 4,
+        "num_beams": 1,
+        "max_text_chars": 2000,
+        "gpu_total_mb": 8187.5,
+        "gpu_free_mb": 5796,
+        "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+      }
+    },
+    "ready": {
+      "status": 200,
+      "body": {
+        "ready": true,
+        "status": "ready",
+        "service": "indictrans2-translation",
+        "provider": "indictrans2",
+        "device": "cuda",
+        "dtype": "float16",
+        "model_loaded": true,
+        "batch_size": 4,
+        "num_beams": 1,
+        "max_text_chars": 2000,
+        "gpu_total_mb": 8187.5,
+        "gpu_free_mb": 5796,
+        "gpu_name": "NVIDIA GeForce RTX 4060 Laptop GPU"
+      }
+    },
+    "backend": {
+      "status": 200,
+      "body": {
+        "ok": true,
+        "service": "lingrow-ai-backend",
+        "timestamp": "2026-12-26T09:32:03.936Z",
+        "twoModelPipeline": {
+          "status": "operational",
+          "primaryModel": "qwen2.5:3b",
+          "verifierModel": "qwen2.5:3b",
+          "gpu": {
+            "detected": true,
+            "name": "NVIDIA GeForce RTX 4060 Laptop GPU",
+            "vramTotal": "8188 MiB",
+            "vramUsed": "1393 MiB",
+            "utilization": "0%"
+          },
+          "target": "RTX 3050 Laptop GPU (6GB VRAM) Sequential Execution"
+        }
+      }
+    }
+  },
+  "finishedAt": "2026-12-26T09:32:03.937Z",
+  "passed": true,
+  "checksCount": 89,
+  "passedCount": 89,
+  "realTranslateRequests": 25,
+  "simulatedTranslateRequests": 1
+}

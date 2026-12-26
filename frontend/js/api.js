@@ -677,4 +677,9 @@ const Api = {
   readingAdminUpdatePassage(id, payload) { return this.put(`/reading/admin/passages/${encodeURIComponent(id)}`, payload); },
   readingAdminSetStatus(id, payload) { return this.patch(`/reading/admin/passages/${encodeURIComponent(id)}/status`, payload); },
   readingAdminGeneratePassage(payload) { return this.post('/reading/admin/generate', payload); },
+
+  // Tamil translation proxy (on-demand; fixed target ta; auth required)
+  translateTamil(text, context) {
+    return this.post('/translate/ta', context ? { text, context } : { text });
+  },
 };

@@ -5,7 +5,7 @@ const cookieParser = require('cookie-parser');
 const rateLimit = require('express-rate-limit');
 const path = require('path');
 
-function createApp() {
+function createApp(options = {}) {
   if (process.env.NODE_ENV === 'production' && !process.env.JWT_SECRET) {
     throw new Error('FATAL: JWT_SECRET environment variable is required in production.');
   }
@@ -131,6 +131,20 @@ function createApp() {
   app.use('/api/auth', require('./routes/auth'));
   app.use('/api/onboarding', require('./routes/onboarding'));
   app.use('/api/levels', require('./routes/levels'));
+
+  // Additive Tamil translation proxy for Grammar Castle and Vocabulary Forest.
+  // Fixed target language (ta); authenticated + onboarded learners only so
+  // provider configuration is never exposed to unauthenticated requests.
+  const { createTranslateRouter } = require('./routes/translate');
+  app.use(
+    '/api/translate',
+    requireAuth,
+    requireOnboarded,
+    createTranslateRouter({
+      service: options.tamilTranslationService,
+      ...(options.tamilTranslationRateLimit || {}),
+    })
+  );
 
   // Beginner Modules (requireAuth + requireOnboarded + module gating)
   app.use('/api/grammar', requireAuth, requireOnboarded, requireModuleAccess('grammar'), require('./routes/grammar'));

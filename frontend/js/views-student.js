@@ -1,6 +1,454 @@
 window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 var VIEW_RENDERERS = window.VIEW_RENDERERS;
 
+/* ---------------------------- TAMIL TRANSLATION SUPPORT ---------------------------- */
+/* Additive, on-demand Tamil translations for Grammar Castle and Vocabulary Forest.
+   English content, answers, options, scoring, and all existing flows stay primary
+   and unchanged. Provider output is rendered with textContent only. */
+const TAMIL_TRANSLATION_PREF_KEYS = {
+  grammar: 'lingrow.tamil.grammar',
+  vocabulary: 'lingrow.tamil.vocabulary',
+};
+const TAMIL_TRANSLATOR_INSTANCES = Object.create(null);
+const TAMIL_SLOT_STATE_CLASSES = ['is-loading', 'is-done', 'is-error', 'is-unavailable', 'is-off'];
+const TAMIL_TOGGLE_LABEL = 'தமிழில் பார்க்க';
+
+function tamilStorageGet(key) {
+  try {
+    return window.localStorage ? window.localStorage.getItem(key) : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+function tamilStorageSet(key, value) {
+  try {
+    if (window.localStorage) window.localStorage.setItem(key, value);
+  } catch (_) { /* preference simply stays in memory */ }
+}
+
+function getTamilTranslator(moduleKey) {
+  if (TAMIL_TRANSLATOR_INSTANCES[moduleKey]) return TAMIL_TRANSLATOR_INSTANCES[moduleKey];
+
+  const prefKey = TAMIL_TRANSLATION_PREF_KEYS[moduleKey] || `lingrow.tamil.${moduleKey}`;
+  let enabled = tamilStorageGet(prefKey) === '1';
+  let unavailable = false;
+  const cache = new Map();
+  const inFlight = new Map();
+  const MAX_CACHE_ENTRIES = 300;
+
+  const translator = {
+    isEnabled() { return enabled; },
+    isUnavailable() { return unavailable; },
+    setEnabled(value) {
+      enabled = Boolean(value);
+      tamilStorageSet(prefKey, enabled ? '1' : '0');
+    },
+    translate(text, context = 'general') {
+      const cleanText = typeof text === 'string' ? text.trim() : '';
+      const cleanContext = typeof context === 'string' && context ? context : 'general';
+      if (!cleanText) {
+        return Promise.reject(Object.assign(new Error('Translation text is empty.'), { code: 'INVALID_INPUT' }));
+      }
+      if (unavailable) {
+        return Promise.reject(Object.assign(new Error('Tamil translation is not configured.'), { code: 'TRANSLATION_NOT_CONFIGURED' }));
+      }
+      const key = `${cleanContext}\u0000${cleanText}`;
+      if (cache.has(key)) {
+        const hit = cache.get(key);
+        cache.delete(key);
+        cache.set(key, hit);
+        return Promise.resolve(hit);
+      }
+      if (inFlight.has(key)) return inFlight.get(key);
+
+      const request = Promise.resolve()
+        .then(() => Api.translateTamil(cleanText, cleanContext))
+        .then((res) => {
+          const translated = res && typeof res.text === 'string' ? res.text.trim() : '';
+          if (!translated) {
+            const err = new Error('Tamil translation is temporarily unavailable.');
+            err.code = 'TRANSLATION_UNAVAILABLE';
+            throw err;
+          }
+          cache.set(key, translated);
+          while (cache.size > MAX_CACHE_ENTRIES) {
+            cache.delete(cache.keys().next().value);
+          }
+          return translated;
+        })
+        .catch((err) => {
+          if (err && err.code === 'TRANSLATION_NOT_CONFIGURED') unavailable = true;
+          throw err;
+        });
+
+      inFlight.set(key, request);
+      const clearInFlight = () => {
+        if (inFlight.get(key) === request) inFlight.delete(key);
+      };
+      request.then(clearInFlight, clearInFlight);
+      return request;
+    },
+  };
+
+  TAMIL_TRANSLATOR_INSTANCES[moduleKey] = translator;
+  return translator;
+}
+
+function tamilSlotHTML(context, text, extraClass = '') {
+  const cleanText = typeof text === 'string' ? text.trim() : '';
+  if (!cleanText) return '';
+  return `<span class="da-tamil-slot ${extraClass}" data-tamil-slot data-tamil-context="${esc(context || 'general')}" data-tamil-text="${esc(cleanText)}" hidden></span>`;
+}
+
+function fitVocabularyFlashcardHeight(card) {
+  if (!card || !card.querySelector) return;
+  const inner = card.querySelector('.flashcard-3d-inner');
+  if (!inner) return;
+  const faces = Array.from(inner.querySelectorAll('.flashcard-face'));
+  if (!faces.length) return;
+  const savedStyles = faces.map((face) => face.getAttribute('style') || '');
+  let tallest = 0;
+  try {
+    faces.forEach((face) => {
+      face.style.position = 'relative';
+      face.style.inset = 'auto';
+      face.style.transform = 'none';
+    });
+    faces.forEach((face) => { tallest = Math.max(tallest, face.offsetHeight || 0); });
+  } finally {
+    faces.forEach((face, index) => {
+      if (savedStyles[index]) face.setAttribute('style', savedStyles[index]);
+      else face.removeAttribute('style');
+    });
+  }
+  if (tallest > 220) inner.style.minHeight = `${tallest}px`;
+  else inner.style.removeProperty('min-height');
+}
+
+function fitVocabularyFlashcardForSlot(slot) {
+  if (!slot || !slot.closest) return;
+  const card = slot.closest('.da-vocabulary .flashcard');
+  if (card) fitVocabularyFlashcardHeight(card);
+}
+
+function syncVocabularyFlashcardHeights(root) {
+  if (!root) return;
+  if (root.matches && root.matches('.da-vocabulary .flashcard')) fitVocabularyFlashcardHeight(root);
+  if (root.querySelectorAll) root.querySelectorAll('.da-vocabulary .flashcard').forEach(fitVocabularyFlashcardHeight);
+}
+
+function guardTamilSlot(slot) {
+  if (!slot || slot.dataset.tamilGuard === '1') return;
+  slot.dataset.tamilGuard = '1';
+  slot.addEventListener('click', (e) => { e.stopPropagation(); });
+  slot.addEventListener('keydown', (e) => { e.stopPropagation(); });
+}
+
+function resetTamilSlotFrame(slot, state) {
+  guardTamilSlot(slot);
+  slot.hidden = false;
+  TAMIL_SLOT_STATE_CLASSES.forEach((cls) => slot.classList.remove(cls));
+  slot.classList.add(`is-${state}`);
+  slot.dataset.tamilState = state;
+  slot.removeAttribute('aria-busy');
+  slot.textContent = '';
+  const marker = document.createElement('span');
+  marker.className = 'da-tamil-slot__marker';
+  marker.setAttribute('lang', 'ta');
+  marker.textContent = 'தமிழ்';
+  const body = document.createElement('span');
+  body.className = 'da-tamil-slot__body';
+  slot.appendChild(marker);
+  slot.appendChild(body);
+  return body;
+}
+
+function hideTamilSlot(slot, state = 'off') {
+  guardTamilSlot(slot);
+  slot.hidden = true;
+  TAMIL_SLOT_STATE_CLASSES.forEach((cls) => slot.classList.remove(cls));
+  if (state) slot.classList.add(`is-${state}`);
+  slot.dataset.tamilState = state;
+  slot.removeAttribute('aria-busy');
+  slot.textContent = '';
+  delete slot.dataset.tamilToken;
+  fitVocabularyFlashcardForSlot(slot);
+}
+
+function renderTamilSlotLoading(slot) {
+  const body = resetTamilSlotFrame(slot, 'loading');
+  slot.setAttribute('aria-busy', 'true');
+  const skeleton = document.createElement('span');
+  skeleton.className = 'da-tamil-skeleton';
+  skeleton.setAttribute('aria-hidden', 'true');
+  const sr = document.createElement('span');
+  sr.className = 'sr-only';
+  sr.textContent = 'Loading Tamil translation';
+  body.appendChild(skeleton);
+  body.appendChild(sr);
+  fitVocabularyFlashcardForSlot(slot);
+}
+
+function renderTamilSlotSuccess(slot, translatedText) {
+  const body = resetTamilSlotFrame(slot, 'done');
+  body.setAttribute('lang', 'ta');
+  body.textContent = translatedText;
+  fitVocabularyFlashcardForSlot(slot);
+}
+
+function renderTamilSlotUnavailable(slot) {
+  const body = resetTamilSlotFrame(slot, 'unavailable');
+  const msg = document.createElement('span');
+  msg.className = 'da-tamil-slot__message';
+  msg.textContent = "Tamil translation isn't available right now.";
+  body.appendChild(msg);
+  fitVocabularyFlashcardForSlot(slot);
+}
+
+function renderTamilSlotError(slot, onRetry) {
+  const body = resetTamilSlotFrame(slot, 'error');
+  const msg = document.createElement('span');
+  msg.className = 'da-tamil-slot__message';
+  msg.textContent = "Tamil translation couldn't load.";
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.className = 'da-tamil-retry';
+  retry.textContent = 'Retry';
+  retry.setAttribute('aria-label', 'Retry Tamil translation');
+  retry.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onRetry();
+  });
+  retry.addEventListener('keydown', (e) => { e.stopPropagation(); });
+  body.appendChild(msg);
+  body.appendChild(retry);
+  fitVocabularyFlashcardForSlot(slot);
+}
+
+function createTamilViewController(options) {
+  const mount = options.mount;
+  const translator = options.translator;
+  const toggleSelector = options.toggleSelector;
+  const noteSelector = options.noteSelector;
+  const liveSelector = options.liveSelector;
+  let scope = options.root || mount;
+  let epoch = 0;
+  let seq = 0;
+  let disposed = false;
+  let pending = 0;
+  let currentToggle = null;
+  const layoutHandler = typeof options.onLayout === 'function' ? options.onLayout : null;
+  const toggleHandler = () => toggleEnabled();
+
+  function bindToggle() {
+    if (disposed) return;
+    const toggle = mount.querySelector(toggleSelector);
+    if (toggle === currentToggle) return;
+    if (currentToggle) currentToggle.removeEventListener('click', toggleHandler);
+    currentToggle = toggle || null;
+    if (currentToggle) currentToggle.addEventListener('click', toggleHandler);
+  }
+
+  function announce(message) {
+    if (disposed) return;
+    const live = mount.querySelector(liveSelector);
+    if (!live) return;
+    live.textContent = '';
+    live.textContent = message;
+  }
+
+  function updateBar() {
+    if (disposed) return;
+    bindToggle();
+    const toggle = mount.querySelector(toggleSelector);
+    const note = mount.querySelector(noteSelector);
+    if (!toggle) return;
+    const enabled = translator.isEnabled();
+    toggle.setAttribute('aria-pressed', String(enabled));
+    toggle.setAttribute('aria-expanded', String(enabled));
+    toggle.classList.toggle('is-active', enabled);
+    toggle.setAttribute('aria-label', `${TAMIL_TOGGLE_LABEL} — ${enabled ? 'hide' : 'show'} Tamil translations`);
+    toggle.setAttribute('title', enabled ? 'Hide Tamil translations' : 'Show Tamil translations');
+    if (note) {
+      note.classList.remove('is-on', 'is-unavailable');
+      if (!enabled) {
+        note.textContent = 'Translate on demand. English stays first and fully usable.';
+      } else if (translator.isUnavailable()) {
+        note.textContent = "Tamil translation isn't available right now. English content still works normally.";
+        note.classList.add('is-on', 'is-unavailable');
+      } else {
+        note.textContent = 'Tamil appears below the English content. English always stays visible.';
+        note.classList.add('is-on');
+      }
+    }
+  }
+
+  function handleUnavailable() {
+    if (disposed) return;
+    epoch += 1;
+    updateBar();
+    if (scope && scope.querySelectorAll) {
+      scope.querySelectorAll('[data-tamil-slot]').forEach((slot) => {
+        if (!slot.isConnected) return;
+        delete slot.dataset.tamilToken;
+        renderTamilSlotUnavailable(slot);
+      });
+    }
+    announce('Tamil translation is not available right now. English content still works normally.');
+  }
+
+  function loadSlot(slot) {
+    if (disposed || !slot || !slot.isConnected) return;
+    const text = (slot.getAttribute('data-tamil-text') || '').trim();
+    const context = slot.getAttribute('data-tamil-context') || 'general';
+    if (!text) {
+      hideTamilSlot(slot, 'off');
+      return;
+    }
+    const token = `${++seq}:${epoch}`;
+    slot.dataset.tamilToken = token;
+    const activeEpoch = epoch;
+    renderTamilSlotLoading(slot);
+    pending += 1;
+
+    translator.translate(text, context).then((translated) => {
+      if (disposed || epoch !== activeEpoch || slot.dataset.tamilToken !== token || !slot.isConnected || !translator.isEnabled()) return;
+      if (translator.isUnavailable()) {
+        renderTamilSlotUnavailable(slot);
+        return;
+      }
+      renderTamilSlotSuccess(slot, translated);
+    }).catch((err) => {
+      if (disposed || epoch !== activeEpoch || slot.dataset.tamilToken !== token || !slot.isConnected || !translator.isEnabled()) return;
+      if ((err && err.code === 'TRANSLATION_NOT_CONFIGURED') || translator.isUnavailable()) {
+        handleUnavailable();
+      } else {
+        renderTamilSlotError(slot, () => {
+          if (disposed || !slot.isConnected || !translator.isEnabled()) return;
+          slot.dataset.tamilState = 'idle';
+          slot.dataset.tamilToken = '';
+          loadSlot(slot);
+        });
+        announce("Tamil translation couldn't load. You can retry.");
+      }
+    }).then(() => {
+      pending = Math.max(0, pending - 1);
+    });
+  }
+
+  function sync(rootOverride) {
+    if (disposed) return;
+    const target = rootOverride || scope || mount;
+    if (!target || !target.querySelectorAll) return;
+
+    if (!translator.isEnabled()) {
+      epoch += 1;
+      target.querySelectorAll('[data-tamil-slot]').forEach((slot) => hideTamilSlot(slot, 'off'));
+      updateBar();
+      return;
+    }
+
+    updateBar();
+    const slots = Array.from(target.querySelectorAll('[data-tamil-slot]'));
+    if (translator.isUnavailable()) {
+      slots.forEach((slot) => {
+        if (!slot.isConnected) return;
+        renderTamilSlotUnavailable(slot);
+      });
+      return;
+    }
+
+    slots.forEach((slot) => {
+      if (!slot.isConnected) return;
+      const state = slot.dataset.tamilState;
+      if (state === 'loading' || state === 'done' || state === 'error' || state === 'unavailable') return;
+      loadSlot(slot);
+    });
+  }
+
+  function toggleEnabled() {
+    if (disposed) return;
+    const next = !translator.isEnabled();
+    translator.setEnabled(next);
+    epoch += 1;
+    if (!next) {
+      sync();
+      announce('Tamil translations hidden. English content remains visible.');
+    } else {
+      sync();
+      if (translator.isUnavailable()) {
+        announce('Tamil translation is not available right now. English content still works normally.');
+      } else {
+        announce('Showing Tamil translations below the English content.');
+      }
+    }
+  }
+
+  function setScope(nextScope) {
+    if (disposed) return;
+    epoch += 1;
+    scope = nextScope || mount;
+    updateBar();
+  }
+
+  function dispose() {
+    if (disposed) return;
+    disposed = true;
+    epoch += 1;
+    if (currentToggle) currentToggle.removeEventListener('click', toggleHandler);
+    currentToggle = null;
+    if (layoutHandler) {
+      try { window.removeEventListener('resize', layoutHandler); } catch (_) { /* ignore */ }
+    }
+  }
+
+  if (layoutHandler) {
+    try { window.addEventListener('resize', layoutHandler); } catch (_) { /* ignore */ }
+  }
+  updateBar();
+  if (translator.isEnabled()) sync();
+
+  return {
+    sync,
+    setScope,
+    updateBar,
+    dispose,
+    announce,
+    isPending: () => pending > 0,
+  };
+}
+
+function syncTamilTranslations(mount) {
+  if (!mount || !mount._tamilController) return;
+  try {
+    mount._tamilController.sync(mount);
+  } catch (_) { /* translation UI must never break the core lesson flow */ }
+}
+
+function tamilToolbarHTML(moduleClass) {
+  const controls = moduleClass === 'da-vocabulary__tamil'
+    ? 'vocab-step-container'
+    : 'grammar-grid grammar-active-area';
+  return `
+    <div class="da-tamil-toolbar ${moduleClass}" data-tamil-toolbar>
+      <button type="button" class="da-tamil-toggle" data-tamil-toggle aria-pressed="false" aria-expanded="false" aria-controls="${controls}">
+        ${lucide('languages', 16)}<span>${TAMIL_TOGGLE_LABEL}</span>
+      </button>
+      <span class="da-tamil-note" data-tamil-note>Translate on demand. English stays first and fully usable.</span>
+      <span class="sr-only" data-tamil-live aria-live="polite" aria-atomic="true"></span>
+    </div>
+  `;
+}
+
+const TAMIL_CONTROLLER_OPTIONS = {
+  toggleSelector: '[data-tamil-toggle]',
+  noteSelector: '[data-tamil-note]',
+  liveSelector: '[data-tamil-live]',
+};
+
+
 /* ---------------------------- DASHBOARD ---------------------------- */
 VIEW_RENDERERS['dashboard'] = async (mount) => {
   const [progress, attempts, notifs, dailyRes, weakDailyRes, myExamsRes] = await Promise.all([
@@ -1305,36 +1753,149 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
   let sessionXPEarned = 0;
   let quizQuestions = [];
   let assessmentResults = {};
+  let masteredTotal = 0;
+  let loadErrorMessage = '';
   let _vocabGen = 0;
   let _countdownTimer = null;
   const _mcqInFlight = new Set();
   let _spokenInFlight = false;
+  const _vocabInstance = String((Number(mount.dataset && mount.dataset.vocabInstance) || 0) + 1);
+  if (mount.dataset) mount.dataset.vocabInstance = _vocabInstance;
   const _nextVocabGen = () => { _vocabGen += 1; return _vocabGen; };
-  const _isVocabCurrent = (gen, mnt) => gen === _vocabGen && (!mnt || !mnt.querySelector || !!mnt.querySelector('.da-vocabulary'));
+  const _isVocabCurrent = (gen, mnt) => gen === _vocabGen && (!mnt || !mnt.querySelector || ((!mnt.dataset || mnt.dataset.vocabInstance === _vocabInstance) && !!mnt.querySelector('.da-vocabulary')));
   const _announce = (msg) => { const el = document.getElementById('vocab-live'); if (el) el.textContent = msg; };
   const _clearCountdown = () => { if (_countdownTimer) { clearInterval(_countdownTimer); _countdownTimer = null; } };
+  const LOAD_ERROR_MESSAGE = "Check your connection and try again. Your words will appear here once the Vocabulary Library is available.";
 
-  const _entryGen = _nextVocabGen();
-  mount.innerHTML = `<div class="da-vocabulary"><div class="card da-vocabulary-loading" role="status" aria-live="polite"><p>Loading your vocabulary words…</p><div class="da-vocabulary-skeleton" aria-hidden="true"></div><div class="da-vocabulary-skeleton da-vocabulary-skeleton--short" aria-hidden="true"></div></div></div>`;
+  function loadingMarkup() {
+    return `<div class="da-vocabulary">
+      <div class="card da-vocabulary-loading" role="status" aria-live="polite" aria-busy="true">
+        <p class="da-vocabulary-loading__title">Loading your Vocabulary Library…</p>
+        <div class="da-vocabulary-skeleton da-vocabulary-skeleton--hero" aria-hidden="true"></div>
+        <div class="da-vocabulary-skeleton-grid" aria-hidden="true">
+          <div class="da-vocabulary-skeleton da-vocabulary-skeleton--rail"></div>
+          <div class="da-vocabulary-skeleton da-vocabulary-skeleton--stage"></div>
+        </div>
+      </div>
+    </div>`;
+  }
 
-  try {
-    const [allRes, dailyRes] = await Promise.all([
-      Api.vocab().catch(() => []),
-      Api.dailyVocab().catch(() => ({ dailyWords: [], quizQuestions: [] })),
+  async function requestVocabData() {
+    const [allOutcome, dailyOutcome] = await Promise.all([
+      Api.vocab().then((value) => ({ ok: true, value })).catch((error) => ({ ok: false, error })),
+      Api.dailyVocab().then((value) => ({ ok: true, value })).catch((error) => ({ ok: false, error })),
     ]);
-    if (!_isVocabCurrent(_entryGen, mount)) return;
-    allWords = Array.isArray(allRes) ? allRes : [];
-    vocabData = dailyRes || { dailyWords: [], quizQuestions: [] };
-    dailyWords = Array.isArray(vocabData.dailyWords) && vocabData.dailyWords.length
-      ? vocabData.dailyWords
-      : allWords.slice(0, 5);
-  } catch (e) {
-    allWords = [];
-    dailyWords = [];
+    const nextAllWords = allOutcome.ok ? (Array.isArray(allOutcome.value) ? allOutcome.value : []) : [];
+    const nextVocabData = dailyOutcome.ok && dailyOutcome.value ? dailyOutcome.value : { dailyWords: [], quizQuestions: [] };
+    const nextDailyWords = Array.isArray(nextVocabData.dailyWords) && nextVocabData.dailyWords.length
+      ? nextVocabData.dailyWords
+      : nextAllWords.slice(0, 5);
+    const failedToLoad = !allOutcome.ok || (!dailyOutcome.ok && !nextAllWords.length);
+    if (failedToLoad) {
+      return { allWords: [], vocabData: nextVocabData, dailyWords: [], errorMessage: LOAD_ERROR_MESSAGE };
+    }
+    return { allWords: nextAllWords, vocabData: nextVocabData, dailyWords: nextDailyWords, errorMessage: '' };
   }
 
   function getMasteredCount() {
-    return allWords.filter(w => w.mastered).length;
+    return allWords.filter(w => w && w.mastered).length;
+  }
+
+  function getDisplayedMastered() {
+    const total = allWords.length;
+    const mastered = Number.isFinite(masteredTotal) ? Math.max(0, masteredTotal) : getMasteredCount();
+    return Math.min(mastered, total);
+  }
+
+  function renderMasteryDisplays() {
+    const total = allWords.length;
+    const mastered = getDisplayedMastered();
+    const filled = total ? Math.round((mastered / total) * 100) : 0;
+    const pill = $('#vocab-mastered-pill');
+    if (pill) pill.textContent = `${mastered} / ${total} Words Mastered`;
+    const railValue = $('#vocab-rail-mastery');
+    if (railValue) railValue.textContent = `${mastered} / ${total}`;
+    const railTrack = $('#vocab-rail-mastery-track');
+    if (railTrack) {
+      railTrack.setAttribute('aria-valuenow', String(total ? mastered : 0));
+      railTrack.setAttribute('aria-valuemax', String(Math.max(total, 1)));
+    }
+    const railFill = $('#vocab-rail-mastery-fill');
+    if (railFill) railFill.style.width = `${filled}%`;
+  }
+
+  function markWordMastered(wordId) {
+    if (wordId === undefined || wordId === null) return false;
+    const targetId = String(wordId);
+    let changed = false;
+    const mark = (list) => {
+      if (!Array.isArray(list)) return;
+      list.forEach((w) => {
+        if (w && String(w._id) === targetId && !w.mastered) {
+          w.mastered = true;
+          changed = true;
+        }
+      });
+    };
+    mark(allWords);
+    mark(dailyWords);
+    return changed;
+  }
+
+  function applyMasteryFromResult(wordId, res) {
+    if (res && res.isCorrect) markWordMastered(wordId);
+    const serverTotal = res && res.masteredCount !== undefined && res.masteredCount !== null
+      ? Number(res.masteredCount)
+      : NaN;
+    masteredTotal = Number.isFinite(serverTotal) ? Math.max(0, serverTotal) : getMasteredCount();
+    renderMasteryDisplays();
+  }
+
+  const _entryGen = _nextVocabGen();
+  // Claim this mount from the shell's delayed generic loader so our purpose-built
+  // Vocabulary Library loading state is not overwritten while the first fetch is in flight.
+  if (mount) mount.__loaderToken = (Number(mount.__loaderToken) || 0) + 1;
+  mount.innerHTML = loadingMarkup();
+
+  let initialLoad;
+  try {
+    initialLoad = await requestVocabData();
+  } catch (e) {
+    initialLoad = { allWords: [], vocabData: { dailyWords: [], quizQuestions: [] }, dailyWords: [], errorMessage: LOAD_ERROR_MESSAGE };
+  }
+  if (!_isVocabCurrent(_entryGen, mount)) return;
+  allWords = initialLoad.allWords;
+  vocabData = initialLoad.vocabData;
+  dailyWords = initialLoad.dailyWords;
+  loadErrorMessage = initialLoad.errorMessage;
+  masteredTotal = getMasteredCount();
+
+  async function retryVocabLoad() {
+    if (!mount.querySelector || mount.dataset.vocabInstance !== _vocabInstance || !mount.querySelector('.da-vocabulary')) return;
+    _clearCountdown();
+    const gen = _nextVocabGen();
+    loadErrorMessage = '';
+    mount.innerHTML = loadingMarkup();
+    let result;
+    try {
+      result = await requestVocabData();
+    } catch (e) {
+      result = { allWords: [], vocabData: { dailyWords: [], quizQuestions: [] }, dailyWords: [], errorMessage: LOAD_ERROR_MESSAGE };
+    }
+    if (!_isVocabCurrent(gen, mount)) return;
+    allWords = result.allWords;
+    vocabData = result.vocabData;
+    dailyWords = result.dailyWords;
+    loadErrorMessage = result.errorMessage;
+    masteredTotal = getMasteredCount();
+    if (!loadErrorMessage) {
+      currentStep = 1;
+      assessmentResults = {};
+      quizQuestions = [];
+      sessionXPEarned = 0;
+      wrongWords = [];
+    }
+    renderVocabMain();
   }
 
   function renderStepperHTML() {
@@ -1343,18 +1904,18 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
     const step3Class = currentStep === 3 ? 'current' : (currentStep > 3 ? 'done' : 'upcoming');
 
     return `
-      <div class="vocab-stepper-wrap" aria-label="Vocabulary Learning Steps">
-        <div class="vocab-step-badge ${step1Class}">
+      <div class="vocab-stepper-wrap" aria-label="Vocabulary learning steps">
+        <div class="vocab-step-badge ${step1Class}" ${currentStep === 1 ? 'aria-current="step"' : ''}>
           <span class="step-num">${currentStep > 1 ? '✓' : '1'}</span>
           <span class="step-title">Step 1: Flashcards</span>
         </div>
-        <div class="vocab-step-line ${currentStep > 1 ? 'done' : ''}"></div>
-        <div class="vocab-step-badge ${step2Class}">
+        <div class="vocab-step-line ${currentStep > 1 ? 'done' : ''}" aria-hidden="true"></div>
+        <div class="vocab-step-badge ${step2Class}" ${currentStep === 2 ? 'aria-current="step"' : ''}>
           <span class="step-num">${currentStep > 2 ? '✓' : '2'}</span>
           <span class="step-title">Step 2: Assessment</span>
         </div>
-        <div class="vocab-step-line ${currentStep > 2 ? 'done' : ''}"></div>
-        <div class="vocab-step-badge ${step3Class}">
+        <div class="vocab-step-line ${currentStep > 2 ? 'done' : ''}" aria-hidden="true"></div>
+        <div class="vocab-step-badge ${step3Class}" ${currentStep === 3 ? 'aria-current="step"' : ''}>
           <span class="step-num">${currentStep > 3 ? '✓' : '3'}</span>
           <span class="step-title">Step 3: Speak It</span>
         </div>
@@ -1365,52 +1926,104 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
   function renderVocabMain() {
     _nextVocabGen();
     _clearCountdown();
+    const railPercent = allWords.length
+      ? Math.round((Math.min(masteredTotal, allWords.length) / allWords.length) * 100)
+      : 0;
     mount.innerHTML = `
     <div class="da-vocabulary">
-      <!-- Header -->
-      <div class="row" style="margin-bottom:14px;align-items:center">
-        <div>
-          <div class="section-title" style="margin-bottom:2px">${ICONS.book} Daily Vocabulary</div>
-          <div style="font-size:14px;color:var(--cream-dim)">Learn new words, then test yourself.</div>
+      <!-- Hero -->
+      <section class="da-vocabulary__hero" aria-labelledby="vocab-library-title">
+        <div class="da-vocabulary__hero-content">
+          <div class="da-vocabulary__hero-copy">
+            <span class="da-vocabulary__eyebrow">Dragon Academy · Vocabulary Library</span>
+            <h1 class="da-vocabulary__title" id="vocab-library-title" data-view-title>Vocabulary Library</h1>
+            <p class="da-vocabulary__sub">Learn new words with flashcards, check your understanding, and practise using them in your own spoken sentences.</p>
+            <ul class="da-vocabulary__hero-chips" aria-label="Vocabulary Library activities">
+              <li class="da-vocabulary__chip">${ICONS.book}<span>Flashcards</span></li>
+              <li class="da-vocabulary__chip">${ICONS.target}<span>Varied Assessment</span></li>
+              <li class="da-vocabulary__chip">${ICONS.mic}<span>Spoken Usage</span></li>
+            </ul>
+          </div>
+          <div class="da-vocabulary__hero-actions">
+            <span class="pill sprout da-vocabulary__mastery-pill" id="vocab-mastered-pill">${masteredTotal} / ${allWords.length} Words Mastered</span>
+            <button class="btn btn-ghost btn-sm da-vocabulary__weak-btn" id="btn-vocab-weakwords" type="button" title="Open Weak Words Lab">
+              ${ICONS.target} Practice My Weak Words
+            </button>
+          </div>
         </div>
-        <div class="spacer"></div>
-        <button class="btn btn-ghost btn-sm" id="btn-vocab-weakwords" style="border:1px dashed var(--purple);color:var(--purple);font-size:12px;margin-right:8px" title="Open Weak Words Lab">
-          ${ICONS.target} Practice My Weak Words
-        </button>
-        <span class="pill sprout" style="font-size:12.5px" id="vocab-mastered-pill">${getMasteredCount()} / ${allWords.length} Words Mastered</span>
+      </section>
+
+      ${tamilToolbarHTML('da-vocabulary__tamil')}
+
+      <div class="da-vocabulary__workspace">
+        <aside class="da-vocabulary__rail" aria-label="Vocabulary learning path">
+          ${renderStepperHTML()}
+          <div class="da-vocabulary__rail-card">
+            <span class="da-vocabulary__rail-label">Library mastery</span>
+            <div class="da-vocabulary__rail-value" id="vocab-rail-mastery">${masteredTotal} / ${allWords.length}</div>
+            <div class="da-vocabulary__rail-track" id="vocab-rail-mastery-track" role="progressbar" aria-label="Words mastered" aria-valuemin="0" aria-valuemax="${Math.max(allWords.length, 1)}" aria-valuenow="${Math.min(masteredTotal, allWords.length)}">
+              <span id="vocab-rail-mastery-fill" class="da-vocabulary__rail-fill" style="width:${railPercent}%"></span>
+            </div>
+            <p class="da-vocabulary__rail-note">${dailyWords.length ? `${dailyWords.length} word${dailyWords.length === 1 ? '' : 's'} in today's set.` : "No words in today's set yet."}</p>
+          </div>
+        </aside>
+        <div class="da-vocabulary__stage" id="vocab-step-container"></div>
       </div>
 
-      <!-- Linear Stepper -->
-      ${renderStepperHTML()}
-
-      <!-- Step Content Area -->
-      <div id="vocab-step-container"></div>
       <div id="vocab-transition-container"></div>
       <span id="vocab-live" class="da-vocabulary-sr-only" aria-live="polite" aria-atomic="true"></span>
     </div>`;
 
     const weakBtn = $('#btn-vocab-weakwords');
     if (weakBtn) weakBtn.onclick = () => setView('weakwords');
+    renderMasteryDisplays();
 
     const container = $('#vocab-step-container');
     if (currentStep === 1) renderStep1Flashcards(container);
     else if (currentStep === 2) renderStep2Assessment(container);
     else if (currentStep === 3) renderStep3Spoken(container);
     else if (currentStep === 4) renderStep4Summary(container);
-    _announce('Vocabulary step ' + currentStep + ' of 4');
+    _announce(loadErrorMessage || ('Vocabulary step ' + currentStep + ' of 4'));
+    syncTamilTranslations(mount);
   }
 
   // --- STEP 1: Interactive Flashcards Deck ---
   function renderStep1Flashcards(area) {
-    if (!dailyWords.length) {
+    if (loadErrorMessage) {
       area.innerHTML = `
-        <div class="card empty-state" style="padding:40px;text-align:center">
-          <div style="font-size:16px;font-weight:700;margin-bottom:6px">No vocabulary words available right now</div>
-          <div style="font-size:13.5px;color:var(--cream-dim);margin-bottom:14px">Click below to refresh today's starter words.</div>
-          <button class="btn btn-primary btn-sm" id="reload-daily-vocab-btn">Refresh Words</button>
+        <div class="card da-vocabulary__state da-vocabulary__state--error" role="alert">
+          <div class="da-vocabulary__state-icon" aria-hidden="true">${ICONS.book}</div>
+          <h2 class="da-vocabulary__state-title">Couldn't load your Vocabulary Library</h2>
+          <p class="da-vocabulary__state-text">${esc(loadErrorMessage)}</p>
+          <div class="da-vocabulary__state-actions">
+            <button class="btn btn-primary btn-sm" id="retry-vocab-load-btn" type="button">${ICONS.refresh} Try Again</button>
+          </div>
         </div>
       `;
-      $('#reload-daily-vocab-btn').onclick = () => setView('vocabulary');
+      const retryLoadBtn = $('#retry-vocab-load-btn');
+      if (retryLoadBtn) {
+        retryLoadBtn.onclick = () => {
+          retryLoadBtn.disabled = true;
+          retryVocabLoad();
+        };
+      }
+      return;
+    }
+    if (!dailyWords.length) {
+      area.innerHTML = `
+        <div class="card da-vocabulary__state da-vocabulary__state--empty" role="status">
+          <div class="da-vocabulary__state-icon" aria-hidden="true">${ICONS.book}</div>
+          <h2 class="da-vocabulary__state-title">Your Vocabulary Library is empty</h2>
+          <p class="da-vocabulary__state-text">No vocabulary words are available right now. Refresh to check for the latest set.</p>
+          <div class="da-vocabulary__state-actions">
+            <button class="btn btn-primary btn-sm" id="reload-daily-vocab-btn" type="button">${ICONS.refresh} Refresh Words</button>
+          </div>
+        </div>
+      `;
+      $('#reload-daily-vocab-btn').onclick = () => {
+        if (Api && typeof Api.invalidateCache === 'function') Api.invalidateCache('vocabulary');
+        retryVocabLoad();
+      };
       return;
     }
 
@@ -1432,39 +2045,42 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       }
 
       area.innerHTML = `
-        <div class="card card-2" style="max-width:680px;margin:0 auto">
+        <div class="card card-2 da-vocabulary__deck">
           <!-- Card Progress Header -->
-          <div class="row gap-sm" style="align-items:center;margin-bottom:12px">
-            <span class="pill voice" style="font-size:11.5px">Word ${currentIndex + 1} of ${dailyWords.length}</span>
-            <span class="pill sprout" style="font-size:11.5px">${readWordIds.size}/${dailyWords.length} Read</span>
-            <div class="spacer"></div>
-            <span style="font-size:12.5px;color:var(--cream-faint)">Flip card to learn usage</span>
+          <div class="da-vocabulary__deck-head">
+            <div class="da-vocabulary__deck-meta">
+              <span class="pill voice da-vocabulary__pill">Word ${currentIndex + 1} of ${dailyWords.length}</span>
+              <span class="pill sprout da-vocabulary__pill">${readWordIds.size}/${dailyWords.length} Read</span>
+            </div>
+            <span class="da-vocabulary__deck-hint">Flip card to learn usage</span>
           </div>
-          <div style="background:var(--color-border);border-radius:6px;height:6px;overflow:hidden;margin-bottom:16px">
-            <div style="background:var(--purple);height:100%;width:${progressPercent}%;transition:width 0.3s ease"></div>
+          <div class="da-vocabulary__progress" role="progressbar" aria-label="Flashcard progress" aria-valuemin="1" aria-valuemax="${dailyWords.length}" aria-valuenow="${currentIndex + 1}" aria-valuetext="Word ${currentIndex + 1} of ${dailyWords.length}">
+            <span style="width:${progressPercent}%;transition:width 0.3s ease"></span>
           </div>
 
           <!-- Main Flashcard Box -->
-          <div class="flashcard da-vocabulary-card" id="deck-card-element" tabindex="0" role="button" aria-pressed="${isFlipped}" aria-label="Flashcard for ${esc(currentWord.word)}. ${isFlipped ? 'Showing definition. Activate to show word.' : 'Activate to reveal definition.'}" style="min-height:220px;cursor:pointer;margin-bottom:18px">
+          <div class="flashcard da-vocabulary-card" id="deck-card-element" tabindex="0" role="button" aria-pressed="${isFlipped}" aria-label="Flashcard for ${esc(currentWord.word)}. ${isFlipped ? 'Showing definition. Activate to show word.' : 'Activate to reveal definition.'}">
             ${renderFlashcardContent(currentWord, isFlipped)}
           </div>
 
           <!-- Card Controls -->
-          <div class="row gap-sm" style="align-items:center;flex-wrap:wrap">
-            <button class="btn btn-ghost btn-sm" id="deck-prev-btn" ${currentIndex === 0 ? 'disabled' : ''}>⬅️ Previous</button>
-            <button class="btn btn-ghost btn-sm" id="deck-flip-btn">🔄 ${isFlipped ? 'Show Word' : 'Flip for Meaning'}</button>
-            <button class="btn btn-ghost btn-sm" id="deck-listen-btn">${ICONS.play} Listen</button>
+          <div class="row gap-sm da-vocabulary__actions">
+            <button class="btn btn-ghost btn-sm" id="deck-prev-btn" type="button" ${currentIndex === 0 ? 'disabled' : ''}>⬅️ Previous</button>
+            <button class="btn btn-ghost btn-sm" id="deck-flip-btn" type="button">🔄 ${isFlipped ? 'Show Word' : 'Flip for Meaning'}</button>
+            <button class="btn btn-ghost btn-sm" id="deck-listen-btn" type="button">${ICONS.play} Listen</button>
             <div class="spacer"></div>
             ${allRead ? `
-              <button class="btn btn-primary btn-sm" id="deck-go-assessment-btn" style="font-weight:700">
+              <button class="btn btn-primary btn-sm da-vocabulary__primary-action" id="deck-go-assessment-btn" type="button">
                 ⚡ Proceed to Assessment (+10 XP)
               </button>
             ` : `
-              <button class="btn btn-primary btn-sm" id="deck-next-btn">Next Word ➡️</button>
+              <button class="btn btn-primary btn-sm da-vocabulary__primary-action" id="deck-next-btn" type="button">Next Word ➡️</button>
             `}
           </div>
         </div>
       `;
+
+      syncTamilTranslations(mount);
 
       const cardEl = $('#deck-card-element');
       function toggleFlip() {
@@ -1474,8 +2090,16 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
           inner.classList.toggle('flipped', isFlipped);
         } else if (cardEl) {
           cardEl.innerHTML = renderFlashcardContent(currentWord, isFlipped);
+          syncTamilTranslations(mount);
         }
-        if (cardEl) cardEl.setAttribute('aria-pressed', String(isFlipped));
+        const frontFace = cardEl ? cardEl.querySelector('.flashcard-front') : null;
+        const backFace = cardEl ? cardEl.querySelector('.flashcard-back') : null;
+        if (frontFace) frontFace.setAttribute('aria-hidden', String(isFlipped));
+        if (backFace) backFace.setAttribute('aria-hidden', String(!isFlipped));
+        if (cardEl) {
+          cardEl.setAttribute('aria-pressed', String(isFlipped));
+          cardEl.setAttribute('aria-label', `Flashcard for ${esc(currentWord.word)}. ${isFlipped ? 'Showing definition. Activate to show word.' : 'Activate to reveal definition.'}`);
+        }
         const flipBtn = $('#deck-flip-btn');
         if (flipBtn) flipBtn.innerHTML = `🔄 ${isFlipped ? 'Show Word' : 'Flip for Meaning'}`;
       }
@@ -1524,23 +2148,23 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       return `
         <div class="flashcard-3d-scene ${w.mastered ? 'mastered-leaf-glow' : ''}">
           <div class="flashcard-3d-inner ${flipped ? 'flipped' : ''}">
-            <div class="flashcard-face flashcard-front col gap-xs" aria-hidden="${flipped}" style="text-align:center;padding:28px 20px">
-              <span class="pill voice" style="align-self:center;font-size:11.5px">${esc(w.partOfSpeech || 'word')}</span>
-              <div style="font-size:36px;font-weight:800;letter-spacing:-0.5px;color:var(--color-text);margin:14px 0">${esc(w.word)}</div>
-              <div style="font-size:13.5px;color:var(--cream-dim)">Tap card or flip button to reveal definition &amp; example</div>
-              ${w.mastered ? '<div class="pill emerald" style="align-self:center;margin-top:10px;font-size:11px">🍃 Mastered Word</div>' : ''}
+            <div class="flashcard-face flashcard-front col gap-xs" aria-hidden="${flipped}">
+              <span class="pill voice da-vocabulary__pill">${esc(w.partOfSpeech || 'word')}</span>
+              <div class="da-vocabulary__card-word">${esc(w.word)}</div>
+              <div class="da-vocabulary__card-hint">Tap card or flip button to reveal definition &amp; example</div>
+              ${w.mastered ? '<div class="pill emerald da-vocabulary__pill da-vocabulary__mastered-badge">🍃 Mastered Word</div>' : ''}
             </div>
-            <div class="flashcard-face flashcard-back col gap-sm" aria-hidden="${!flipped}" style="padding:22px">
-              <div class="row gap-xs" style="align-items:center">
-                <span class="pill voice" style="font-size:11px">${esc(w.partOfSpeech || 'word')}</span>
-                <span class="pill sprout" style="font-size:11px">${esc(w.level || 'Intermediate')}</span>
+            <div class="flashcard-face flashcard-back col gap-sm" aria-hidden="${!flipped}">
+              <div class="row gap-xs da-vocabulary__card-tags">
+                <span class="pill voice da-vocabulary__pill">${esc(w.partOfSpeech || 'word')}</span>
+                <span class="pill sprout da-vocabulary__pill">${esc(w.level || 'Intermediate')}</span>
                 <div class="spacer"></div>
-                ${w.mastered ? `<span class="pill emerald" style="font-size:11px">${ICONS.check} Mastered</span>` : ''}
+                ${w.mastered ? `<span class="pill emerald da-vocabulary__pill">${ICONS.check} Mastered</span>` : ''}
               </div>
-              <div style="font-size:24px;font-weight:800;color:var(--purple);margin:4px 0">${esc(w.word)}</div>
-              <div style="font-size:15px;line-height:1.55;color:var(--color-text)"><b>Definition:</b> ${esc(w.meaning)}</div>
-              <div style="font-size:14px;line-height:1.5;color:var(--cream-dim);background:var(--panel-2);padding:10px 14px;border-radius:8px;border-left:3px solid var(--purple)">
-                <i>"${esc(w.example)}"</i>
+              <div class="da-vocabulary__card-back-word">${esc(w.word)}</div>
+              <div class="da-vocabulary__card-def"><b>Definition:</b> ${esc(w.meaning)}${tamilSlotHTML('vocab_meaning', w.meaning)}</div>
+              <div class="da-vocabulary__card-example">
+                <i>"${esc(w.example)}"</i>${tamilSlotHTML('vocab_example', w.example)}
               </div>
             </div>
           </div>
@@ -1553,14 +2177,14 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       if (!container) return;
 
       container.innerHTML = `
-        <div class="vocab-transition-overlay" id="vocab-transition-modal">
+        <div class="vocab-transition-overlay" id="vocab-transition-modal" role="dialog" aria-modal="true" aria-labelledby="vocab-transition-title" aria-describedby="vocab-transition-desc">
           <div class="vocab-transition-card">
-            <div style="font-size:36px">🎉</div>
-            <h3 style="font-size:22px;font-weight:800;color:var(--color-text);margin:0">Flashcards complete!</h3>
-            <p style="font-size:14.5px;color:var(--cream-dim);line-height:1.55;margin:0">
-              Starting your assessment in <b id="vocab-countdown" style="color:var(--purple);font-size:16px">1.5</b>s…
+            <div class="da-vocabulary__transition-icon" aria-hidden="true">🎉</div>
+            <h3 class="da-vocabulary__transition-title" id="vocab-transition-title">Flashcards complete!</h3>
+            <p class="da-vocabulary__transition-desc" id="vocab-transition-desc">
+              Starting your assessment in <b id="vocab-countdown">1.5</b>s…
             </p>
-            <button class="btn btn-ghost btn-sm" id="skip-vocab-transition-btn" style="color:var(--cream-faint);margin-top:4px">
+            <button class="btn btn-ghost btn-sm da-vocabulary__transition-skip" id="skip-vocab-transition-btn" type="button">
               Skip for now
             </button>
           </div>
@@ -1569,7 +2193,41 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
 
       let timeLeft = 1.5;
       const countEl = $('#vocab-countdown');
+      const overlay = $('#vocab-transition-modal');
       const _cdGen = _vocabGen;
+      let closed = false;
+
+      function closeModal() {
+        if (closed) return;
+        closed = true;
+        clearInterval(interval);
+        if (_countdownTimer === interval) _countdownTimer = null;
+        if (overlay) overlay.removeEventListener('keydown', onOverlayKeydown);
+        if (container) container.innerHTML = '';
+      }
+
+      function skipModal() {
+        if (closed) return;
+        closeModal();
+        const cardEl = $('#deck-card-element');
+        if (cardEl) cardEl.focus({ preventScroll: true });
+        toast('You can proceed to Assessment whenever you are ready.', 'voice');
+      }
+
+      function onOverlayKeydown(e) {
+        if (e.key === 'Escape') {
+          e.preventDefault();
+          skipModal();
+        }
+      }
+
+      const skipBtn = $('#skip-vocab-transition-btn');
+      if (skipBtn) {
+        skipBtn.onclick = skipModal;
+        skipBtn.focus({ preventScroll: true });
+      }
+      if (overlay) overlay.addEventListener('keydown', onOverlayKeydown);
+
       const interval = setInterval(() => {
         if (!_isVocabCurrent(_cdGen, mount)) { clearInterval(interval); if (_countdownTimer === interval) _countdownTimer = null; return; }
         timeLeft -= 0.5;
@@ -1582,20 +2240,6 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
         }
       }, 500);
       _countdownTimer = interval;
-
-      function closeModal() {
-        clearInterval(interval);
-        if (_countdownTimer === interval) _countdownTimer = null;
-        if (container) container.innerHTML = '';
-      }
-
-      const skipBtn = $('#skip-vocab-transition-btn');
-      if (skipBtn) {
-        skipBtn.onclick = () => {
-          closeModal();
-          toast('You can proceed to Assessment whenever you are ready.', 'voice');
-        };
-      }
     }
 
     renderCardView();
@@ -1605,9 +2249,10 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
   async function renderStep2Assessment(area) {
     const _qGen = _vocabGen;
     area.innerHTML = `
-      <div class="card card-2" style="text-align:center;padding:40px;max-width:680px;margin:0 auto">
-        <div style="font-size:24px;margin-bottom:10px">⚡ Preparing Assessment Quiz…</div>
-        <div style="font-size:14px;color:var(--cream-dim)">Generating varied multi-format questions for your flashcard words.</div>
+      <div class="card card-2 da-vocabulary__quiz-loading" role="status" aria-live="polite" aria-busy="true">
+        <div class="da-vocabulary__quiz-loading-title"><span aria-hidden="true">⚡</span> Preparing your assessment quiz…</div>
+        <p class="da-vocabulary__quiz-loading-text">Generating varied multi-format questions for your flashcard words.</p>
+        <div class="da-vocabulary-skeleton da-vocabulary-skeleton--stage" aria-hidden="true"></div>
       </div>
     `;
 
@@ -1616,8 +2261,9 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
         const ids = dailyWords.map(w => w._id);
         const res = await Api.generateVocabQuiz(ids);
         if (!_isVocabCurrent(_qGen, mount)) return;
-        quizQuestions = res.quizQuestions || [];
+        quizQuestions = Array.isArray(res && res.quizQuestions) ? res.quizQuestions : [];
       } catch (e) {
+        if (!_isVocabCurrent(_qGen, mount)) return;
         quizQuestions = [];
       }
     }
@@ -1625,12 +2271,27 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
     if (!_isVocabCurrent(_qGen, mount)) return;
     if (!quizQuestions.length) {
       area.innerHTML = `
-        <div class="card empty-state" style="padding:32px;text-align:center;max-width:680px;margin:0 auto">
-          <div>No assessment questions could be generated.</div>
-          <button class="btn btn-primary btn-sm" style="margin-top:12px" id="back-to-step1-btn">Back to Flashcards</button>
+        <div class="card da-vocabulary__state da-vocabulary__state--error" role="alert">
+          <div class="da-vocabulary__state-icon" aria-hidden="true">${ICONS.target}</div>
+          <h2 class="da-vocabulary__state-title">Couldn't generate your assessment quiz</h2>
+          <p class="da-vocabulary__state-text">The quiz service may be temporarily unavailable. Try again or return to the flashcards.</p>
+          <div class="da-vocabulary__state-actions">
+            <button class="btn btn-primary btn-sm" id="retry-quiz-btn" type="button">${ICONS.refresh} Try Again</button>
+            <button class="btn btn-ghost btn-sm" id="back-to-step1-btn" type="button">Back to Flashcards</button>
+          </div>
         </div>
       `;
-      $('#back-to-step1-btn').onclick = () => { currentStep = 1; renderVocabMain(); };
+      const retryQuizBtn = $('#retry-quiz-btn');
+      if (retryQuizBtn) {
+        retryQuizBtn.onclick = () => {
+          retryQuizBtn.disabled = true;
+          quizQuestions = [];
+          renderStep2Assessment(area);
+        };
+      }
+      const backBtn = $('#back-to-step1-btn');
+      if (backBtn) backBtn.onclick = () => { currentStep = 1; renderVocabMain(); };
+      _announce('Assessment quiz could not be generated. You can try again or return to flashcards.');
       return;
     }
 
@@ -1641,34 +2302,33 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       const correctCount = Object.values(assessmentResults).filter(r => r.isCorrect).length;
 
       area.innerHTML = `
-        <div class="col gap-md" style="max-width:680px;margin:0 auto">
+        <div class="col gap-md da-vocabulary__quiz">
           <!-- Quiz Progress Banner -->
-          <div class="card card-2" style="border:1px solid var(--amber)">
-            <div class="row gap-sm" style="align-items:center;margin-bottom:6px">
-              <div style="font-size:16px;font-weight:700;color:var(--amber)">⚡ Step 2: Varied Assessment Quiz</div>
-              <div class="spacer"></div>
-              <span class="pill sprout" style="font-size:12px;font-weight:700">+10 XP per Correct Answer</span>
+          <div class="card card-2 da-vocabulary__quiz-banner">
+            <div class="da-vocabulary__quiz-banner-head">
+              <h2 class="da-vocabulary__section-title"><span aria-hidden="true">⚡</span> Step 2: Varied Assessment Quiz</h2>
+              <span class="pill sprout da-vocabulary__pill">+10 XP per Correct Answer</span>
             </div>
-            <div style="font-size:13.5px;color:var(--cream-dim);margin-bottom:10px">
+            <div class="da-vocabulary__quiz-count">
               ${answeredCount} of ${totalCount} Questions Answered
             </div>
-            <div style="background:var(--color-border);border-radius:6px;height:6px;overflow:hidden">
-              <div style="background:var(--amber);height:100%;width:${Math.round((answeredCount / totalCount) * 100)}%;transition:width 0.3s ease"></div>
+            <div class="da-vocabulary__progress da-vocabulary__progress--amber" role="progressbar" aria-label="Assessment progress" aria-valuemin="0" aria-valuemax="${totalCount}" aria-valuenow="${answeredCount}" aria-valuetext="${answeredCount} of ${totalCount} questions answered">
+              <span style="width:${Math.round((answeredCount / totalCount) * 100)}%;transition:width 0.3s ease"></span>
             </div>
           </div>
 
           <!-- All Answered Celebration Card -->
           ${isAllAnswered ? `
-            <div class="card card-2" style="text-align:center;padding:24px;border:1px solid var(--color-success);background:var(--color-success-soft)">
-              <div style="font-size:32px;margin-bottom:6px">🎉</div>
-              <h3 style="font-size:20px;color:var(--color-text);margin-bottom:6px">
+            <div class="card da-vocabulary__celebrate">
+              <div class="da-vocabulary__celebrate-icon" aria-hidden="true">🎉</div>
+              <h3 class="da-vocabulary__celebrate-title">
                 Assessment Score: ${correctCount} / ${totalCount} Correct (${Math.round((correctCount / totalCount) * 100)}%)
               </h3>
-              <div class="pill sprout" style="font-size:14px;padding:6px 16px;margin-bottom:14px">
+              <div class="pill sprout da-vocabulary__celebrate-xp">
                 +${sessionXPEarned} XP Earned
               </div>
-              <div class="row gap-sm" style="justify-content:center">
-                <button class="btn btn-primary" id="proceed-to-step3-btn" style="font-weight:700">
+              <div class="da-vocabulary__celebrate-actions">
+                <button class="btn btn-primary btn-sm da-vocabulary__primary-action" id="proceed-to-step3-btn" type="button">
                   ➡️ Continue to Step 3: Speak It (+15 XP)
                 </button>
               </div>
@@ -1676,47 +2336,48 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
           ` : ''}
 
           <!-- Questions List -->
-          <div class="col gap-md">
+          <div class="col gap-md da-vocabulary__quiz-list">
             ${quizQuestions.map((q, qIdx) => {
               const res = assessmentResults[qIdx];
               return `
-                <div class="card card-2" id="vqa-card-${qIdx}">
-                  <div class="row gap-sm" style="margin-bottom:8px;align-items:center">
-                    <span class="pill voice" style="font-size:11px;font-weight:700">${esc(q.typeLabel || 'Question')}</span>
-                    <span class="pill sprout" style="font-size:11px">+10 XP</span>
+                <div class="card card-2 da-vocabulary__question" id="vqa-card-${qIdx}">
+                  <div class="da-vocabulary__question-head">
+                    <span class="pill voice da-vocabulary__pill">${esc(q.typeLabel || 'Question')}</span>
+                    <span class="pill sprout da-vocabulary__pill">+10 XP</span>
                     <div class="spacer"></div>
-                    <span style="font-size:12px;color:var(--cream-dim)">Question ${qIdx + 1} of ${totalCount}</span>
+                    <span class="da-vocabulary__question-count">Question ${qIdx + 1} of ${totalCount}</span>
                   </div>
 
-                  <h3 style="font-size:17px;margin-bottom:12px;color:var(--color-text);line-height:1.45">
+                  <h3 class="da-vocabulary__question-prompt">
                     ${esc(q.prompt).replace(/\n/g, '<br>')}
                   </h3>
 
-                  <div class="col gap-xs">
+                  <div class="da-vocabulary__options" role="group" aria-label="Answer options for question ${qIdx + 1}">
                     ${q.options.map((opt, oIdx) => {
-                      let optStyle = 'text-align:left;justify-content:flex-start;padding:12px 14px;border:1px solid var(--line);font-size:14px;border-radius:10px';
+                      let optClass = 'da-vocabulary__option';
                       if (res) {
                         if (oIdx === q.correctIndex) {
-                          optStyle += ';border:2px solid var(--color-success);background:var(--color-success-soft);color:var(--color-success-text);font-weight:700';
+                          optClass += ' is-correct';
                         } else if (res.selectedIdx === oIdx && !res.isCorrect) {
-                          optStyle += ';border:2px solid var(--color-error);background:var(--color-error-soft);color:var(--color-error-text)';
+                          optClass += ' is-wrong';
                         }
                       }
                       return `
-                        <button class="btn btn-ghost" style="${optStyle}" data-qidx="${qIdx}" data-oidx="${oIdx}" ${res ? 'disabled' : ''}>
-                          <span style="font-weight:700;margin-right:8px;color:var(--cream-dim)">${['A', 'B', 'C', 'D'][oIdx] || oIdx + 1}.</span>
-                          <span>${esc(opt)}</span>
+                        <button class="btn btn-ghost ${optClass}" data-qidx="${qIdx}" data-oidx="${oIdx}" type="button" ${res ? 'disabled' : ''}>
+                          <span class="da-vocabulary__option-key" aria-hidden="true">${['A', 'B', 'C', 'D'][oIdx] || (oIdx + 1)}.</span>
+                          <span class="da-vocabulary__option-text">${esc(opt)}</span>
                         </button>
                       `;
                     }).join('')}
                   </div>
 
                   <!-- Explanation -->
-                  <div id="vqa-feedback-${qIdx}" style="margin-top:10px" role="status" aria-live="polite">
+                  <div id="vqa-feedback-${qIdx}" class="da-vocabulary__question-feedback" role="status" aria-live="polite">
                     ${res ? `
-                      <div class="pill ${res.isCorrect ? 'sprout' : 'coral'}" style="font-size:13px;display:inline-flex;align-items:center;gap:6px">
+                      <div class="pill ${res.isCorrect ? 'sprout' : 'coral'} da-vocabulary__feedback-pill">
                         ${res.isCorrect ? '✔ Correct!' : '✖ Incorrect.'} ${esc(res.explanation || q.explanation)}
                       </div>
+                      ${tamilSlotHTML('vocab_explanation', res.explanation || q.explanation, 'da-tamil-slot--below')}
                     ` : ''}
                   </div>
                 </div>
@@ -1725,6 +2386,8 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
           </div>
         </div>
       `;
+
+      syncTamilTranslations(mount);
 
       // Attach option click handlers
       area.querySelectorAll('[data-qidx]').forEach((btn) => {
@@ -1765,11 +2428,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
               explanation: q.explanation || res.explanation,
             };
 
-            const masteredPill = $('#vocab-mastered-pill');
-            if (masteredPill && res.masteredCount !== undefined) {
-              masteredPill.textContent = `${res.masteredCount} / ${allWords.length} Words Mastered`;
-            }
-
+            applyMasteryFromResult(q.wordId, res);
             _mcqInFlight.delete(qIdx);
             if (_isVocabCurrent(_qGen, mount)) renderQuizQuestions();
             _announce(assessmentResults[qIdx] ? (assessmentResults[qIdx].isCorrect ? 'Correct answer.' : 'Incorrect answer.') : 'Answer recorded.');
@@ -1791,6 +2450,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
     }
 
     renderQuizQuestions();
+    _announce('Assessment quiz ready. ' + quizQuestions.length + ' questions.');
   }
 
   // --- STEP 3: Spoken Usage AI ---
@@ -1810,44 +2470,50 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
     function renderSpokenCard() {
       const w = targetWords[wordIdx];
       area.innerHTML = `
-        <div class="card card-2" style="max-width:680px;margin:0 auto">
-          <div class="row gap-xs" style="margin-bottom:12px;align-items:center">
-            <span class="pill voice">${esc(w.partOfSpeech || 'noun')}</span>
-            <span class="pill sprout">${esc(w.level || 'Intermediate')}</span>
-            <div class="spacer"></div>
-            <span style="font-size:12.5px;color:var(--cream-dim)">Spoken Challenge ${wordIdx + 1} of ${targetWords.length}</span>
+        <div class="card card-2 da-vocabulary__spoken">
+          <div class="da-vocabulary__spoken-head">
+            <div class="da-vocabulary__deck-meta">
+              <span class="pill voice da-vocabulary__pill">${esc(w.partOfSpeech || 'noun')}</span>
+              <span class="pill sprout da-vocabulary__pill">${esc(w.level || 'Intermediate')}</span>
+            </div>
+            <span class="da-vocabulary__deck-hint">Spoken Challenge ${wordIdx + 1} of ${targetWords.length}</span>
           </div>
 
-          <h2 style="font-size:26px;color:var(--color-text);margin-bottom:6px">${esc(w.word)}</h2>
-          <p style="font-size:14.5px;color:var(--color-text);margin-bottom:14px"><b>Meaning:</b> ${esc(w.meaning)}</p>
+          <h2 class="da-vocabulary__spoken-word">${esc(w.word)}</h2>
+          <p class="da-vocabulary__spoken-meaning"><b>Meaning:</b> ${esc(w.meaning)}${tamilSlotHTML('vocab_meaning', w.meaning)}</p>
 
-          <div class="passage-box" style="margin-bottom:16px">
-            <div class="eyebrow" style="margin-bottom:4px">🎯 Speaking Task</div>
-            Speak an original, natural English sentence aloud using the word "<b>${esc(w.word)}</b>".
+          <div class="da-vocabulary__task-box">
+            <div class="da-vocabulary__task-label">🎯 Speaking Task</div>
+            <p class="da-vocabulary__task-text">
+              Speak an original, natural English sentence aloud using the word "<b>${esc(w.word)}</b>".
+            </p>
+            ${tamilSlotHTML('vocab_instruction', `Speak an original, natural English sentence aloud using the word "${w.word}".`)}
           </div>
 
-          <div class="row gap-md" style="margin-top:14px">
-            <button class="rec-btn" id="spoken-rec-btn">${ICONS.mic}</button>
-            <div class="col" style="flex:1">
-              <div id="spoken-rec-status" style="font-weight:700;font-size:14.5px" role="status" aria-live="polite">Tap mic to speak your sentence</div>
-              <div id="spoken-rec-transcript" style="font-size:13.5px;color:var(--cream-dim);margin-top:4px"></div>
+          <div class="da-vocabulary__rec-row">
+            <button class="rec-btn" id="spoken-rec-btn" type="button" aria-label="Start speaking your sentence">${ICONS.mic}</button>
+            <div class="da-vocabulary__rec-copy">
+              <div id="spoken-rec-status" class="da-vocabulary__rec-status" role="status" aria-live="polite">Tap mic to speak your sentence</div>
+              <div id="spoken-rec-transcript" class="da-vocabulary__rec-transcript"></div>
             </div>
           </div>
-          <div id="spoken-rec-result" style="margin-top:14px" role="status" aria-live="polite"></div>
+          <div id="spoken-rec-result" class="da-vocabulary__rec-result" role="status" aria-live="polite"></div>
 
           <!-- Bottom Actions -->
-          <div class="row gap-sm" style="margin-top:20px;border-top:1px solid var(--line);padding-top:16px;align-items:center">
-            <button class="btn btn-ghost btn-sm" id="spoken-prev-btn" ${wordIdx === 0 ? 'disabled' : ''}>⬅️ Previous</button>
+          <div class="da-vocabulary__spoken-actions">
+            <button class="btn btn-ghost btn-sm" id="spoken-prev-btn" type="button" ${wordIdx === 0 ? 'disabled' : ''}>⬅️ Previous</button>
             ${wordIdx < targetWords.length - 1 ? `
-              <button class="btn btn-ghost btn-sm" id="spoken-next-btn">Next Word ➡️</button>
+              <button class="btn btn-ghost btn-sm" id="spoken-next-btn" type="button">Next Word ➡️</button>
             ` : ''}
             <div class="spacer"></div>
-            <button class="btn btn-primary" id="finish-vocab-flow-btn" style="font-weight:700">
+            <button class="btn btn-primary btn-sm da-vocabulary__primary-action" id="finish-vocab-flow-btn" type="button">
               🏁 Finish Vocabulary Flow
             </button>
           </div>
         </div>
       `;
+
+      syncTamilTranslations(mount);
 
       const prevBtn = $('#spoken-prev-btn');
       if (prevBtn) prevBtn.onclick = () => { if (wordIdx > 0) { wordIdx--; renderSpokenCard(); } };
@@ -1886,12 +2552,15 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
                     sessionXPEarned += xp;
                     addStudentXP(xp);
                   }
+                  const spokenFeedback = res.feedback || 'Good sentence structure.';
                   $('#spoken-rec-result').innerHTML = `
-                    <div class="pill ${res.isCorrect ? 'sprout' : 'coral'}" style="font-size:13.5px">
+                    <div class="pill ${res.isCorrect ? 'sprout' : 'coral'} da-vocabulary__feedback-pill">
                       ${res.isCorrect ? '✔ Passed!' : '⚠️ Needs Practice'} (Score: ${res.score || 80}/100, +${xp} XP)
                     </div>
-                    <div style="font-size:13.5px;color:var(--color-text);margin-top:8px">${esc(res.feedback || 'Good sentence structure.')}</div>
+                    <div class="da-vocabulary__spoken-feedback">${esc(spokenFeedback)}${tamilSlotHTML('vocab_feedback', spokenFeedback, 'da-tamil-slot--below')}</div>
                   `;
+                  applyMasteryFromResult(w._id, res);
+                  syncTamilTranslations(mount);
                   $('#spoken-rec-status').textContent = 'Done!';
                   _announce(res.isCorrect ? 'Spoken answer passed.' : 'Spoken answer needs practice.');
                 } catch (err) { apiError(err); } finally { _spokenInFlight = false; if (recBtn.isConnected) recBtn.disabled = false; }
@@ -1910,40 +2579,40 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
   function renderStep4Summary(area) {
     const uniqueWrongWords = [...new Set(wrongWords)];
     area.innerHTML = `
-      <div class="card card-2" style="max-width:680px;margin:0 auto;text-align:center;padding:36px 24px">
-        <div style="font-size:48px;margin-bottom:12px">🏆</div>
-        <h2 style="font-size:26px;font-weight:800;color:var(--color-text);margin-bottom:8px">Vocabulary Session Complete!</h2>
-        <p style="font-size:14.5px;color:var(--cream-dim);line-height:1.6;margin-bottom:20px">
+      <div class="card card-2 da-vocabulary__summary">
+        <div class="da-vocabulary__summary-icon" aria-hidden="true">🏆</div>
+        <h2 class="da-vocabulary__summary-title">Vocabulary Session Complete!</h2>
+        <p class="da-vocabulary__summary-text">
           You practiced today's vocabulary set across flashcards, varied retention assessments, and spoken sentence usage.
         </p>
 
-        <div class="grid grid-2 gap-sm" style="margin-bottom:24px">
-          <div class="card" style="background:var(--panel-2);text-align:center;padding:16px">
-            <div class="eyebrow">Session XP Earned</div>
-            <div style="font-size:28px;font-weight:800;color:var(--purple);margin-top:4px">+${sessionXPEarned} XP</div>
+        <div class="da-vocabulary__summary-stats">
+          <div class="da-vocabulary__stat-card">
+            <div class="da-vocabulary__stat-label">Session XP Earned</div>
+            <div class="da-vocabulary__stat-value da-vocabulary__stat-value--xp">+${sessionXPEarned} XP</div>
           </div>
-          <div class="card" style="background:var(--panel-2);text-align:center;padding:16px">
-            <div class="eyebrow">Words Mastered</div>
-            <div style="font-size:28px;font-weight:800;color:var(--emerald);margin-top:4px">${getMasteredCount()} / ${allWords.length}</div>
+          <div class="da-vocabulary__stat-card">
+            <div class="da-vocabulary__stat-label">Words Mastered</div>
+            <div class="da-vocabulary__stat-value da-vocabulary__stat-value--mastery" id="vocab-summary-mastered">${getDisplayedMastered()} / ${allWords.length}</div>
           </div>
         </div>
 
         ${uniqueWrongWords.length ? `
-          <div class="card" style="background:var(--panel-2);text-align:left;margin-bottom:24px;border-left:3px solid var(--coral)">
-            <div class="eyebrow" style="color:var(--coral);margin-bottom:6px">📝 Words to Revise</div>
-            <div class="row gap-xs" style="flex-wrap:wrap">
+          <div class="da-vocabulary__revise">
+            <div class="da-vocabulary__revise-label">📝 Words to Revise</div>
+            <div class="da-vocabulary__revise-pills">
               ${uniqueWrongWords.map(w => `<span class="pill coral">${esc(w)}</span>`).join('')}
             </div>
           </div>
         ` : `
-          <div class="pill sprout" style="font-size:14px;padding:8px 18px;margin-bottom:24px">
+          <div class="pill sprout da-vocabulary__perfect-pill">
             🌟 Perfect retention across all words!
           </div>
         `}
 
-        <div class="row gap-sm" style="justify-content:center">
-          <button class="btn btn-ghost" id="vocab-restart-btn">🔄 Review Deck</button>
-          <button class="btn btn-primary" id="vocab-goto-dashboard-btn">Go to Dashboard ➡️</button>
+        <div class="da-vocabulary__summary-actions">
+          <button class="btn btn-ghost btn-sm" id="vocab-restart-btn" type="button">🔄 Review Deck</button>
+          <button class="btn btn-primary btn-sm da-vocabulary__primary-action" id="vocab-goto-dashboard-btn" type="button">Go to Dashboard ➡️</button>
         </div>
       </div>
     `;
@@ -1963,6 +2632,13 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
     };
   }
 
+  mount._tamilController?.dispose?.();
+  mount._tamilController = createTamilViewController({
+    ...TAMIL_CONTROLLER_OPTIONS,
+    mount,
+    translator: getTamilTranslator('vocabulary'),
+    onLayout: () => syncVocabularyFlashcardHeights(mount),
+  });
   renderVocabMain();
 };
 
@@ -7075,6 +7751,7 @@ function renderGrammarView(mount, topics, progress) {
           <span class="da-grammar__hero-chip">${lucide('book-open', 14)}<span>${totalCount} sequential topics</span></span>
           <span class="da-grammar__hero-chip">${lucide('target', 14)}<span>Pass mark ${passMark}%</span></span>
         </div>
+        ${tamilToolbarHTML('da-grammar__tamil')}
       </section>
 
       <section class="ui-card grammar-progress" id="grammar-header-card" aria-label="Grammar progress">
@@ -7122,6 +7799,13 @@ function renderGrammarView(mount, topics, progress) {
       <div id="grammar-active-area"></div>
     </div>
   `;
+
+  mount._tamilController?.dispose?.();
+  mount._tamilController = createTamilViewController({
+    ...TAMIL_CONTROLLER_OPTIONS,
+    mount,
+    translator: getTamilTranslator('grammar'),
+  });
 
   function getFilteredTopics() {
     return topics.filter(t => {
@@ -7220,7 +7904,7 @@ function renderGrammarView(mount, topics, progress) {
                       : `${lucide('circle', 10)} Unlocked`}
             </span>
           </div>
-          <h3 class="grammar-topic__title">${esc(t.title)}</h3>
+          <h3 class="grammar-topic__title">${esc(t.title)}${tamilSlotHTML('grammar_title', t.title)}</h3>
           <div class="grammar-topic__foot">
             <span class="grammar-topic__meta">${lucide('clipboard-check', 14)} ${Math.min(10, qCount)} question test</span>
             ${isLocked
@@ -7293,6 +7977,7 @@ function renderGrammarView(mount, topics, progress) {
     if (nextBtn) {
       nextBtn.onclick = () => goToPage(currentPage + 1);
     }
+    syncTamilTranslations(mount);
   }
 
   // Initial card render
@@ -7392,7 +8077,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
           <div class="da-grammar__main">
             <section class="da-grammar__hero da-grammar__hero--lesson" aria-labelledby="da-grammar-lesson-title">
               <p class="da-grammar__eyebrow">Grammar Castle</p>
-              <h1 class="da-grammar__title" id="da-grammar-lesson-title">${esc(topic.title)}</h1>
+              <h1 class="da-grammar__title" id="da-grammar-lesson-title">${esc(topic.title)}${tamilSlotHTML('grammar_title', topic.title)}</h1>
               <p class="da-grammar__sub">${esc(topic.category || 'Grammar')} &middot; ${esc(topic.level || 'Beginner')}</p>
               <div class="da-grammar__hero-chips">
                 <span class="da-grammar__hero-chip">${lucide('clipboard-check', 14)}<span>${testQuestionCount}-question test</span></span>
@@ -7402,7 +8087,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
             </section>
 
             <section class="ui-card grammar-lesson__card">
-              ${topic.description && !/^Comprehensive grammar question set/i.test(topic.description) ? `<p class="grammar-lesson__desc">${esc(topic.description)}</p>` : ''}
+              ${topic.description && !/^Comprehensive grammar question set/i.test(topic.description) ? `<p class="grammar-lesson__desc">${esc(topic.description)}${tamilSlotHTML('grammar_description', topic.description)}</p>` : ''}
 
               ${embedUrl ? `
                 <div class="grammar-video">
@@ -7411,7 +8096,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
               ` : `
                 <div class="grammar-lesson__note">
                   ${lucide('presentation', 18)}
-                  <span>No video for this topic. Read the rule summary and start your test.</span>
+                  <span>No video for this topic. Read the rule summary and start your test.${tamilSlotHTML('grammar_instruction', 'No video for this topic. Read the rule summary and start your test.')}</span>
                 </div>
               `}
 
@@ -7419,13 +8104,14 @@ async function openGrammarQuiz(topicId, mount, topics) {
                 <div class="grammar-rule">
                   <div class="grammar-rule__title">${lucide('sparkles', 16)} Key rules and summary</div>
                   <div class="grammar-rule__body">${esc(topic.ruleSummary)}</div>
+                  ${tamilSlotHTML('grammar_rule', topic.ruleSummary, 'da-grammar__tamil-block')}
                 </div>
               ` : ''}
 
               <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q">
                 ${lucide('target', 18)} Take topic test (${testQuestionCount} questions)
               </button>
-              <p class="da-grammar__start-hint">Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.</p>
+              <p class="da-grammar__start-hint">Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.${tamilSlotHTML('grammar_instruction', 'Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.')}</p>
             </section>
 
             <div id="test-runner-area"></div>
@@ -7477,6 +8163,8 @@ async function openGrammarQuiz(topicId, mount, topics) {
       btn.onclick = () => openGrammarQuiz(btn.getAttribute('data-outline-topic'), mount, topics);
     });
 
+    syncTamilTranslations(mount);
+
   } catch (err) {
     apiError(err);
     if (grid) grid.style.display = 'grid';
@@ -7502,7 +8190,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
             <section class="ui-card grammar-q-card" id="grammar-q-card-${qIdx}" data-question-id="${q._id}" tabindex="-1" aria-labelledby="grammar-q-title-${qIdx}">
               <div class="grammar-q-card__head">
                 <span class="grammar-chip">Question ${qIdx + 1} of ${questions.length}</span>
-                <h3 class="grammar-q-card__title" id="grammar-q-title-${qIdx}">${esc(q.question)}</h3>
+                <h3 class="grammar-q-card__title" id="grammar-q-title-${qIdx}">${esc(q.question)}${tamilSlotHTML('grammar_question', q.question)}</h3>
               </div>
               <div class="grammar-options" role="radiogroup" aria-labelledby="grammar-q-title-${qIdx}">
                 ${q.options.map((opt, optIdx) => `
@@ -7529,6 +8217,8 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
       <div id="grammar-results-10q"></div>
     </div>
   `;
+
+  syncTamilTranslations(mount);
 
   const renderLiveProgress = () => {
     const host = runnerArea.querySelector('#grammar-live-progress');
@@ -7637,11 +8327,14 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         }
         const fb = runnerArea.querySelector(`#check-feedback-${qIdx}`);
         if (fb) {
+          const feedbackExplanation = res.explanation || '';
           fb.innerHTML = `
             <div class="ui-feedback ${res.isCorrect ? 'ui-feedback--ok' : 'ui-feedback--bad'} ui-feedback--enter">
               <strong>${res.isCorrect ? 'Correct' : `Not quite - the answer is ${String.fromCharCode(65 + res.correctOption)}`}</strong>
-              <span>${esc(res.explanation || '')}</span>
+              <span>${esc(feedbackExplanation)}</span>
+              ${tamilSlotHTML('grammar_feedback', feedbackExplanation, 'da-grammar__tamil-block')}
             </div>`;
+          syncTamilTranslations(mount);
         }
         card.querySelectorAll(`input[name="q_${qIdx}"]`).forEach((inp) => { inp.disabled = true; });
         card.querySelectorAll('.grammar-option').forEach((lbl) => lbl.classList.add('is-locked'));
@@ -7743,6 +8436,9 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
       const passed = !!res.passed;
       const passMark = res.passPercent || 50;
       const minCorrectNeeded = Math.ceil((passMark / 100) * res.totalQuestions);
+      const resultMessage = passed
+        ? (res.message || '')
+        : `You need ${minCorrectNeeded} of ${res.totalQuestions} correct to unlock the next topic.`;
 
       resultsDiv.innerHTML = `
         <div class="grammar-result">
@@ -7753,7 +8449,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
             </div>
             <div class="grammar-result__score">${res.score}%</div>
             <div class="grammar-result__meta">${res.correctCount} of ${res.totalQuestions} questions correct &middot; pass mark ${passMark}%</div>
-            <p class="grammar-result__message">${passed ? esc(res.message || '') : `You need ${minCorrectNeeded} of ${res.totalQuestions} correct to unlock the next topic.`}</p>
+            <p class="grammar-result__message">${esc(resultMessage)}${tamilSlotHTML('grammar_feedback', resultMessage, 'da-grammar__tamil-block')}</p>
             ${res.xpEarned > 0 ? `<span class="grammar-chip">${lucide('zap', 14)} +${res.xpEarned} XP</span>` : ''}
           </div>
 
@@ -7769,16 +8465,19 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
               ${res.evaluatedAnswers.map((ans, idx) => {
                 const q = questions[idx];
                 const isCorrect = ans.isCorrect;
+                const reviewQuestionText = ans.questionText || q.question;
+                const reviewExplanation = ans.explanation || '';
                 return `
                   <div class="ui-card grammar-review ${isCorrect ? 'is-correct' : 'is-wrong'}">
                     <div class="grammar-review__head">
                       <span class="grammar-review__state">${isCorrect ? `${lucide('check', 14)} Correct` : `${lucide('x', 14)} Not quite`}</span>
                       <span class="grammar-chip">Q${idx + 1}</span>
                     </div>
-                    <div class="grammar-review__q">${esc(ans.questionText || q.question)}</div>
+                    <div class="grammar-review__q">${esc(reviewQuestionText)}${tamilSlotHTML('grammar_question', reviewQuestionText, 'da-grammar__tamil-block')}</div>
                     <div class="grammar-review__row">Your answer: <b>${GRAMMAR_LETTERS[ans.selectedOption]} - ${esc(q.options[ans.selectedOption])}</b></div>
                     ${!isCorrect ? `<div class="grammar-review__row">Correct answer: <b>${GRAMMAR_LETTERS[ans.correctAnswer]} - ${esc(q.options[ans.correctAnswer])}</b></div>` : ''}
-                    <div class="grammar-review__why">${lucide('sparkles', 14)} ${esc(ans.explanation)}</div>
+                    <div class="grammar-review__why">${lucide('sparkles', 14)} ${esc(reviewExplanation)}</div>
+                    ${tamilSlotHTML('grammar_explanation', reviewExplanation, 'da-grammar__tamil-block')}
                   </div>
                 `;
               }).join('')}
@@ -7787,6 +8486,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         </div>
       `;
 
+      syncTamilTranslations(mount);
       resultsDiv.scrollIntoView({ behavior: 'smooth' });
 
       const nextBtn = $('#btn-next-grammar-10q');

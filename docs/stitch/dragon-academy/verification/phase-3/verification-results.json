@@ -1,0 +1,477 @@
+{
+  "feature": "tamil-translation",
+  "generatedAt": "2026-12-25T17:32:27.755Z",
+  "browser": "System Chrome via backend/node_modules/playwright-core (all /api/** mocked)",
+  "checks": {
+    "grammar: route renders on #grammar": true,
+    "grammar: English hero title visible": true,
+    "grammar: English topic titles visible on load": true,
+    "grammar: compact toggle shows தமிழில் பார்க்க": true,
+    "grammar: toggle uses languages icon": true,
+    "grammar: toggle exposes collapsed/default accessible state": true,
+    "grammar: screen-reader live region is polite": true,
+    "grammar: translation slots hidden before opt-in": true,
+    "grammar: zero translation requests before opt-in": true,
+    "grammar: no horizontal overflow on 1440px before opt-in": true,
+    "grammar: loading state shows accessible skeleton": true,
+    "grammar: loading slot has Tamil marker": true,
+    "grammar: toggle expanded state updates immediately": true,
+    "grammar: English title stays visible above Tamil": true,
+    "grammar: topic title Tamil translation rendered": true,
+    "grammar: translated slot carries தமிழ் marker": true,
+    "grammar: translated body lang=ta": true,
+    "grammar: translated slot visible": true,
+    "grammar: toggle reflects expanded state after success": true,
+    "grammar: status note describes English-first layout": true,
+    "grammar: screen-reader announcement fired": true,
+    "grammar: slot has cobalt-tinted surface distinct from text": true,
+    "grammar: Tamil font fallback stack applied": true,
+    "grammar: no horizontal overflow after translation renders on 1440px": true,
+    "grammar: three visible topic titles translated via three calls": true,
+    "grammar: translation request body contains only allowed fields": true,
+    "grammar: frontend never sends target/source overrides": true,
+    "grammar: toggling off hides Tamil and keeps English visible": true,
+    "grammar: toggle off updates accessible state": true,
+    "grammar: toggle off announced to screen readers": true,
+    "grammar: toggling back on reuses cache with zero new translation requests": true,
+    "grammar lesson: English title with Tamil below": true,
+    "grammar lesson: description English + Tamil below": true,
+    "grammar lesson: ruleSummary remains full English and Tamil is a separate block beneath it": true,
+    "grammar lesson: static instructions translated": true,
+    "grammar lesson: no horizontal overflow at 1440px": true,
+    "grammar lesson: shared title translation reuses cache (one call total)": true,
+    "grammar lesson: expected contexts sent to proxy": true,
+    "grammar test: question stem English + Tamil below": true,
+    "grammar test: answer options remain English and untranslated": true,
+    "grammar test: answer feedback English + Tamil below": true,
+    "grammar test: existing lock-on-check behavior unchanged": true,
+    "grammar test: incorrect feedback English + Tamil below": true,
+    "grammar results: existing score/pass rendering unchanged": true,
+    "grammar results: English feedback message + Tamil below": true,
+    "grammar results: review question English + Tamil below": true,
+    "grammar results: review explanation English + Tamil block below": true,
+    "grammar results: answer rows remain English and untranslated": true,
+    "grammar results: existing submit payload/flow unchanged": true,
+    "grammar results: no horizontal overflow at 1440px": true,
+    "grammar flow: all API calls matched mocks": true,
+    "grammar functional: no uncaught page errors": true,
+    "grammar functional: no unexpected console errors": true,
+    "failure state: friendly message + accessible retry button": true,
+    "failure state: live announcement and English fallback remain": true,
+    "failure state: initial batch attempted each title once": true,
+    "retry success: failed translation retried and rendered (failure not cached)": true,
+    "retry success: exactly one new translation request for retry": true,
+    "grammar retry: no uncaught page errors": true,
+    "grammar retry: no unexpected console errors": true,
+    "unavailable: all slots show friendly config-unavailable message": true,
+    "unavailable: toolbar note explains configuration state": true,
+    "unavailable: English content stays visible and usable": true,
+    "unavailable: no provider configuration details exposed in DOM": true,
+    "unavailable: at most one proxy attempt per initially visible slot": true,
+    "unavailable: sticky state makes zero further proxy attempts on toggle": true,
+    "unavailable: slots stay unavailable after toggle": true,
+    "unavailable: English catalogue search/filter remains functional": true,
+    "grammar unavailable: no uncaught page errors": true,
+    "grammar unavailable: no unexpected console errors": true,
+    "xss: provider HTML/script payload rendered strictly as text": true,
+    "xss: no script executed from translated output": true,
+    "grammar xss: no uncaught page errors": true,
+    "grammar xss: no unexpected console errors": true,
+    "keyboard: toggle reachable via Tab": true,
+    "keyboard: toggle has visible focus indicator": true,
+    "reduced motion: loading skeleton animation disabled": true,
+    "keyboard: Enter toggles translations on and updates state": true,
+    "keyboard: Space toggles translations off and hides slots": true,
+    "keyboard: keyboard-triggered enable made translation request": true,
+    "grammar keyboard/reduced-motion: no uncaught page errors": true,
+    "grammar keyboard/reduced-motion: no unexpected console errors": true,
+    "vocabulary: route renders Vocabulary Forest": true,
+    "vocabulary: English word visible on flashcard front": true,
+    "vocabulary: compact toggle shows icon + தமிழில் பார்க்க": true,
+    "vocabulary: translation is off by default and slots hidden": true,
+    "vocabulary: zero translation requests on initial load": true,
+    "vocabulary: no horizontal overflow at 1440px before opt-in": true,
+    "vocabulary: existing flashcard flip and English meaning/example work": true,
+    "vocabulary: Tamil slots stay hidden until toggle": true,
+    "vocabulary: loading skeleton + Tamil marker shown": true,
+    "vocabulary: toggle expanded state on enable": true,
+    "vocabulary: English word, meaning, and example remain visible with Tamil on": true,
+    "vocabulary: meaning translated below English with தமிழ் marker": true,
+    "vocabulary: example sentence meaning translated below English": true,
+    "vocabulary: translated slots visible": true,
+    "vocabulary: slot surface styled distinctly from text": true,
+    "vocabulary: Tamil font fallback stack applied": true,
+    "vocabulary: screen-reader announcement fired": true,
+    "vocabulary: translated slots stay inside the flashcard and controls stay clear below": true,
+    "vocabulary: no horizontal overflow after translation at 1440px": true,
+    "vocabulary: meaning and example each requested once": true,
+    "vocabulary: request body fields limited to text/context": true,
+    "vocabulary: toggle off hides Tamil and preserves English flashcard": true,
+    "vocabulary: toggle back on reuses frontend cache (zero new requests)": true,
+    "vocabulary: next card meaning translated on demand": true,
+    "vocabulary assessment: explanation not translated before evaluation": true,
+    "vocabulary assessment: prompt and English options unchanged before answer": true,
+    "vocabulary assessment: explanation translated on demand after evaluation": true,
+    "vocabulary assessment: existing answer lock/scoring flow unchanged": true,
+    "vocabulary assessment: existing assessment payload sent": true,
+    "vocabulary assessment: translate request sends explanation only, not student answer": true,
+    "vocabulary assessment: no student answer/option leaked to translation API": true,
+    "vocabulary speaking: English word/meaning visible with Tamil meaning below": true,
+    "vocabulary speaking: task instruction English + Tamil below": true,
+    "vocabulary speaking: no horizontal overflow at 1440px": true,
+    "vocabulary speaking: spoken feedback English + Tamil below": true,
+    "vocabulary speaking: original assessment request still carries transcript": true,
+    "vocabulary speaking: student spoken answer never sent to translation API": true,
+    "vocabulary flow: all API calls matched mocks": true,
+    "vocabulary functional: no uncaught page errors": true,
+    "vocabulary functional: no unexpected console errors": true,
+    "stale response: late grammar response does not overwrite vocabulary view": true,
+    "stale response: detached grammar slots were not painted into vocabulary DOM": true,
+    "preference: grammar opt-in persisted independently; vocabulary remains opt-in": true,
+    "stale response: late vocabulary response does not leak into grammar view": true,
+    "preference: grammar Tamil preference restored on return using cache": true,
+    "stale response: layout intact after navigation races": true,
+    "stale navigation: no uncaught page errors": true,
+    "stale navigation: no unexpected console errors": true,
+    "matrix desktop/light: grammar no horizontal overflow": true,
+    "matrix desktop/light: grammar toggle visible": true,
+    "matrix desktop/light: vocabulary no horizontal overflow": true,
+    "matrix desktop/light: vocabulary toggle + English visible": true,
+    "matrix desktop/light: translations loaded for both views": true,
+    "matrix desktop/light: no failed local/app requests": true,
+    "matrix desktop/light: all API calls mocked": true,
+    "matrix desktop/light: no uncaught page errors": true,
+    "matrix desktop/light: no unexpected console errors": true,
+    "matrix desktop/dark: grammar no horizontal overflow": true,
+    "matrix desktop/dark: grammar toggle visible": true,
+    "matrix desktop/dark: vocabulary no horizontal overflow": true,
+    "matrix desktop/dark: vocabulary toggle + English visible": true,
+    "matrix desktop/dark: translations loaded for both views": true,
+    "matrix desktop/dark: no failed local/app requests": true,
+    "matrix desktop/dark: all API calls mocked": true,
+    "matrix desktop/dark: no uncaught page errors": true,
+    "matrix desktop/dark: no unexpected console errors": true,
+    "theme desktop: grammar slot surface adapts light/dark": true,
+    "theme desktop: vocabulary toolbar surface adapts light/dark": true,
+    "theme desktop: grammar text color defined in both themes": true,
+    "matrix tablet/light: grammar no horizontal overflow": true,
+    "matrix tablet/light: grammar toggle visible": true,
+    "matrix tablet/light: vocabulary no horizontal overflow": true,
+    "matrix tablet/light: vocabulary toggle + English visible": true,
+    "matrix tablet/light: translations loaded for both views": true,
+    "matrix tablet/light: no failed local/app requests": true,
+    "matrix tablet/light: all API calls mocked": true,
+    "matrix tablet/light: no uncaught page errors": true,
+    "matrix tablet/light: no unexpected console errors": true,
+    "matrix tablet/dark: grammar no horizontal overflow": true,
+    "matrix tablet/dark: grammar toggle visible": true,
+    "matrix tablet/dark: vocabulary no horizontal overflow": true,
+    "matrix tablet/dark: vocabulary toggle + English visible": true,
+    "matrix tablet/dark: translations loaded for both views": true,
+    "matrix tablet/dark: no failed local/app requests": true,
+    "matrix tablet/dark: all API calls mocked": true,
+    "matrix tablet/dark: no uncaught page errors": true,
+    "matrix tablet/dark: no unexpected console errors": true,
+    "theme tablet: grammar slot surface adapts light/dark": true,
+    "theme tablet: vocabulary toolbar surface adapts light/dark": true,
+    "theme tablet: grammar text color defined in both themes": true,
+    "matrix mobile/light: grammar no horizontal overflow": true,
+    "matrix mobile/light: grammar toggle visible": true,
+    "matrix mobile/light: vocabulary no horizontal overflow": true,
+    "matrix mobile/light: vocabulary toggle + English visible": true,
+    "matrix mobile/light: translations loaded for both views": true,
+    "matrix mobile/light: no failed local/app requests": true,
+    "matrix mobile/light: all API calls mocked": true,
+    "matrix mobile/light: no uncaught page errors": true,
+    "matrix mobile/light: no unexpected console errors": true,
+    "matrix mobile/dark: grammar no horizontal overflow": true,
+    "matrix mobile/dark: grammar toggle visible": true,
+    "matrix mobile/dark: vocabulary no horizontal overflow": true,
+    "matrix mobile/dark: vocabulary toggle + English visible": true,
+    "matrix mobile/dark: translations loaded for both views": true,
+    "matrix mobile/dark: no failed local/app requests": true,
+    "matrix mobile/dark: all API calls mocked": true,
+    "matrix mobile/dark: no uncaught page errors": true,
+    "matrix mobile/dark: no unexpected console errors": true,
+    "theme mobile: grammar slot surface adapts light/dark": true,
+    "theme mobile: vocabulary toolbar surface adapts light/dark": true,
+    "theme mobile: grammar text color defined in both themes": true
+  },
+  "failures": [],
+  "diagnostics": [
+    {
+      "label": "grammar functional",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "grammar retry",
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "location": {
+            "url": "http://127.0.0.1:57185/api/translate/ta",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          }
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "grammar unavailable",
+      "consoleErrors": [
+        {
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "location": {
+            "url": "http://127.0.0.1:57185/api/translate/ta",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          }
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "location": {
+            "url": "http://127.0.0.1:57185/api/translate/ta",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          }
+        },
+        {
+          "text": "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+          "location": {
+            "url": "http://127.0.0.1:57185/api/translate/ta",
+            "line": 0,
+            "column": 0,
+            "lineNumber": 0,
+            "columnNumber": 0
+          }
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "grammar xss",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "grammar keyboard/reduced-motion",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "vocabulary functional",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "stale navigation",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "matrix desktop/light",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "matrix desktop/dark",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "matrix tablet/light",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "matrix tablet/dark",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "matrix mobile/light",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    },
+    {
+      "label": "matrix mobile/dark",
+      "consoleErrors": [],
+      "unexpectedConsoleErrors": [],
+      "pageErrors": [],
+      "failedRequests": []
+    }
+  ],
+  "screenshots": [
+    "screenshots/grammar-catalogue-1440-light.png",
+    "screenshots/grammar-lesson-1440-light.png",
+    "screenshots/grammar-results-1440-light.png",
+    "screenshots/vocabulary-flashcard-1440-light.png",
+    "screenshots/vocabulary-speaking-1440-light.png",
+    "screenshots/grammar-desktop-light.png",
+    "screenshots/vocabulary-desktop-light.png",
+    "screenshots/grammar-desktop-dark.png",
+    "screenshots/vocabulary-desktop-dark.png",
+    "screenshots/grammar-tablet-light.png",
+    "screenshots/vocabulary-tablet-light.png",
+    "screenshots/grammar-tablet-dark.png",
+    "screenshots/vocabulary-tablet-dark.png",
+    "screenshots/grammar-mobile-light.png",
+    "screenshots/vocabulary-mobile-light.png",
+    "screenshots/grammar-mobile-dark.png",
+    "screenshots/vocabulary-mobile-dark.png"
+  ],
+  "translateCallsByScenario": {
+    "grammarFunctional": {
+      "total": 14,
+      "contexts": [
+        "grammar_title",
+        "grammar_description",
+        "grammar_instruction",
+        "grammar_rule",
+        "grammar_question",
+        "grammar_feedback",
+        "grammar_explanation"
+      ],
+      "anySourceOrTargetOverride": false
+    },
+    "vocabularyFunctional": {
+      "total": 9,
+      "contexts": [
+        "vocab_meaning",
+        "vocab_example",
+        "vocab_explanation",
+        "vocab_instruction",
+        "vocab_feedback"
+      ]
+    },
+    "staleNavigation": {
+      "total": 5,
+      "contexts": [
+        "grammar_title",
+        "vocab_meaning",
+        "vocab_example"
+      ]
+    }
+  },
+  "themeStyles": {
+    "desktop": {
+      "light": {
+        "grammar": {
+          "slotBg": "rgb(244, 247, 255)",
+          "slotColor": "rgb(16, 23, 42)",
+          "toolbarBg": "rgba(36, 86, 230, 0.18)"
+        },
+        "vocabulary": {
+          "slotBg": "rgb(238, 244, 255)",
+          "slotColor": "rgb(16, 32, 74)",
+          "toolbarBg": "color(srgb 0.950588 0.967059 1)",
+          "toolbarColor": "rgb(16, 23, 42)"
+        }
+      },
+      "dark": {
+        "grammar": {
+          "slotBg": "rgba(36, 86, 230, 0.16)",
+          "slotColor": "rgb(244, 247, 251)",
+          "toolbarBg": "rgba(36, 86, 230, 0.18)"
+        },
+        "vocabulary": {
+          "slotBg": "rgb(23, 43, 85)",
+          "slotColor": "rgb(237, 243, 255)",
+          "toolbarBg": "color(srgb 0.0941176 0.147451 0.264314)",
+          "toolbarColor": "rgb(237, 243, 255)"
+        }
+      }
+    },
+    "tablet": {
+      "light": {
+        "grammar": {
+          "slotBg": "rgb(244, 247, 255)",
+          "slotColor": "rgb(16, 23, 42)",
+          "toolbarBg": "rgba(36, 86, 230, 0.18)"
+        },
+        "vocabulary": {
+          "slotBg": "rgb(238, 244, 255)",
+          "slotColor": "rgb(16, 32, 74)",
+          "toolbarBg": "color(srgb 0.950588 0.967059 1)",
+          "toolbarColor": "rgb(16, 23, 42)"
+        }
+      },
+      "dark": {
+        "grammar": {
+          "slotBg": "rgba(36, 86, 230, 0.16)",
+          "slotColor": "rgb(244, 247, 251)",
+          "toolbarBg": "rgba(36, 86, 230, 0.18)"
+        },
+        "vocabulary": {
+          "slotBg": "rgb(23, 43, 85)",
+          "slotColor": "rgb(237, 243, 255)",
+          "toolbarBg": "color(srgb 0.0941176 0.147451 0.264314)",
+          "toolbarColor": "rgb(237, 243, 255)"
+        }
+      }
+    },
+    "mobile": {
+      "light": {
+        "grammar": {
+          "slotBg": "rgb(244, 247, 255)",
+          "slotColor": "rgb(16, 23, 42)",
+          "toolbarBg": "rgba(36, 86, 230, 0.18)"
+        },
+        "vocabulary": {
+          "slotBg": "rgb(238, 244, 255)",
+          "slotColor": "rgb(16, 32, 74)",
+          "toolbarBg": "color(srgb 0.950588 0.967059 1)",
+          "toolbarColor": "rgb(16, 23, 42)"
+        }
+      },
+      "dark": {
+        "grammar": {
+          "slotBg": "rgba(36, 86, 230, 0.16)",
+          "slotColor": "rgb(244, 247, 251)",
+          "toolbarBg": "rgba(36, 86, 230, 0.18)"
+        },
+        "vocabulary": {
+          "slotBg": "rgb(23, 43, 85)",
+          "slotColor": "rgb(237, 243, 255)",
+          "toolbarBg": "color(srgb 0.0941176 0.147451 0.264314)",
+          "toolbarColor": "rgb(237, 243, 255)"
+        }
+      }
+    }
+  },
+  "passed": true,
+  "checksCount": 193,
+  "failedCount": 0
+}
