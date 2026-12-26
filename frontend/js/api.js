@@ -215,7 +215,9 @@ const Api = {
 
   // vocabulary
   vocab(level) { return this.getCached('/vocabulary' + (level ? `?level=${level}` : ''), 180000); },
+  vocabByLevel(level) { return this.getCached('/vocabulary?level=' + level, 180000); },
   dailyVocab() { return this.getCached('/vocabulary/daily', 60000); },
+  setProficiencyLevel(level) { this.invalidateCache('vocabulary'); return this.post('/user/level', { level }); },
   generateVocabQuiz(wordIds) { return this.post('/vocabulary/quiz', { wordIds }); },
   submitVocabAssessment(payload) { this.invalidateCache('vocabulary'); return this.post('/vocabulary/assessment', payload); },
   reviewVocab(id, known) { this.invalidateCache('vocabulary'); return this.post(`/vocabulary/${id}/review`, { known }); },

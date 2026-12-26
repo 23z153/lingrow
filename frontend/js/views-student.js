@@ -2051,6 +2051,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
             <div class="da-vocabulary__deck-meta">
               <span class="pill voice da-vocabulary__pill">Word ${currentIndex + 1} of ${dailyWords.length}</span>
               <span class="pill sprout da-vocabulary__pill">${readWordIds.size}/${dailyWords.length} Read</span>
+              ${currentWord.difficultyScore !== undefined ? `<span class="pill tiny da-vocabulary__pill" style="opacity:0.7">D${currentWord.difficultyScore}</span>` : ''}
             </div>
             <span class="da-vocabulary__deck-hint">Flip card to learn usage</span>
           </div>
@@ -2158,13 +2159,20 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
               <div class="row gap-xs da-vocabulary__card-tags">
                 <span class="pill voice da-vocabulary__pill">${esc(w.partOfSpeech || 'word')}</span>
                 <span class="pill sprout da-vocabulary__pill">${esc(w.level || 'Intermediate')}</span>
+                ${w.difficultyScore !== undefined ? `<span class="pill tiny da-vocabulary__pill" style="opacity:0.7">Diff: ${w.difficultyScore}</span>` : ''}
                 <div class="spacer"></div>
                 ${w.mastered ? `<span class="pill emerald da-vocabulary__pill">${ICONS.check} Mastered</span>` : ''}
               </div>
               <div class="da-vocabulary__card-back-word">${esc(w.word)}</div>
-              <div class="da-vocabulary__card-def"><b>Definition:</b> ${esc(w.meaning)}${tamilSlotHTML('vocab_meaning', w.meaning)}</div>
+              <div class="da-vocabulary__card-def">
+                <b>Definition:</b> ${(w.level === 'Beginner' && w.meaning.split('.')[0]) ||
+                  (w.level === 'Advanced' && w.meaning) ||
+                  w.meaning}${tamilSlotHTML('vocab_meaning', w.meaning)}
+              </div>
               <div class="da-vocabulary__card-example">
-                <i>"${esc(w.example)}"</i>${tamilSlotHTML('vocab_example', w.example)}
+                ${w.example && w.example.trim() ? (
+                  `<i>"${w.example}"</i>`
+                ) : `<i>"Common usage in daily situations."</i>`}${tamilSlotHTML('vocab_example', w.example)}
               </div>
             </div>
           </div>
