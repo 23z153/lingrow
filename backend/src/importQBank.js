@@ -173,6 +173,22 @@ async function importQuestionBank(qbankDir = QBANK_DIR) {
   let createdCount = 0;
   let updatedCount = 0;
 
+  // Guard: refuse to overwrite #6–#9 if the 4 seeded Intermediate/Advanced topics
+  // are still sitting there — migrateGrammarTopics6To9.js MUST run first.
+  const { SEEDED_TITLE_SET } = require('./migrateGrammarTopics6To9');
+  const unmigrated = await GrammarTopic.find({
+    topicId: { $in: [6, 7, 8, 9] },
+    title: { $in: [...SEEDED_TITLE_SET] },
+  })
+    .select('topicId title')
+    .lean();
+  if (unmigrated.length > 0) {
+    const list = unmigrated.map((u) => `#${u.topicId} "${u.title}"`).join(', ');
+    throw new Error(
+      `Refusing to run importQBank before migration. Found seeded topic(s) still at topicId 6–9: ${list}. Run "node src/migrateGrammarTopics6To9.js" first.`
+    );
+  }
+
   // Safe non-destructive upsert by topicId:
   // - Never deletes existing documents (keeps #244–#248 and any admin-created topics).
   // - Preserves existing topic `_id`.
