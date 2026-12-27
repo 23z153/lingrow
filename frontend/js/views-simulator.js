@@ -144,7 +144,7 @@
           <div class="da-speaking__hero-main">
             <p class="da-speaking__eyebrow">Speaking Arena</p>
             <h1 class="da-speaking__title" id="da-speaking-title">Communication simulator</h1>
-            <p class="da-speaking__sub">Practise interviews, workplace meetings, travel, emergencies and negotiations with adaptive AI characters.</p>
+            <p class="da-speaking__sub">Practice interviews, workplace meetings, travel, emergencies and negotiations with adaptive AI characters.</p>
             <p class="da-speaking__hero-desc">
               Speak or type your answers. The AI character responds, learning mode corrects you after each turn, and the final report scores grammar, vocabulary, clarity and delivery.
             </p>

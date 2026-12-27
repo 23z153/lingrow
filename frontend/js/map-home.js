@@ -100,8 +100,13 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     try {
       last = sessionStorage.getItem(LAST_VIEW_KEY) || '';
     } catch (_) {}
-    if (MODULE_VIEWS.includes(last)) return last === 'peer' ? 'peer-gd' : last;
-    if (HUB_DEFAULTS[last]) return HUB_DEFAULTS[last];
+    const userLevel = getStudentLevel(S.user);
+    const allowed = (id) => (LinGrowShell.isModuleUnlocked ? LinGrowShell.isModuleUnlocked(id, userLevel) : true);
+    if (MODULE_VIEWS.includes(last)) {
+      const candidate = last === 'peer' ? 'peer-gd' : last;
+      if (allowed(candidate)) return candidate;
+    }
+    if (HUB_DEFAULTS[last] && allowed(HUB_DEFAULTS[last])) return HUB_DEFAULTS[last];
     return 'grammar';
   }
 
@@ -315,7 +320,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             <div class="da-section-head">
               <div class="da-section-head__titles">
                 <h2 class="da-section-title" id="da-path-title">Academy learning path</h2>
-                <p class="da-section-sub">Five realms from first words to confident public speaking</p>
+                <p class="da-section-sub">Your learning path from first words to confident public speaking</p>
               </div>
               <button type="button" class="da-btn da-btn--ghost da-btn--sm" data-map-kingdoms>Open full map ${icon('arrow-right', 16)}</button>
             </div>
@@ -442,9 +447,10 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       const region = REGIONS.find((r) => r.key === regionKey);
       const userLevel = getStudentLevel(S.user);
       const counts = region ? LinGrowShell.regionOpenCount(region, userLevel) : { open: 0, total: 0 };
-      const pct = counts.total ? Math.round((counts.open / counts.total) * 100) : 0;
+      const pct = 100;
       const regionName = region ? region.name : 'Dragon Academy';
-      const descParts = [meta.detail, `${counts.open} of ${counts.total} modules open in ${regionName}`].filter(Boolean);
+      const modWord = counts.open === 1 ? 'module' : 'modules';
+      const descParts = [meta.detail, `${counts.open} ${modWord} available in ${regionName}`].filter(Boolean);
       return `
         <section class="da-hero" aria-labelledby="home-hero-title">
           <img class="da-hero__bg" src="${HERO_IMAGE}" alt="" aria-hidden="true">
@@ -454,7 +460,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
               <div class="da-hero__text">
                 <div class="da-hero__badges">
                   <span class="da-badge da-badge--cobalt">${icon('mic', 14)}${safe(regionName)} · ${safe(meta.plain)}</span>
-                  <span class="da-badge da-badge--dark-muted">${icon('clock', 14)}${counts.open}/${counts.total} modules open</span>
+                  <span class="da-badge da-badge--dark-muted">${icon('clock', 14)}${counts.open} ${modWord} available</span>
                 </div>
                 <h2 class="da-hero__title" id="home-hero-title">${safe(meta.plain)}</h2>
                 <p class="da-hero__desc">${safe(descParts.join(' · '))}</p>
@@ -464,9 +470,9 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             <div class="da-hero__progress">
               <div class="da-hero__progress-head">
                 <span>Realm access</span>
-                <span class="da-hero__progress-val">${pct}%</span>
+                <span class="da-hero__progress-val">${counts.open} ready</span>
               </div>
-              <div class="da-hero__track" role="progressbar" aria-label="Modules open in ${safe(regionName)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
+              <div class="da-hero__track" role="progressbar" aria-label="Modules available in ${safe(regionName)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}">
                 <div class="da-hero__fill" style="--pct: ${pct}"></div>
               </div>
             </div>
@@ -482,51 +488,30 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     /* ------------------------------- path --------------------------------- */
     function regionsPathHtml() {
       const userLevel = getStudentLevel(S.user);
+      const openRegions = LinGrowShell.visibleRegions ? LinGrowShell.visibleRegions(userLevel) : REGIONS;
       const contRegion = moduleRegionKey(continueTarget());
-      const contIndex = Math.max(0, REGIONS.findIndex((r) => r.key === contRegion));
-      const solidPct = Math.max(12, Math.round(((contIndex + 1) / REGIONS.length) * 100));
+      const contIndex = Math.max(0, openRegions.findIndex((r) => r.key === contRegion));
+      const solidPct = openRegions.length ? Math.max(12, Math.round(((contIndex + 1) / openRegions.length) * 100)) : 0;
       return `
         <div class="da-path-wrap">
           <svg class="da-path-svg" viewBox="0 0 800 80" fill="none" preserveAspectRatio="none" aria-hidden="true">
             <path class="da-path-svg__base" d="M 40 40 C 120 10, 180 10, 220 40 C 260 70, 340 70, 400 40 C 460 10, 540 10, 580 40 C 620 70, 700 70, 760 40"></path>
             <path class="da-path-svg__done" pathLength="100" stroke-dasharray="${solidPct} 100" d="M 40 40 C 120 10, 180 10, 220 40 C 260 70, 340 70, 400 40 C 460 10, 540 10, 580 40 C 620 70, 700 70, 760 40"></path>
           </svg>
-          <ol class="da-path-grid">
-            ${REGIONS.map((r) => {
+          <ol class="da-path-grid" style="grid-template-columns: repeat(${Math.max(1, openRegions.length)}, minmax(0, 1fr))">
+            ${openRegions.map((r) => {
               const st = regionStatus(r, userLevel, contRegion);
-              const key = st.locked ? 'locked' : st.current ? 'current' : st.complete ? 'complete' : 'open';
+              const key = st.current ? 'current' : 'complete';
               const stateClass = `is-${key}`;
-              const metaText = st.locked
-                ? `Unlocks at ${st.requiredLevel}`
-                : st.current
-                  ? `${st.pct}% · ${st.open}/${st.total} modules open`
-                  : st.complete
-                    ? `All modules open · ${st.open}/${st.total}`
-                    : `${st.pct}% open · ${st.open}/${st.total}`;
-              const badge = st.locked
-                ? `<span class="da-path-media__lock">${icon('lock', 20)}</span>`
-                : st.current
-                  ? '<span class="da-path-media__badge da-path-media__badge--current">Current</span>'
-                  : st.complete
-                    ? `<span class="da-path-media__badge da-path-media__badge--complete">${icon('check', 13)}</span>`
-                    : `<span class="da-path-media__badge da-path-media__badge--open">${st.pct}%</span>`;
-              const trail = st.locked
-                ? icon('lock', 20)
-                : st.current
-                  ? icon('arrow-right', 20)
-                  : st.complete
-                    ? icon('circle-check', 20)
-                    : icon('chevron-right', 20);
-              const mediaMod = st.locked
-                ? 'da-path-media--locked'
-                : st.current
-                  ? 'da-path-media--current'
-                  : st.complete
-                    ? 'da-path-media--complete'
-                    : '';
+              const metaText = `${st.open} module${st.open === 1 ? '' : 's'} available`;
+              const badge = st.current
+                ? '<span class="da-path-media__badge da-path-media__badge--current">Current</span>'
+                : `<span class="da-path-media__badge da-path-media__badge--complete">${icon('check', 13)}</span>`;
+              const trail = st.current ? icon('arrow-right', 20) : icon('chevron-right', 20);
+              const mediaMod = st.current ? 'da-path-media--current' : 'da-path-media--complete';
               return `
                 <li class="da-path-item">
-                  <button type="button" class="da-path-node ${stateClass}" data-region="${safe(r.key)}" ${st.locked ? `data-locked-level="${safe(st.requiredLevel)}"` : ''} aria-label="${safe(r.name)}${st.locked ? ` (locked, unlocks at ${safe(st.requiredLevel)})` : `, ${st.open} of ${st.total} modules open`}">
+                  <button type="button" class="da-path-node ${stateClass}" data-region="${safe(r.key)}" aria-label="${safe(r.name)}, ${st.open} module${st.open === 1 ? '' : 's'} available">
                     <span class="da-path-media ${mediaMod}">
                       <img src="${REGION_MEDIA[r.key] || REGION_MEDIA.build}" alt="" loading="lazy">
                       ${badge}
@@ -544,9 +529,11 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
     }
 
     function allModules() {
+      const userLevel = getStudentLevel(S.user);
       const out = [];
       for (const region of REGIONS) {
-        for (const id of region.modules) {
+        const mods = LinGrowShell.visibleModules ? LinGrowShell.visibleModules(region, userLevel) : region.modules;
+        for (const id of mods) {
           const meta = LinGrowShell.moduleMeta(id);
           out.push({ ...meta, region: region.name, regionKey: region.key });
         }
@@ -556,22 +543,21 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
     function listHtml() {
       const userLevel = getStudentLevel(S.user);
+      const openRegions = LinGrowShell.visibleRegions ? LinGrowShell.visibleRegions(userLevel) : REGIONS;
       return `
         <div class="da-module-list">
-          ${REGIONS.map((region) => {
-            const items = region.modules.map((id) => {
+          ${openRegions.map((region) => {
+            const mods = LinGrowShell.visibleModules ? LinGrowShell.visibleModules(region, userLevel) : region.modules;
+            const items = mods.map((id) => {
               const meta = LinGrowShell.moduleMeta(id);
-              const nav = typeof findNavItem === 'function' ? findNavItem(meta.route) : null;
-              const minLevel = moduleMinLevel(meta.id, nav);
-              const locked = typeof canAccessLevel === 'function' ? !canAccessLevel(userLevel, minLevel) : false;
               return `
-                <button type="button" class="da-list-item ${locked ? 'is-locked' : ''}" data-map-module="${safe(id)}">
+                <button type="button" class="da-list-item" data-map-module="${safe(id)}">
                   <span class="da-list-item__icon" aria-hidden="true">${icon(meta.icon, 18)}</span>
                   <span class="da-list-item__body">
                     <span class="da-list-item__name">${safe(meta.plain)}</span>
                     <span class="da-list-item__sub">${safe([meta.fantasy, meta.detail].filter(Boolean).join(' · '))}</span>
                   </span>
-                  <span class="da-list-item__state" aria-hidden="true">${locked ? icon('lock', 16) : icon('chevron-right', 16)}</span>
+                  <span class="da-list-item__state" aria-hidden="true">${icon('chevron-right', 16)}</span>
                 </button>`;
             }).join('');
             return `
@@ -585,7 +571,6 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
 
     function searchResultsHtml(query) {
       const term = query.trim().toLowerCase();
-      const userLevel = getStudentLevel(S.user);
       const matches = allModules().filter((m) =>
         `${m.plain} ${m.fantasy} ${m.detail} ${m.region}`.toLowerCase().includes(term)
       );
@@ -599,20 +584,15 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       }
       return `
         <div class="da-list">
-          ${matches.map((m) => {
-            const nav = typeof findNavItem === 'function' ? findNavItem(m.route) : null;
-            const minLevel = moduleMinLevel(m.id, nav);
-            const locked = typeof canAccessLevel === 'function' ? !canAccessLevel(userLevel, minLevel) : false;
-            return `
-              <button type="button" class="da-list-item ${locked ? 'is-locked' : ''}" data-map-module="${safe(m.id)}">
-                <span class="da-list-item__icon" aria-hidden="true">${icon(m.icon, 18)}</span>
-                <span class="da-list-item__body">
-                  <span class="da-list-item__name">${safe(m.plain)}</span>
-                  <span class="da-list-item__sub">${safe([m.fantasy, m.region].filter(Boolean).join(' · '))}${locked ? ` · ${safe(LinGrowShell.unlockText(minLevel))}` : ''}</span>
-                </span>
-                <span class="da-list-item__state" aria-hidden="true">${locked ? icon('lock', 16) : icon('chevron-right', 16)}</span>
-              </button>`;
-          }).join('')}
+          ${matches.map((m) => `
+            <button type="button" class="da-list-item" data-map-module="${safe(m.id)}">
+              <span class="da-list-item__icon" aria-hidden="true">${icon(m.icon, 18)}</span>
+              <span class="da-list-item__body">
+                <span class="da-list-item__name">${safe(m.plain)}</span>
+                <span class="da-list-item__sub">${safe([m.fantasy, m.region].filter(Boolean).join(' · '))}</span>
+              </span>
+              <span class="da-list-item__state" aria-hidden="true">${icon('chevron-right', 16)}</span>
+            </button>`).join('')}
         </div>`;
     }
 
@@ -1056,7 +1036,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
             <div class="da-rail-card__head">
               <h2 class="da-rail-card__title" id="home-words-title">Recently mastered</h2>
             </div>
-            <div class="da-empty da-empty--panel">Mastered words will appear here as you practise.</div>
+            <div class="da-empty da-empty--panel">Mastered words will appear here as you practice.</div>
           </section>`;
       }
       return `

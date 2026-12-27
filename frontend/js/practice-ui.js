@@ -91,7 +91,7 @@ window.PracticeUI = (function () {
             <span class="practice-ring__value">${pct}</span>
           </div>
           <div>
-            <div class="practice-result__title">${safe(title || (passed ? 'Well done' : 'Keep practising'))}</div>
+            <div class="practice-result__title">${safe(title || (passed ? 'Well done' : 'Keep practicing'))}</div>
             ${subtitle ? `<div class="practice-result__sub">${safe(subtitle)}</div>` : ''}
           </div>
         </div>

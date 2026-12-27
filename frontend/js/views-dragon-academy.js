@@ -1447,16 +1447,19 @@ VIEW_RENDERERS['kingdoms'] = async (mount) => {
      (not learning progress) is derived here. */
   const moduleInfo = {};
   const regionMeta = [];
-  regionList.forEach((region, idx) => {
-    const modules = (region.modules || []).map((id) => {
-      const meta = metaFor(id);
-      const minLevel = minLevelFor(id, meta);
-      const locked = !canAccess(minLevel);
-      const info = { id, meta, minLevel, locked, unlock: unlockTextFor(minLevel), regionKey: region.key };
-      moduleInfo[id] = info;
-      return info;
-    });
-    const open = modules.filter((m) => !m.locked).length;
+  regionList.forEach((region) => {
+    const modules = (region.modules || [])
+      .map((id) => {
+        const meta = metaFor(id);
+        const minLevel = minLevelFor(id, meta);
+        const locked = !canAccess(minLevel);
+        if (locked) return null;
+        const info = { id, meta, minLevel, locked: false, unlock: unlockTextFor(minLevel), regionKey: region.key };
+        moduleInfo[id] = info;
+        return info;
+      })
+      .filter(Boolean);
+    if (!modules.length) return;
     const easiestLevel = modules
       .slice()
       .sort((a, b) => (RANKS[a.minLevel] || 1) - (RANKS[b.minLevel] || 1))[0]?.minLevel || 'Beginner';
@@ -1466,11 +1469,11 @@ VIEW_RENDERERS['kingdoms'] = async (mount) => {
       fantasy: region.fantasy || '',
       plain: region.plain || '',
       icon: region.icon || 'map',
-      index: idx,
+      index: regionMeta.length,
       modules,
-      open,
+      open: modules.length,
       total: modules.length,
-      allLocked: open === 0,
+      allLocked: false,
       easiestLevel,
       media: MAP_MEDIA[region.key] || '',
     });
@@ -2123,7 +2126,7 @@ VIEW_RENDERERS['kingdoms'] = async (mount) => {
           </div>
           <div class="da-map__modules-head">
             <h3 class="da-map__modules-title">Modules in this realm</h3>
-            <span class="da-map__mono">${region.open} open · ${region.lockedCount} locked</span>
+            <span class="da-map__mono">${region.open} module${region.open === 1 ? '' : 's'}</span>
           </div>
           <div class="da-map__modules">
             ${region.modules.map(moduleRowHtml).join('')}

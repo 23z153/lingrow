@@ -36,7 +36,10 @@ router.get('/', requireAuth, async (req, res) => {
 // GET /api/vocabulary/daily — Daily Refreshed Set with Varied Assessment Quizzes
 router.get('/daily', requireAuth, async (req, res) => {
   try {
-    const allWords = await VocabWord.find();
+    const filter = req.user && req.user.role === 'student'
+      ? { level: { $in: getUnlockedLevelsForLevel(req.user.level) } }
+      : {};
+    const allWords = await VocabWord.find(filter);
     if (!allWords.length) return res.json({ dailyWords: [], quizQuestions: [] });
 
     // Sample 6 random words for daily refresh
@@ -60,14 +63,17 @@ router.get('/daily', requireAuth, async (req, res) => {
 // POST /api/vocabulary/quiz — Generate varied quiz for specific list of word IDs (e.g., after reading flashcards)
 router.post('/quiz', requireAuth, async (req, res) => {
   try {
+    const levelFilter = req.user && req.user.role === 'student'
+      ? { level: { $in: getUnlockedLevelsForLevel(req.user.level) } }
+      : {};
     const { wordIds } = req.body;
     let words = [];
     if (Array.isArray(wordIds) && wordIds.length) {
-      words = await VocabWord.find({ _id: { $in: wordIds } });
+      words = await VocabWord.find({ _id: { $in: wordIds }, ...levelFilter });
     }
-    const allWords = await VocabWord.find();
+    const allWords = await VocabWord.find(levelFilter);
     if (!words.length) {
-      words = allWords.sort(() => 0.5 - Math.random()).slice(0, 5);
+      words = [...allWords].sort(() => 0.5 - Math.random()).slice(0, 5);
     }
 
     const quizQuestions = buildVocabQuiz(words, allWords, req.user._id);

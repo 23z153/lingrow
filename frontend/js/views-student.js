@@ -337,7 +337,7 @@ VIEW_RENDERERS['read-aloud'] = async (mount, opts = {}) => {
           <div class="da-readaloud-hero__copy">
             <p class="da-readaloud-eyebrow">Speak &middot; Speaking Volcano</p>
             <h1 class="da-readaloud-title" id="da-readaloud-title" tabindex="-1">Speaking Volcano</h1>
-            <p class="da-readaloud-sub">${esc(subtitle || 'Practise pronunciation and fluency with short English passages.')}</p>
+            <p class="da-readaloud-sub">${esc(subtitle || 'Practice pronunciation and fluency with short English passages.')}</p>
           </div>
           <span class="da-readaloud-hero__emblem" aria-hidden="true">${raIcon('mic', 28)}</span>
         </div>
@@ -8062,7 +8062,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         const resultsDiv = $('#grammar-results-10q');
         resultsDiv.innerHTML = PracticeUI.error({
           title: err.status === 409 ? 'This attempt was already submitted' : 'This attempt has expired',
-          body: 'Your answers were not submitted. Start a new attempt to keep practising.',
+          body: 'Your answers were not submitted. Start a new attempt to keep practicing.',
           retry: '<button type="button" class="ui-btn ui-btn--sm" id="grammar-new-attempt">Start a new attempt</button>',
         });
         $('#grammar-new-attempt').onclick = async () => {
@@ -8107,7 +8107,7 @@ function renderSituationalView(mount, scenarios) {
     ${PracticeUI.head({
       title: 'Everyday conversations',
       fantasy: 'Conversation Village',
-      subtitle: 'Practise the English you need on campus, at work and in daily life.',
+      subtitle: 'Practice the English you need on campus, at work and in daily life.',
       iconName: 'message-circle',
       backView: 'speak',
     })}
@@ -8228,7 +8228,7 @@ async function openSituationalScenario(scenarioId, mount, scenarios) {
 
         <section class="situ-section" aria-labelledby="situ-speak-title">
           <h3 class="situ-section__title" id="situ-speak-title">${lucide('mic', 18)} Say it aloud</h3>
-          <p class="situ-hint">Practise: “${esc(target.englishText)}”</p>
+          <p class="situ-hint">Practice: “${esc(target.englishText)}”</p>
           <div class="sim-voice-row">
             <div class="sim-ignis" id="situ-ignis" aria-hidden="true"></div>
             <div class="sim-mic-mount" id="situ-mic-mount"></div>

@@ -578,10 +578,20 @@ function renderShell(){
   const nav = $('#app-nav');
   if (!nav) return;
 
-  // Students get the five primary destinations; staff keep their role tools.
+  // Students get only primary destinations that have unlocked modules at their level; staff keep their role tools.
   const destinations = (window.LinGrowShell && window.LinGrowShell.NAV_DESTINATIONS) || [];
+  const destRegions = { practise: ['build', 'listen', 'prove'], speak: ['speak'], together: ['together'] };
+  const userLevel = role === 'student' ? getStudentLevel(S.user) : null;
+  const visibleDest = (d) => {
+    const keys = destRegions[d.id];
+    if (!keys || !window.LinGrowShell || !window.LinGrowShell.visibleModules) return true;
+    return keys.some((k) => {
+      const reg = (window.LinGrowShell.REGIONS || []).find((r) => r.key === k);
+      return reg && window.LinGrowShell.visibleModules(reg, userLevel).length > 0;
+    });
+  };
   const items = role === 'student'
-    ? destinations.map((d) => ({ id: d.id, label: d.label, lucideIcon: d.icon }))
+    ? destinations.filter(visibleDest).map((d) => ({ id: d.id, label: d.label, lucideIcon: d.icon }))
     : (NAV[role] || []).flatMap((g) => g.items.map((it) => ({ id: it.id, label: it.label, icon: it.icon })));
 
   nav.innerHTML = items.map((it) => `
@@ -641,10 +651,10 @@ function renderTopbar(){
 
   strip.innerHTML = `
     ${banner}
-    <div class="app-topstrip__brand">
+    <button type="button" class="app-topstrip__brand" id="strip-brand-btn" aria-label="Go to LinGrow AI home" title="Go to home">
       <span class="app-topstrip__mark" aria-hidden="true">${lucide('graduation-cap', 20)}</span>
       <span class="app-topstrip__name">LinGrow AI</span>
-    </div>
+    </button>
     <div class="app-topstrip__spacer"></div>
     <div class="app-topstrip__chips">${chips}</div>
     <button type="button" class="strip-icon-btn" id="sound-toggle-btn" aria-label="Toggle UI audio and chimes" title="Toggle sound">
@@ -655,6 +665,14 @@ function renderTopbar(){
     </button>
     <button type="button" class="strip-avatar" id="strip-avatar" aria-label="Open profile" title="${esc(S.user.name)}">${initials(S.user.name)}</button>
   `;
+
+  const brandBtn = $('#strip-brand-btn');
+  if (brandBtn) {
+    brandBtn.onclick = () => {
+      const home = S.user?.role === 'teacher' ? 't-dashboard' : S.user?.role === 'admin' ? 'a-users' : 'map';
+      setView(home);
+    };
+  }
 
   const soundBtn = $('#sound-toggle-btn');
   if (soundBtn) {

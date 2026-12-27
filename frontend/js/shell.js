@@ -1,6 +1,6 @@
 /* ==========================================================================
    LinGrow AI application shell (Phase 3)
-   - Primary destinations: Map, Practise, Speak, Together, Me
+   - Primary destinations: Map, Practice, Speak, Together, Me
    - Regions differ by icon, name and position only (no color accents)
    - Plain function first, fantasy name second
    - Locked modules stay visible with how to unlock them
@@ -39,7 +39,7 @@ const REGIONS = [
     name: 'Together',
     fantasy: 'The Gathering Arena',
     icon: 'users',
-    plain: 'Practise with classmates',
+    plain: 'Practice with classmates',
     modules: ['peer-gd', 'peer-1on1', 'debate'],
   },
   {
@@ -96,7 +96,7 @@ const MODULE_TEXT = {
 
 const NAV_DESTINATIONS = [
   { id: 'map', label: 'Map', icon: 'map' },
-  { id: 'practise', label: 'Practise', icon: 'leaf' },
+  { id: 'practise', label: 'Practice', icon: 'leaf' },
   { id: 'speak', label: 'Speak', icon: 'mic' },
   { id: 'together', label: 'Together', icon: 'swords' },
   { id: 'me', label: 'Me', icon: 'user' },
@@ -265,49 +265,59 @@ function openSheet({ title, body = '', actions = [] } = {}) {
   return { close, element: overlay };
 }
 
-function moduleCardHtml(id, userLevel) {
-  const meta = moduleMeta(id);
-  const nav = findNavItem(meta.route);
+function isModuleUnlocked(id, userLevel) {
+  const nav = findNavItem(SPECIAL_MODULES[id] ? SPECIAL_MODULES[id].route : id);
   const minLevel = moduleMinLevel(id, nav);
-  const locked = typeof canAccessLevel === 'function' ? !canAccessLevel(userLevel, minLevel) : false;
+  return typeof canAccessLevel === 'function' ? canAccessLevel(userLevel, minLevel) : true;
+}
+
+function visibleModules(region, userLevel) {
+  if (!region || !Array.isArray(region.modules)) return [];
+  return region.modules.filter((id) => isModuleUnlocked(id, userLevel));
+}
+
+function visibleRegions(userLevel) {
+  return REGIONS.filter((region) => visibleModules(region, userLevel).length > 0);
+}
+
+function moduleCardHtml(id, userLevel) {
+  if (!isModuleUnlocked(id, userLevel)) return '';
+  const meta = moduleMeta(id);
   const fantasy = meta.fantasy && meta.fantasy.toLowerCase() !== meta.plain.toLowerCase() ? meta.fantasy : '';
   return `
-    <button type="button" class="region-module ${locked ? 'is-locked' : ''}" data-module="${shellSafe(id)}" aria-label="${shellSafe(meta.plain)}${locked ? ' (locked)' : ''}">
+    <button type="button" class="region-module" data-module="${shellSafe(id)}" aria-label="${shellSafe(meta.plain)}">
       <span class="region-module__icon" aria-hidden="true">${shellIcon(meta.icon)}</span>
       <span class="region-module__body">
         <span class="region-module__name">${shellSafe(meta.plain)}</span>
         <span class="region-module__plain">${shellSafe([fantasy, meta.detail].filter(Boolean).join(' · '))}</span>
-        ${locked ? `<span class="region-module__lock">${shellSafe(unlockText(minLevel))}</span>` : ''}
       </span>
-      <span class="region-module__state ${locked ? 'is-locked' : ''}" aria-hidden="true">
-        ${locked ? `${shellIcon('lock', 16)} Locked` : `${shellIcon('chevron-right', 16)} Open`}
+      <span class="region-module__state" aria-hidden="true">
+        ${shellIcon('chevron-right', 16)} Open
       </span>
     </button>`;
 }
 
 function regionOpenCount(region, userLevel) {
-  const open = region.modules.filter((id) => {
-    const nav = findNavItem(SPECIAL_MODULES[id] ? SPECIAL_MODULES[id].route : id);
-    return typeof canAccessLevel === 'function' ? canAccessLevel(userLevel, moduleMinLevel(id, nav)) : true;
-  }).length;
-  return { open, total: region.modules.length };
+  const open = visibleModules(region, userLevel).length;
+  return { open, total: open };
 }
 
 function regionSectionHtml(regionKey, userLevel) {
   const region = REGIONS.find((r) => r.key === regionKey);
   if (!region) return '';
-  const { open, total } = regionOpenCount(region, userLevel);
+  const modules = visibleModules(region, userLevel);
+  if (!modules.length) return '';
   return `
     <section class="region-block" aria-labelledby="region-title-${region.key}">
       <div class="region-block__head">
         <span class="region-block__icon" aria-hidden="true">${shellIcon(region.icon, 24)}</span>
         <div class="region-block__titles">
           <h2 class="region-block__title" id="region-title-${region.key}">${shellSafe(region.name)}</h2>
-          <p class="region-block__plain">${shellSafe(region.plain)} · ${open} of ${total} modules open</p>
+          <p class="region-block__plain">${shellSafe(region.plain)} · ${modules.length} module${modules.length === 1 ? '' : 's'} available</p>
         </div>
       </div>
       <div class="region-modules">
-        ${region.modules.map((id) => moduleCardHtml(id, userLevel)).join('')}
+        ${modules.map((id) => moduleCardHtml(id, userLevel)).join('')}
       </div>
     </section>`;
 }
@@ -351,7 +361,7 @@ function renderRegionHub(mount, regionKeys, title, subtitle, backTo) {
 /* ------------------------------ destinations ------------------------------ */
 
 VIEW_RENDERERS['practise'] = async (mount) => {
-  renderRegionHub(mount, ['build', 'listen', 'prove'], 'Practise', 'Build skills, listen and read, and prove what you know.');
+  renderRegionHub(mount, ['build', 'listen', 'prove'], 'Practice', 'Build skills, listen and read, and prove what you know.');
 };
 
 VIEW_RENDERERS['speak'] = async (mount) => {
@@ -359,7 +369,7 @@ VIEW_RENDERERS['speak'] = async (mount) => {
 };
 
 VIEW_RENDERERS['together'] = async (mount) => {
-  renderRegionHub(mount, ['together'], 'Together', 'Practise with classmates.');
+  renderRegionHub(mount, ['together'], 'Together', 'Practice with classmates.');
 };
 
 VIEW_RENDERERS['me'] = async (mount) => {
@@ -425,6 +435,9 @@ window.LinGrowShell = {
   moduleMeta,
   openModule,
   openSheet,
+  isModuleUnlocked,
+  visibleModules,
+  visibleRegions,
   regionOpenCount,
   tierTitleFor,
   unlockText,

@@ -17,6 +17,7 @@ const VideoSource = require('../src/models/discover/VideoSource');
 const YouTubeProvider = require('../src/services/discover/providers/YouTubeProvider');
 const { getProvider } = require('../src/services/discover/providers/ProviderRegistry');
 const { runTrustedChannelDiscoveryCycle } = require('../src/services/discover/ingestionPipeline');
+const { _resetDiscoverConfigCache } = require('../src/services/discover/discoverConfig');
 
 const app = createApp();
 let seq = 1000;
@@ -118,6 +119,20 @@ describe('YouTubeProvider multi-page uploads discovery', () => {
 });
 
 describe('trusted discovery checkpoint + quota gates', () => {
+  const savedEnv = {};
+  beforeAll(() => {
+    for (const k of ['YOUTUBE_API_KEY', 'DISCOVER_YOUTUBE_DATA_API_ENABLED']) savedEnv[k] = process.env[k];
+    process.env.YOUTUBE_API_KEY = 'test-key-do-not-leak';
+    process.env.DISCOVER_YOUTUBE_DATA_API_ENABLED = 'true';
+    _resetDiscoverConfigCache();
+  });
+  afterAll(() => {
+    for (const k of Object.keys(savedEnv)) {
+      if (savedEnv[k] === undefined) delete process.env[k]; else process.env[k] = savedEnv[k];
+    }
+    _resetDiscoverConfigCache();
+  });
+
   function cand(channelId, externalId) {
     return {
       sourceType: 'youtube', externalId, topicSlug: 'english',

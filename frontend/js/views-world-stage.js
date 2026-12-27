@@ -1130,7 +1130,7 @@
           <h2 class="ws-section-title" id="ws-strengths-title">What worked</h2>
           ${strengths.length
             ? `<ul class="ws-list">${strengths.slice(0, 4).map((s) => `<li>${icon('check', 16)} <span>${safe(s)}</span></li>`).join('')}</ul>`
-            : `<p class="ws-muted">Keep speaking: your strengths appear here as you practise.</p>`}
+            : `<p class="ws-muted">Keep speaking: your strengths appear here as you practice.</p>`}
         </section>
 
         ${reportSection('Scores by category', '8 dimensions, 95 points total (8 weighted categories)', dimensionRows(dims), true)}
@@ -1167,7 +1167,7 @@
         ${reportSection('Progress and exercises', 'Where you are heading', `
           <p><b>History:</b> ${safe(ev.pastComparison?.comment || 'First presentation recorded.')}</p>
           <div class="ws-label">Recommended drills</div>
-          <ul class="ws-list">${(ev.suggestedExercises || ['Practise vocal pausing drills.']).map((ex) => `<li>${icon('target', 16)} <span>${safe(ex)}</span></li>`).join('')}</ul>`)}
+          <ul class="ws-list">${(ev.suggestedExercises || ['Practice vocal pausing drills.']).map((ex) => `<li>${icon('target', 16)} <span>${safe(ex)}</span></li>`).join('')}</ul>`)}
 
         ${reportSection('Full transcript', `${(session.fullTranscript || '').split(/\s+/).filter(Boolean).length} words`, `
           <div class="ws-transcript ws-transcript--static">${safe(session.fullTranscript || 'No speech recorded.')}</div>

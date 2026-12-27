@@ -219,6 +219,22 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   align-items: center;
   gap: 9px;
   min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 4px 8px 4px 4px;
+  margin-left: -4px;
+  border-radius: 10px;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: background 140ms ease;
+}
+.app-topstrip__brand:hover {
+  background: var(--color-surface-2, rgba(255, 255, 255, 0.06));
+}
+.app-topstrip__brand:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 .app-topstrip__mark {
   width: 32px; height: 32px;
