@@ -31,6 +31,7 @@ router.post('/rooms', requireAuth, async (req, res) => {
 router.get('/rooms', requireAuth, async (req, res) => {
   try {
     const rooms = await GDRoom.find()
+      .select('-reports -transcripts')
       .populate('teacher', 'name')
       .populate('participants', 'name email')
       .sort({ createdAt: -1 })
@@ -42,9 +43,54 @@ router.get('/rooms', requireAuth, async (req, res) => {
   }
 });
 
-// GET /api/gd/rooms/:id — Get specific GD room status & participants
+// GET /api/gd/rooms/:id — Full room on initial load, or lightweight delta poll when ?sinceCount=N is passed
 router.get('/rooms/:id', requireAuth, async (req, res) => {
   try {
+    const hasSince = req.query.sinceCount !== undefined && req.query.sinceCount !== '';
+    const sinceCount = hasSince ? Math.max(0, parseInt(req.query.sinceCount, 10) || 0) : null;
+
+    if (sinceCount !== null) {
+      const lite = await GDRoom.findById(req.params.id)
+        .select('status activeSpeaker transcripts participants')
+        .lean();
+      if (!lite) return res.status(404).json({ error: 'GD Room not found' });
+
+      const transcripts = Array.isArray(lite.transcripts) ? lite.transcripts : [];
+      if (lite.status === 'COMPLETED') {
+        return res.json({
+          _id: lite._id,
+          status: 'COMPLETED',
+          activeSpeaker: null,
+          participantCount: Array.isArray(lite.participants) ? lite.participants.length : 0,
+          unchanged: false,
+          newTranscripts: transcripts.slice(sinceCount),
+          totalCount: transcripts.length,
+        });
+      }
+
+      if (transcripts.length === sinceCount) {
+        return res.json({
+          _id: lite._id,
+          status: lite.status,
+          activeSpeaker: lite.activeSpeaker || null,
+          participantCount: Array.isArray(lite.participants) ? lite.participants.length : 0,
+          unchanged: true,
+          newTranscripts: [],
+          totalCount: transcripts.length,
+        });
+      }
+
+      return res.json({
+        _id: lite._id,
+        status: lite.status,
+        activeSpeaker: lite.activeSpeaker || null,
+        participantCount: Array.isArray(lite.participants) ? lite.participants.length : 0,
+        unchanged: false,
+        newTranscripts: transcripts.slice(sinceCount),
+        totalCount: transcripts.length,
+      });
+    }
+
     const room = await GDRoom.findById(req.params.id)
       .populate('teacher', 'name email')
       .populate('participants', 'name email')
@@ -71,11 +117,19 @@ router.post('/rooms/:id/join', requireAuth, async (req, res) => {
     const isAlreadyIn = room.participants.some((p) => p._id.toString() === userId);
 
     if (!isAlreadyIn) {
-      if (room.participants.length >= room.maxStudents) {
+      const joined = await GDRoom.findOneAndUpdate(
+        {
+          _id: room._id,
+          status: { $ne: 'COMPLETED' },
+          participants: { $ne: req.user._id },
+          $expr: { $lt: [{ $size: '$participants' }, '$maxStudents'] },
+        },
+        { $addToSet: { participants: req.user._id } },
+        { returnDocument: 'after' }
+      );
+      if (!joined) {
         return res.status(400).json({ error: `Room lobby is full (${room.maxStudents} / ${room.maxStudents} students).` });
       }
-      room.participants.push(req.user._id);
-      await room.save();
     }
 
     const updated = await GDRoom.findById(room._id)
@@ -118,7 +172,60 @@ router.post('/rooms/:id/start', requireAuth, async (req, res) => {
   }
 });
 
-// POST /api/gd/rooms/:id/speech — Student records a speech contribution in the GD
+// POST /api/gd/rooms/:id/floor — Soft speaking floor indicator ("X is speaking…", auto-expires in 30s)
+const FLOOR_TTL_MS = 30 * 1000;
+
+router.post('/rooms/:id/floor', requireAuth, async (req, res) => {
+  try {
+    const active = Boolean(req.body && req.body.active);
+    const now = new Date();
+    let updated = null;
+
+    if (active) {
+      updated = await GDRoom.findByIdAndUpdate(
+        req.params.id,
+        {
+          $set: {
+            activeSpeaker: {
+              student: req.user._id,
+              studentName: req.user.name || 'Student',
+              startedAt: now,
+            },
+          },
+        },
+        { returnDocument: 'after', select: 'activeSpeaker status' }
+      );
+    } else {
+      const staleBefore = new Date(now.getTime() - FLOOR_TTL_MS);
+      updated = await GDRoom.findOneAndUpdate(
+        {
+          _id: req.params.id,
+          $or: [
+            { 'activeSpeaker.student': req.user._id },
+            { 'activeSpeaker.startedAt': { $lt: staleBefore } },
+            { 'activeSpeaker.student': null },
+          ],
+        },
+        {
+          $set: {
+            activeSpeaker: { student: null, studentName: '', startedAt: null },
+          },
+        },
+        { returnDocument: 'after', select: 'activeSpeaker status' }
+      );
+      if (!updated) {
+        updated = await GDRoom.findById(req.params.id).select('activeSpeaker status');
+      }
+    }
+
+    if (!updated) return res.status(404).json({ error: 'GD Room not found' });
+    res.json({ activeSpeaker: updated.activeSpeaker || null });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/gd/rooms/:id/speech — Atomically append a speech contribution (prevents VersionError races)
 router.post('/rooms/:id/speech', requireAuth, async (req, res) => {
   try {
     const { text } = req.body;
@@ -126,26 +233,40 @@ router.post('/rooms/:id/speech', requireAuth, async (req, res) => {
       return res.status(400).json({ error: 'Speech text is required' });
     }
 
-    const room = await GDRoom.findById(req.params.id);
-    if (!room) return res.status(404).json({ error: 'GD Room not found' });
-
-    room.transcripts.push({
+    const entry = {
       student: req.user._id,
       studentName: req.user.name || 'Student',
       text: text.trim(),
-      timestamp: new Date()
-    });
+      timestamp: new Date(),
+    };
 
-    await room.save();
-    res.json({ success: true, transcripts: room.transcripts });
+    const updated = await GDRoom.findByIdAndUpdate(
+      req.params.id,
+      { $push: { transcripts: entry } },
+      { returnDocument: 'after', select: 'transcripts activeSpeaker' }
+    );
+    if (!updated) return res.status(404).json({ error: 'GD Room not found' });
+
+    // Clear soft floor indicator if this student was holding it
+    if (updated.activeSpeaker && String(updated.activeSpeaker.student || '') === String(req.user._id)) {
+      await GDRoom.findOneAndUpdate(
+        { _id: req.params.id, 'activeSpeaker.student': req.user._id },
+        { $set: { activeSpeaker: { student: null, studentName: '', startedAt: null } } }
+      ).catch(() => {});
+    }
+
+    res.json({ success: true, transcripts: updated.transcripts });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
 });
 
-// POST /api/gd/rooms/:id/end — End GD session & trigger local AI report evaluation
+// POST /api/gd/rooms/:id/end — End GD session & trigger local AI report evaluation (teacher/admin only)
 router.post('/rooms/:id/end', requireAuth, async (req, res) => {
   try {
+    if (req.user.role !== 'teacher' && req.user.role !== 'admin') {
+      return res.status(403).json({ error: 'Only the host teacher or an admin can end this GD session.' });
+    }
     const room = await GDRoom.findById(req.params.id).populate('participants', 'name email');
     if (!room) return res.status(404).json({ error: 'GD Room not found' });
 

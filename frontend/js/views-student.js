@@ -1971,11 +1971,29 @@ VIEW_RENDERERS['peer'] = async (mount) => {
   let activeSession = null;
   let activeGdRoom = null;
   let pollInterval = null;
+  let peerQueueNudgeTimer = null;
+  let gdCountdownTimer = null;
   let currentPeerTab = 'gd'; // 'gd' | '1-on-1'
   let currentGdFilter = 'active'; // 'active' | 'completed'
 
+  function clearPeerTimers() {
+    if (pollInterval) {
+      clearInterval(pollInterval);
+      clearTimeout(pollInterval);
+      pollInterval = null;
+    }
+    if (peerQueueNudgeTimer) {
+      clearTimeout(peerQueueNudgeTimer);
+      peerQueueNudgeTimer = null;
+    }
+    if (gdCountdownTimer) {
+      clearInterval(gdCountdownTimer);
+      gdCountdownTimer = null;
+    }
+  }
+
   async function renderPeerMain() {
-    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    clearPeerTimers();
 
     const [sessionsRes, gdRoomsRes] = await Promise.all([
       Api.myPeerSessions().catch(() => []),
@@ -1991,156 +2009,134 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 
     function renderGdRoomCard(r) {
       const currentCount = r.participants?.length || 0;
-      const isFull = currentCount >= r.maxStudents;
+      const maxCount = Math.max(1, Number(r.maxStudents) || 1);
+      const seatPct = Math.min(100, Math.round((currentCount / maxCount) * 100));
+      const isFull = currentCount >= maxCount;
       const userJoined = (r.participants || []).some((p) => (p._id || p) === (S.user?._id || S.user?.id));
-      let statusPill = `<span class="pill amber">⌛ Lobby Open</span>`;
-      if (r.status === 'IN_PROGRESS') statusPill = `<span class="pill sprout">🔴 Live In-Progress</span>`;
-      else if (r.status === 'COMPLETED') statusPill = `<span class="pill voice">✓ Completed</span>`;
+      const hostName = r.teacher?.name || 'Teacher';
+      const targetMin = r.targetDurationMinutes || 5;
+
+      let statusCls = 'is-lobby';
+      let statusLabel = 'Lobby open';
+      let fillCls = isFull ? 'is-full' : '';
+      if (r.status === 'IN_PROGRESS') {
+        statusCls = 'is-live';
+        statusLabel = 'Live now';
+        fillCls = 'is-live';
+      } else if (r.status === 'COMPLETED') {
+        statusCls = 'is-done';
+        statusLabel = 'Completed';
+        fillCls = '';
+      }
+
+      const actionHtml = r.status === 'COMPLETED'
+        ? `<button type="button" class="peer-action-btn is-report" data-gd-report="${r._id}">View report</button>`
+        : userJoined
+          ? `<button type="button" class="peer-action-btn is-enter btn-action" data-gd-enter="${r._id}">Enter room</button>`
+          : `<button type="button" class="peer-action-btn" data-gd-join="${r._id}" ${isFull ? 'disabled' : ''}>${isFull ? 'Room full' : 'Join lobby'}</button>`;
 
       return `
-        <div class="card card-2" style="background:var(--color-surface);border:1px solid var(--color-border);padding:18px">
-          <div class="row gap-sm" style="margin-bottom:8px">
-            <span class="pill voice">Max: ${r.maxStudents} Students</span>
-            ${statusPill}
+        <article class="peer-room-row">
+          <div>
+            <div class="peer-room-status ${statusCls}"><span class="peer-status-dot" aria-hidden="true"></span>${statusLabel}</div>
+            <h3 class="peer-room-topic">${esc(r.topic)}</h3>
+            <div class="peer-room-meta">Hosted by ${esc(hostName)}, ${targetMin} min target</div>
           </div>
-          <h3 style="font-size:18px;margin-bottom:6px;color:var(--color-text);line-height:1.35">${esc(r.topic)}</h3>
-          <div style="font-size:13px;color:var(--color-text-muted);margin-bottom:12px">
-            Host: <b>${esc(r.teacher?.name || 'Teacher')}</b> &middot; Target: ${r.targetDurationMinutes || 5} Mins
+          <div class="peer-seats" aria-label="${currentCount} of ${maxCount} seats filled">
+            <div class="peer-seats-label">${currentCount} of ${maxCount} seats</div>
+            <div class="peer-seats-track"><div class="peer-seats-fill ${fillCls}" style="width:${seatPct}%"></div></div>
           </div>
-          <div class="row gap-sm" style="align-items:center">
-            <div style="font-size:13.5px;font-weight:700;color:var(--color-text)">👥 ${currentCount} / ${r.maxStudents} Joined</div>
-            <div class="spacer"></div>
-            ${r.status === 'COMPLETED' ? `
-              <button class="btn btn-ghost btn-sm" data-gd-report="${r._id}">📊 View AI Report</button>
-            ` : userJoined ? `
-              <button class="btn btn-primary btn-sm btn-action" data-gd-enter="${r._id}" style="background:var(--color-success);color:var(--color-on-bright);font-weight:700">➡️ Enter Room</button>
-            ` : `
-              <button class="btn btn-primary btn-sm" data-gd-join="${r._id}" ${isFull ? 'disabled' : ''} style="font-weight:700">
-                ${isFull ? 'Room Full' : '🚪 Join Lobby'}
-              </button>
-            `}
-          </div>
-        </div>
+          <div>${actionHtml}</div>
+        </article>
       `;
     }
 
     mount.innerHTML = `
-      <div class="row" style="margin-bottom:18px;align-items:center;flex-wrap:wrap;gap:12px">
-        <div>
-          <div class="section-title" style="margin-bottom:2px">${ICONS.users} Peer Practice Hub</div>
-          <div style="font-size:14px;color:var(--color-text-muted)">Join teacher-led Group Discussion (GD) lobbies or matched 1-on-1 voice calls.</div>
-        </div>
-        <div class="spacer"></div>
-        <!-- Segmented Tab Toggle Button -->
-        <div class="role-tabs" style="max-width:440px;margin-bottom:0;background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:99px;padding:4px;display:inline-flex;gap:4px">
-          <button class="role-tab ${currentPeerTab === 'gd' ? 'active' : ''}" id="peer-tab-gd" type="button" style="border:none;outline:none;border-radius:99px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s ease">
-            👥 Group Discussions (${gdRooms.length})
-          </button>
-          <button class="role-tab ${currentPeerTab === '1-on-1' ? 'active' : ''}" id="peer-tab-1on1" type="button" style="border:none;outline:none;border-radius:99px;padding:9px 18px;font-size:13px;font-weight:700;cursor:pointer;transition:all 0.2s ease">
-            🎯 1-on-1 Practice
-          </button>
-        </div>
-      </div>
+      <div class="peer-shell">
+        <header class="peer-topbar">
+          <div>
+            <h2 class="peer-title">Peer Practice</h2>
+            <div class="peer-subtitle">Teacher-led group discussions and voice-masked 1-on-1 speaking pairs</div>
+          </div>
+          <div class="peer-segmented" role="tablist" aria-label="Peer practice mode">
+            <button class="peer-seg-btn ${currentPeerTab === 'gd' ? 'active' : ''}" id="peer-tab-gd" type="button" role="tab" aria-selected="${currentPeerTab === 'gd'}">Group rooms (${gdRooms.length})</button>
+            <button class="peer-seg-btn ${currentPeerTab === '1-on-1' ? 'active' : ''}" id="peer-tab-1on1" type="button" role="tab" aria-selected="${currentPeerTab === '1-on-1'}">1-on-1 duels</button>
+          </div>
+        </header>
 
-      <!-- Teacher-Led GD Rooms Section -->
-      <div id="peer-gd-section" style="${currentPeerTab === 'gd' ? '' : 'display:none;'}">
-        <div class="card card-2" style="margin-bottom:24px;border:1px solid var(--color-border);background:var(--color-surface);padding:22px">
-          <div class="row gap-sm" style="margin-bottom:14px;align-items:center;flex-wrap:wrap">
-            <div>
-              <div style="font-size:17px;font-weight:700;color:var(--color-text)">👥 Teacher-Led Group Discussion (GD) Rooms</div>
-              <div style="font-size:13.5px;color:var(--color-text-muted);margin-top:2px">
-                Join live or open GD lobbies, or review AI evaluation reports from completed sessions.
-              </div>
+        <section id="peer-gd-section" style="${currentPeerTab === 'gd' ? '' : 'display:none;'}">
+          <div class="peer-filter-bar">
+            <div class="peer-tabs" role="tablist" aria-label="Group discussion status">
+              <button class="peer-tab-btn ${currentGdFilter === 'active' ? 'active' : ''}" id="gd-filter-active" type="button" role="tab" aria-selected="${currentGdFilter === 'active'}">Active (${activeGdRooms.length})</button>
+              <button class="peer-tab-btn ${currentGdFilter === 'completed' ? 'active' : ''}" id="gd-filter-completed" type="button" role="tab" aria-selected="${currentGdFilter === 'completed'}">Completed (${completedGdRooms.length})</button>
             </div>
-            <div class="spacer"></div>
-            <div class="role-tabs" role="tablist" aria-label="GD Status Filter" style="margin-bottom:0;background:var(--color-surface-2);border:1px solid var(--color-border);border-radius:99px;padding:3px;display:inline-flex;gap:3px">
-              <button class="role-tab ${currentGdFilter === 'active' ? 'active' : ''}" id="gd-filter-active" type="button" style="border:none;outline:none;border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer">
-                Active (${activeGdRooms.length})
-              </button>
-              <button class="role-tab ${currentGdFilter === 'completed' ? 'active' : ''}" id="gd-filter-completed" type="button" style="border:none;outline:none;border-radius:99px;padding:6px 14px;font-size:12.5px;font-weight:700;cursor:pointer">
-                Completed (${completedGdRooms.length})
-              </button>
-            </div>
-            <button class="btn btn-ghost btn-sm" id="refresh-gd-rooms-btn">🔄 Refresh</button>
+            <button class="peer-ghost-btn" id="refresh-gd-rooms-btn" type="button">Refresh</button>
           </div>
 
           <div id="gd-active-pane" style="${currentGdFilter === 'active' ? '' : 'display:none;'}">
             ${activeGdRooms.length ? `
-              <div class="grid grid-2 gap-md" id="gd-active-rooms-container" style="margin-top:10px">
+              <div class="peer-room-list" id="gd-active-rooms-container">
                 ${activeGdRooms.map(renderGdRoomCard).join('')}
               </div>
-            ` : `<div class="empty-state" style="padding:28px 16px;text-align:center">No active or open GD rooms right now. Ask your teacher to open a lobby, or check the Completed tab for past reports.</div>`}
+            ` : `<div class="peer-empty">No open or live discussion rooms right now. Ask your teacher to start a session, or switch to Completed for past reports.</div>`}
           </div>
 
           <div id="gd-completed-pane" style="${currentGdFilter === 'completed' ? '' : 'display:none;'}">
             ${completedGdRooms.length ? `
-              <div class="grid grid-2 gap-md" id="gd-completed-rooms-container" style="margin-top:10px">
+              <div class="peer-room-list" id="gd-completed-rooms-container">
                 ${completedGdRooms.map(renderGdRoomCard).join('')}
               </div>
-            ` : `<div class="empty-state" style="padding:28px 16px;text-align:center">No completed GD rooms yet.</div>`}
+            ` : `<div class="peer-empty">No completed group discussions yet. Past room reports appear here once a session ends.</div>`}
           </div>
-        </div>
-      </div>
+        </section>
 
-      <!-- 1-on-1 Peer Match Section -->
-      <div id="peer-1on1-section" style="${currentPeerTab === '1-on-1' ? '' : 'display:none;'}">
-        <div class="row" style="margin-bottom:14px;align-items:center">
-          <div>
-            <div style="font-size:17px;font-weight:700;color:var(--color-text)">🎯 1-on-1 Voice-Anonymized Practice</div>
-            <div style="font-size:13.5px;color:var(--color-text-muted);margin-top:2px">
-              Practice spontaneous conversational English with an anonymized classmate.
-            </div>
-          </div>
-          <div class="spacer"></div>
-          <span class="pill voice" style="font-size:12.5px">${ICONS.mic} Voice Anonymization Active</span>
-        </div>
-
-        <div class="grid grid-2 gap-md" id="peer-1on1-grid" style="margin-bottom:20px">
-          <div class="card" id="peer-match-card" style="background:var(--color-surface);border:1px solid var(--color-border);padding:22px">
-            <div class="section-title" style="margin-bottom:10px">${ICONS.target} Enter 1-on-1 Practice Duel</div>
-            <div class="col gap-xs" style="margin-bottom:14px">
-              <label class="field-label" style="font-size:13px;font-weight:600;color:var(--color-text)">Duel Topic</label>
-              <select id="peer-topic-select" class="input-field" style="background:var(--color-surface-2);color:var(--color-text);padding:10px 12px;border-radius:8px;border:1px solid var(--color-border);font-size:14px" aria-label="Peer practice topic">
-                <option value="Everyday Life &amp; Personal Hobbies">Everyday Life &amp; Personal Hobbies</option>
-                <option value="Campus Life &amp; Student Activities">Campus Life &amp; Student Activities</option>
-                <option value="Placement Interview Practice">Placement Interview Mock Q&amp;A</option>
-                <option value="General Free Speech">General Free Conversation</option>
-              </select>
-            </div>
-            <div class="col gap-xs">
-              <button class="btn btn-primary" id="start-peer-btn" style="width:100%;font-weight:700">
-                ${ICONS.users} Match With Online Classmate
-              </button>
-              <button class="btn btn-outline" id="start-peer-ai-btn" style="width:100%;font-weight:700">
-                🐉 Instant Duel vs Anonymized AI Partner
-              </button>
-            </div>
-          </div>
-
-          <div class="card" style="background:var(--color-surface);border:1px solid var(--color-border);padding:22px">
-            <div class="section-title" style="margin-bottom:10px">${ICONS.activity} Your Recent Peer Duels</div>
-            ${sessions && sessions.length ? `
-              <div class="col gap-xs" style="max-height:240px;overflow-y:auto">
-                ${sessions.map(s => `
-                  <div class="row gap-sm" style="padding:10px 0;border-bottom:1px solid var(--color-border);align-items:center">
-                    <div style="min-width:0;flex:1">
-                      <div style="font-weight:700;font-size:14px;color:var(--color-text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.topic || 'Peer Practice Duel')}</div>
-                      <div style="font-size:12px;color:var(--color-text-muted)">
-                        ${s.mode === 'ai_sparring' ? 'AI Partner' : 'Classmate'} &middot; ${(s.turns || []).length} turns &middot; ${s.durationSeconds || 0}s${s.myXpEarned ? ` &middot; +${s.myXpEarned} XP` : ''}
-                      </div>
-                    </div>
-                    ${s.evaluation && s.evaluation.overall != null
-                      ? `<span class="pill sprout" style="font-size:11.5px;font-weight:700">${s.evaluation.overall}%</span>`
-                      : `<span class="pill voice" style="font-size:11px">${esc(s.status || 'completed')}</span>`
-                    }
-                  </div>
-                `).join('')}
+        <section id="peer-1on1-section" style="${currentPeerTab === '1-on-1' ? '' : 'display:none;'}">
+          <div class="peer-duel-grid" id="peer-1on1-grid" style="margin-bottom:20px">
+            <div class="peer-duel-panel" id="peer-match-card">
+              <div>
+                <h3 class="peer-panel-heading">Start a 1-on-1 speaking duel</h3>
+                <p class="peer-panel-note">Practice spontaneous conversation with voice masking turned on automatically.</p>
               </div>
-            ` : `<div class="empty-state" style="padding:24px 12px;text-align:center">No peer duels yet. Match a classmate or launch an AI Duel to begin!</div>`}
-          </div>
-        </div>
+              <div>
+                <label class="peer-field-label" for="peer-topic-select">Topic</label>
+                <select id="peer-topic-select" class="peer-select" aria-label="Peer practice topic">
+                  <option value="Everyday Life &amp; Personal Hobbies">Everyday life and hobbies</option>
+                  <option value="Campus Life &amp; Student Activities">Campus life and activities</option>
+                  <option value="Placement Interview Practice">Placement interview mock Q&amp;A</option>
+                  <option value="General Free Speech">Open conversation</option>
+                </select>
+              </div>
+              <div class="peer-btn-row">
+                <button class="peer-action-btn" id="start-peer-btn" type="button">Match with classmate</button>
+                <button class="peer-secondary-btn" id="start-peer-ai-btn" type="button">Duel AI partner</button>
+              </div>
+            </div>
 
-        <div id="peer-room-area"></div>
+            <aside class="peer-history-rail" aria-label="Recent peer duels">
+              <h3 class="peer-panel-heading" style="font-size:15px">Recent duels</h3>
+              ${sessions && sessions.length ? `
+                <div class="peer-history-list">
+                  ${sessions.map(s => `
+                    <div class="peer-history-row">
+                      <div style="min-width:0;flex:1">
+                        <div class="peer-history-topic">${esc(s.topic || 'Peer Practice Duel')}</div>
+                        <div class="peer-history-meta">
+                          ${s.mode === 'ai_sparring' ? 'AI partner' : 'Classmate'}, ${(s.turns || []).length} turns, ${s.durationSeconds || 0}s${s.myXpEarned ? `, +${s.myXpEarned} XP` : ''}
+                        </div>
+                      </div>
+                      ${s.evaluation && s.evaluation.overall != null
+                        ? `<span class="peer-history-score">${s.evaluation.overall}%</span>`
+                        : `<span class="peer-history-status">${esc(s.status || 'completed')}</span>`
+                      }
+                    </div>
+                  `).join('')}
+                </div>
+              ` : `<div class="peer-empty" style="padding:12px 0">No duels yet. Match with a classmate or start an AI session to begin.</div>`}
+            </aside>
+          </div>
+
+          <div id="peer-room-area"></div>
+        </section>
       </div>
     `;
 
@@ -2152,17 +2148,12 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 
     function switchTab(target) {
       currentPeerTab = target;
-      if (target === 'gd') {
-        tabGd?.classList.add('active');
-        tab1on1?.classList.remove('active');
-        if (gdSection) gdSection.style.display = 'block';
-        if (on1Section) on1Section.style.display = 'none';
-      } else {
-        tab1on1?.classList.add('active');
-        tabGd?.classList.remove('active');
-        if (gdSection) gdSection.style.display = 'none';
-        if (on1Section) on1Section.style.display = 'block';
-      }
+      tabGd?.classList.toggle('active', target === 'gd');
+      tabGd?.setAttribute('aria-selected', String(target === 'gd'));
+      tab1on1?.classList.toggle('active', target === '1-on-1');
+      tab1on1?.setAttribute('aria-selected', String(target === '1-on-1'));
+      if (gdSection) gdSection.style.display = target === 'gd' ? 'block' : 'none';
+      if (on1Section) on1Section.style.display = target === '1-on-1' ? 'block' : 'none';
     }
 
     if (tabGd) tabGd.onclick = () => switchTab('gd');
@@ -2177,7 +2168,9 @@ VIEW_RENDERERS['peer'] = async (mount) => {
     function switchGdFilter(filter) {
       currentGdFilter = filter;
       gdFilterActive?.classList.toggle('active', filter === 'active');
+      gdFilterActive?.setAttribute('aria-selected', String(filter === 'active'));
       gdFilterCompleted?.classList.toggle('active', filter === 'completed');
+      gdFilterCompleted?.setAttribute('aria-selected', String(filter === 'completed'));
       if (gdActivePane) gdActivePane.style.display = filter === 'active' ? 'block' : 'none';
       if (gdCompletedPane) gdCompletedPane.style.display = filter === 'completed' ? 'block' : 'none';
     }
@@ -2239,24 +2232,32 @@ VIEW_RENDERERS['peer'] = async (mount) => {
         startBtn.disabled = true;
         if (startAiBtn) startAiBtn.disabled = true;
         matchCard.innerHTML = `
-          <div class="col gap-sm" style="text-align:center;padding:18px 0;align-items:center">
-            <div class="badge-ic" style="font-size:32px;animation:pulse 1.5s infinite">${ICONS.users}</div>
-            <h3 style="font-size:18px">Waiting for an online classmate…</h3>
-            <div style="font-size:13.5px;color:var(--cream-dim)">Topic: <b>${esc(topic)}</b></div>
-            <div style="font-size:12.5px;color:var(--purple);margin-top:4px">&#x1F9E0; Voice Anonymization Active · Checking queue every 1.5s</div>
-            <div class="row gap-xs" style="margin-top:12px;flex-wrap:wrap;justify-content:center">
-              <button class="btn btn-primary btn-sm" id="switch-peer-ai-btn">🐉 Duel AI Partner Instead</button>
-              <button class="btn btn-ghost btn-sm" id="cancel-queue-btn">Cancel Queue</button>
+          <div class="peer-waiting">
+            <h3 class="peer-waiting-title">Searching for an online classmate…</h3>
+            <div class="peer-waiting-sub">Topic: ${esc(topic)}. Voice masking turns on once paired.</div>
+            <div id="peer-queue-nudge" class="peer-queue-nudge" style="display:none" role="status" aria-live="polite">
+              Still waiting after 15s — no classmates in queue yet. You can keep waiting or jump straight into an AI sparring duel.
+            </div>
+            <div class="peer-btn-row" style="margin-top:8px">
+              <button class="peer-action-btn" id="switch-peer-ai-btn" type="button">Duel AI partner instead</button>
+              <button class="peer-secondary-btn" id="cancel-queue-btn" type="button">Cancel</button>
             </div>
           </div>
         `;
+        if (peerQueueNudgeTimer) { clearTimeout(peerQueueNudgeTimer); peerQueueNudgeTimer = null; }
+        peerQueueNudgeTimer = setTimeout(() => {
+          const nudge = document.getElementById('peer-queue-nudge');
+          if (nudge && document.getElementById('cancel-queue-btn')) {
+            nudge.style.display = 'block';
+          }
+        }, 15000);
         $('#cancel-queue-btn').onclick = async () => {
-          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+          clearPeerTimers();
           try { await Api.leavePeerQueue(); } catch (e) {}
           renderPeerMain();
         };
         $('#switch-peer-ai-btn').onclick = async () => {
-          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+          clearPeerTimers();
           try {
             const aiRes = await Api.switchPeerQueueToAi(topic);
             if (aiRes.session) openPeerRoom(aiRes.session, topic);
@@ -2269,19 +2270,18 @@ VIEW_RENDERERS['peer'] = async (mount) => {
         try {
           const res = await Api.joinPeerQueue(topic, 'human');
           if (res.matched && res.session) {
+            clearPeerTimers();
             openPeerRoom(res.session, topic);
           } else {
             pollInterval = setInterval(async () => {
               if (!document.getElementById('cancel-queue-btn')) {
-                clearInterval(pollInterval);
-                pollInterval = null;
+                clearPeerTimers();
                 return;
               }
               try {
                 const statusRes = await Api.peerQueueStatus();
                 if (statusRes.matched && statusRes.session) {
-                  clearInterval(pollInterval);
-                  pollInterval = null;
+                  clearPeerTimers();
                   toast('Matched with an anonymized classmate!', 'sprout');
                   openPeerRoom(statusRes.session, statusRes.session.topic || topic);
                 }
@@ -2289,7 +2289,7 @@ VIEW_RENDERERS['peer'] = async (mount) => {
             }, 1500);
           }
         } catch (err) {
-          if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+          clearPeerTimers();
           apiError(err);
           renderPeerMain();
         }
@@ -2309,55 +2309,62 @@ VIEW_RENDERERS['peer'] = async (mount) => {
   }
 
   function renderGdLobbyView(container, room) {
-    if (pollInterval) clearInterval(pollInterval);
+    clearPeerTimers();
+    const participants = room.participants || [];
+    const maxCount = Math.max(1, Number(room.maxStudents) || 1);
+    const seatPct = Math.min(100, Math.round((participants.length / maxCount) * 100));
+    const myId = S.user?._id || S.user?.id;
 
     container.innerHTML = `
-      <div style="max-width: 860px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; animation: fadeIn 0.25s ease;">
-        <div class="row" style="align-items: center;">
-          <button class="btn btn-ghost btn-sm" id="leave-gd-lobby-btn">⬅️ Back to Rooms</button>
-          <div class="spacer"></div>
-          <span class="pill amber" style="font-weight: 700;">⌛ Lobby Open</span>
-          <span class="pill voice" style="font-size: 12px;">Host: ${esc(room.teacher?.name || 'Teacher')}</span>
+      <div class="peer-shell" style="max-width:980px">
+        <div class="peer-subbar">
+          <button type="button" class="peer-back-btn" id="leave-gd-lobby-btn">&larr; Leave lobby</button>
+          <div class="peer-subbar-right">
+            <span class="peer-room-status is-lobby" style="margin:0"><span class="peer-status-dot" aria-hidden="true"></span>Lobby open</span>
+          </div>
         </div>
 
-        <div class="card" style="border: 2px solid var(--color-streak); background: var(--color-surface); padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-          <div class="eyebrow" style="color: var(--amber); font-weight: 700;">GROUP DISCUSSION TOPIC</div>
-          <h2 style="font-size: 24px; font-weight: 800; margin: 6px 0 10px; color: var(--color-text); line-height: 1.35;">
-            "${esc(room.topic)}"
-          </h2>
-          <div style="font-size: 13.5px; color: var(--color-text-muted);">
-            Discussion target: <b>${room.targetDurationMinutes || 5} minutes</b> &middot; Room capacity: <b>${room.maxStudents} students</b>
-          </div>
+        <div class="peer-room-grid">
+          <div class="peer-room-main">
+            <div>
+              <h2 class="peer-hero-topic">${esc(room.topic)}</h2>
+              <div class="peer-room-meta" style="margin-top:8px">
+                Hosted by ${esc(room.teacher?.name || 'Teacher')}, ${room.targetDurationMinutes || 5} min target
+              </div>
+            </div>
 
-          <div class="card card-2" style="margin: 20px 0; background: var(--color-surface-2); text-align: center; padding: 28px 20px; border-radius: 14px; border: 1px solid var(--color-border);">
-            <div style="font-size: 42px; margin-bottom: 8px;">👥</div>
-            <h3 style="font-size: 20px; font-weight: 700; margin-bottom: 6px; color: var(--color-text);">
-              ${room.participants?.length || 0} of ${room.maxStudents} Students in Lobby
-            </h3>
-            <div style="font-size: 14.5px; color: var(--amber); font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px;">
-              <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--amber); animation: pulse 1.2s infinite;"></span>
-              Waiting for teacher to start the live discussion session...
+            <div class="peer-lobby-status-panel">
+              <div class="row" style="align-items:center;gap:10px;flex-wrap:wrap">
+                <span class="peer-waiting-dot" aria-hidden="true"></span>
+                <strong style="font-size:14.5px;color:var(--color-text)">Waiting for your teacher to start the discussion</strong>
+              </div>
+              <div class="peer-seats" aria-label="${participants.length} of ${maxCount} seats filled">
+                <div class="peer-seats-label">${participants.length} of ${maxCount} seats filled</div>
+                <div class="peer-seats-track"><div class="peer-seats-fill ${participants.length >= maxCount ? 'is-full' : ''}" style="width:${seatPct}%"></div></div>
+              </div>
+            </div>
+
+            <div class="peer-prep-note">
+              Jot down two or three short points on this topic while you wait so you can open cleanly once the room goes live.
             </div>
           </div>
 
-          <div class="eyebrow" style="margin-bottom: 10px;">Joined Classmates</div>
-          <div class="grid grid-3 gap-sm" style="margin-bottom: 18px;">
-            ${(room.participants || []).map((p) => {
-              const isMe = (p._id || p) === (S.user?._id || S.user?.id);
-              return `
-                <div class="card card-2 row gap-sm" style="align-items: center; padding: 12px 14px; background: var(--color-surface-2); ${isMe ? 'border: 1.5px solid var(--color-primary); background: var(--color-primary-soft);' : 'border: 1px solid var(--color-border);'}">
-                  ${avatarHTML(p.name || 'Student', 32)}
-                  <div style="font-size: 14px; font-weight: 600; color: var(--color-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">
-                    ${esc(p.name || 'Student')}${isMe ? ' (You)' : ''}
-                  </div>
-                </div>
-              `;
-            }).join('')}
-          </div>
-
-          <div style="font-size: 13px; color: var(--color-text-muted); text-align: center; background: rgba(245, 158, 11, 0.08); padding: 12px 16px; border-radius: 8px; border-left: 3px solid var(--amber);">
-            💡 <b>Pro Tip:</b> Prepare 2–3 structured bullet points about <i>"${esc(room.topic)}"</i> while waiting in the lobby!
-          </div>
+          <aside class="peer-roster" aria-label="Participants in lobby">
+            <h3 class="peer-roster-heading">In the lobby (${participants.length})</h3>
+            ${participants.length ? `
+              <div class="peer-roster-list">
+                ${participants.map((p) => {
+                  const isMe = (p._id || p) === myId;
+                  return `
+                    <div class="peer-roster-item ${isMe ? 'is-me' : ''}">
+                      ${avatarHTML(p.name || 'Student', 28)}
+                      <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name || 'Student')}${isMe ? ' (you)' : ''}</span>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            ` : `<div style="font-size:13px;color:var(--color-text-muted)">Waiting for students to join.</div>`}
+          </aside>
         </div>
       </div>
     `;
@@ -2386,173 +2393,288 @@ VIEW_RENDERERS['peer'] = async (mount) => {
   }
 
   function renderGdActiveRoomView(area, room) {
-    if (pollInterval) clearInterval(pollInterval);
+    clearPeerTimers();
     const container = area || mount;
+    const participants = room.participants || [];
+    const myId = S.user?._id || S.user?.id;
+    let lastRenderedTranscriptCount = 0;
 
     container.innerHTML = `
-      <div style="max-width: 900px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; animation: fadeIn 0.25s ease;">
-        <!-- Top Navigation Bar -->
-        <div class="row" style="align-items: center; gap: 10px;">
-          <button class="btn btn-ghost btn-sm" id="gd-back-rooms-btn">⬅️ Back to GD Rooms</button>
-          <div class="spacer"></div>
-          <span class="pill sprout" style="display: inline-flex; align-items: center; gap: 6px; font-weight: 700; font-size: 13px;">
-            <span style="width: 8px; height: 8px; border-radius: 50%; background: var(--emerald); animation: pulse 1.2s infinite;"></span>
-            Live GD In-Progress
-          </span>
-          <button class="btn btn-primary btn-sm" id="end-student-gd-btn" style="background: var(--color-streak); color: var(--color-on-bright); font-weight: 700;">
-            ⏹️ Complete &amp; View Report (+25 XP)
-          </button>
+      <div class="peer-shell" style="max-width:1080px">
+        <div class="peer-subbar">
+          <button type="button" class="peer-back-btn" id="gd-back-rooms-btn">&larr; Back to rooms</button>
+          <div class="peer-subbar-right">
+            <span class="peer-room-status is-live" style="margin:0"><span class="peer-status-dot" aria-hidden="true"></span>Live now</span>
+            <span id="gd-countdown" class="peer-gd-timer" aria-live="off"></span>
+            <span style="font-size:12.5px;color:var(--color-text-muted)">Ends when your teacher closes the room</span>
+          </div>
         </div>
 
-        <!-- Topic & Room Meta Card -->
-        <div class="card" style="border: 2px solid var(--color-success); background: var(--color-surface); padding: 22px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-          <div class="eyebrow" style="color: var(--emerald); font-weight: 700;">DISCUSSION TOPIC</div>
-          <h2 style="font-size: 24px; font-weight: 800; margin: 6px 0 10px; color: var(--color-text); line-height: 1.35;">
-            "${esc(room.topic)}"
-          </h2>
-          <div class="row gap-md" style="font-size: 13.5px; color: var(--color-text-muted); align-items: center; flex-wrap: wrap;">
-            <div>Host: <b>${esc(room.teacher?.name || 'Teacher')}</b></div>
-            <div>&middot;</div>
-            <div>Target: <b>${room.targetDurationMinutes || 5} Mins</b></div>
-            <div class="spacer"></div>
-            <div class="row gap-xs" style="align-items: center;">
-              <span style="font-size: 12px; font-weight: 600; color: var(--color-text-muted); margin-right: 4px;">In room:</span>
-              ${(room.participants || []).map((p) => {
-                const isMe = (p._id || p) === (S.user?._id || S.user?.id);
-                return `<span class="pill voice" style="font-size: 11.5px; ${isMe ? 'border: 1.5px solid var(--color-primary); font-weight: 700;' : ''}">${esc(p.name || 'Student')}${isMe ? ' (You)' : ''}</span>`;
+        <div class="peer-room-grid">
+          <div class="peer-room-main" style="gap:14px">
+            <div>
+              <h2 class="peer-hero-topic" style="font-size:clamp(20px, 2.2vw, 26px)">${esc(room.topic)}</h2>
+              <div class="peer-room-meta" style="margin-top:4px">
+                Hosted by ${esc(room.teacher?.name || 'Teacher')}, ${room.targetDurationMinutes || 5} min target
+              </div>
+            </div>
+
+            <div>
+              <div class="peer-transcript-head">
+                <h3 class="peer-roster-heading">Live transcript</h3>
+                <span id="gd-point-count" class="peer-transcript-count">
+                  ${(room.transcripts || []).length} point${(room.transcripts || []).length === 1 ? '' : 's'}
+                </span>
+              </div>
+              <div class="peer-transcript-wrap">
+                <div id="gd-transcript-feed" class="peer-transcript-feed" aria-live="polite"></div>
+                <button type="button" id="gd-new-point-btn" class="peer-new-point-btn" hidden>&#8595; New point</button>
+              </div>
+            </div>
+
+            <div id="gd-floor-banner" class="peer-floor-banner" style="display:none" aria-live="polite"></div>
+            <div id="gd-retry-box" class="peer-retry-box" style="display:none" role="alert"></div>
+
+            <div class="peer-mic-dock">
+              <button type="button" class="rec-btn" id="gd-mic-btn" aria-label="Speak your point">${ICONS.mic}</button>
+              <div class="peer-mic-copy">
+                <div id="gd-mic-status" class="peer-mic-status">Tap to speak your point</div>
+                <div id="gd-mic-transcript" class="peer-mic-preview"></div>
+              </div>
+              <button type="button" class="peer-action-btn" id="gd-send-now-btn" style="display:none">Send point</button>
+            </div>
+          </div>
+
+          <aside class="peer-roster" aria-label="Participants in room">
+            <h3 class="peer-roster-heading">In room (${participants.length})</h3>
+            <div class="peer-roster-list">
+              ${participants.map((p) => {
+                const isMe = (p._id || p) === myId;
+                return `
+                  <div class="peer-roster-item ${isMe ? 'is-me' : ''}">
+                    ${avatarHTML(p.name || 'Student', 26)}
+                    <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(p.name || 'Student')}${isMe ? ' (you)' : ''}</span>
+                  </div>
+                `;
               }).join('')}
             </div>
-          </div>
-        </div>
-
-        <!-- Live Transcripts Feed Card -->
-        <div class="card card-2" style="background: var(--color-surface); border: 1px solid var(--color-border); padding: 18px 20px; box-shadow: 0 4px 16px rgba(0,0,0,0.04);">
-          <div class="row" style="align-items: center; margin-bottom: 12px;">
-            <div style="font-size: 16px; font-weight: 700; color: var(--color-text); display: flex; align-items: center; gap: 8px;">
-              <span>💬 Live Speech Transcription Feed</span>
-            </div>
-            <div class="spacer"></div>
-            <span id="gd-point-count" class="pill voice" style="font-size: 12px; font-weight: 600;">
-              ${(room.transcripts || []).length} points recorded
-            </span>
-          </div>
-
-          <div id="gd-transcript-feed" style="min-height: 280px; max-height: 420px; overflow-y: auto; background: var(--color-surface-2); padding: 16px; border-radius: 12px; border: 1px solid var(--color-border); display: flex; flex-direction: column; gap: 14px;">
-            <!-- Injected by renderTranscripts -->
-          </div>
-        </div>
-
-        <!-- Speech Mic Input Card -->
-        <div class="card card-2" style="background: var(--color-surface); border: 1.5px solid var(--color-primary); padding: 16px 20px; box-shadow: 0 4px 16px rgba(139, 92, 246, 0.08);">
-          <div class="row gap-md" style="align-items: center;">
-            <button class="rec-btn" id="gd-mic-btn" style="width: 52px; height: 52px; flex-shrink: 0;" title="Tap to speak your point">${ICONS.mic}</button>
-            <div class="col" style="flex: 1; min-width: 0;">
-              <div id="gd-mic-status" style="font-weight: 700; font-size: 15px; color: var(--color-text);">
-                Tap mic to speak your point into the GD room
-              </div>
-              <div id="gd-mic-transcript" style="font-size: 14px; color: var(--color-primary); font-weight: 500; margin-top: 3px; min-height: 20px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"></div>
-            </div>
-            <button class="btn btn-primary btn-sm" id="gd-send-now-btn" style="display: none; font-weight: 700; padding: 10px 18px; border-radius: 10px;">
-              📤 Send Point
-            </button>
-          </div>
+          </aside>
         </div>
       </div>
     `;
 
+    // Synced live GD countdown from server room.startedAt + targetDurationMinutes
+    const gdTargetMs = Math.max(1, Number(room.targetDurationMinutes) || 5) * 60 * 1000;
+    const gdStartMs = room.startedAt ? new Date(room.startedAt).getTime() : Date.now();
+    const gdEndMs = gdStartMs + gdTargetMs;
+    function updateGdCountdown() {
+      const el = $('#gd-countdown');
+      if (!el) {
+        if (gdCountdownTimer) { clearInterval(gdCountdownTimer); gdCountdownTimer = null; }
+        return;
+      }
+      const remainingSec = Math.floor((gdEndMs - Date.now()) / 1000);
+      if (remainingSec > 0) {
+        const mins = Math.floor(remainingSec / 60);
+        const secs = remainingSec % 60;
+        el.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')} left`;
+        el.classList.toggle('is-warn', remainingSec <= 60);
+        el.classList.remove('is-overtime');
+      } else {
+        el.textContent = '00:00 · overtime';
+        el.classList.remove('is-warn');
+        el.classList.add('is-overtime');
+      }
+    }
+    updateGdCountdown();
+    gdCountdownTimer = setInterval(updateGdCountdown, 1000);
+
+    const transcriptFeedEl = $('#gd-transcript-feed');
+    const newPointBtn = $('#gd-new-point-btn');
+    if (newPointBtn && transcriptFeedEl) {
+      newPointBtn.onclick = () => {
+        transcriptFeedEl.scrollTop = transcriptFeedEl.scrollHeight;
+        newPointBtn.hidden = true;
+      };
+      transcriptFeedEl.addEventListener('scroll', () => {
+        const distFromBottom = transcriptFeedEl.scrollHeight - transcriptFeedEl.scrollTop - transcriptFeedEl.clientHeight;
+        if (distFromBottom < 80) newPointBtn.hidden = true;
+      });
+    }
+
+    function showGdRetryBox(draftText, errMessage) {
+      const box = $('#gd-retry-box');
+      if (!box) return;
+      box.style.display = 'flex';
+      box.innerHTML = `
+        <div class="peer-retry-head">Could not post your point${errMessage ? `: ${esc(errMessage)}` : ''}. Your draft is saved below.</div>
+        <textarea id="gd-retry-text" class="peer-retry-text" rows="2" aria-label="Saved speech draft">${esc(draftText)}</textarea>
+        <div class="peer-retry-actions">
+          <button type="button" class="peer-action-btn" id="gd-retry-send-btn">Retry post</button>
+          <button type="button" class="peer-secondary-btn" id="gd-retry-dismiss-btn">Dismiss</button>
+        </div>
+      `;
+      const retryBtn = $('#gd-retry-send-btn');
+      const dismissBtn = $('#gd-retry-dismiss-btn');
+      const draftArea = $('#gd-retry-text');
+      if (dismissBtn) {
+        dismissBtn.onclick = () => {
+          box.style.display = 'none';
+          box.innerHTML = '';
+        };
+      }
+      if (retryBtn && draftArea) {
+        retryBtn.onclick = async () => {
+          const text = draftArea.value.trim();
+          if (!text) return;
+          retryBtn.disabled = true;
+          retryBtn.textContent = 'Posting…';
+          try {
+            const res = await Api.submitGdSpeech(room._id, text);
+            box.style.display = 'none';
+            box.innerHTML = '';
+            toast('Point posted to GD feed!', 'sprout');
+            if (res.transcripts) {
+              room.transcripts = res.transcripts;
+              renderTranscripts(room.transcripts);
+            }
+            const micStatusEl = $('#gd-mic-status');
+            if (micStatusEl) micStatusEl.textContent = 'Tap to speak another point';
+          } catch (err) {
+            apiError(err);
+            retryBtn.disabled = false;
+            retryBtn.textContent = 'Retry post';
+            const head = box.querySelector('.peer-retry-head');
+            if (head) head.textContent = `Retry failed${err && err.message ? `: ${err.message}` : ''}. Your draft is still saved below.`;
+          }
+        };
+      }
+    }
+
     function renderTranscripts(transcripts) {
       const feed = $('#gd-transcript-feed');
       const countEl = $('#gd-point-count');
+      const jumpBtn = $('#gd-new-point-btn');
       if (!feed) return;
       const list = transcripts || [];
-      if (countEl) countEl.textContent = `${list.length} point${list.length === 1 ? '' : 's'} recorded`;
+      if (countEl) countEl.textContent = `${list.length} point${list.length === 1 ? '' : 's'}`;
 
       if (!list.length) {
+        lastRenderedTranscriptCount = 0;
+        if (jumpBtn) jumpBtn.hidden = true;
         feed.innerHTML = `
-          <div style="margin: auto; text-align: center; color: var(--color-text-muted); padding: 36px 16px;">
-            <div style="font-size: 38px; margin-bottom: 8px;">🎙️</div>
-            <div style="font-weight: 600; font-size: 15px; color: var(--color-text);">No speech recorded yet</div>
-            <div style="font-size: 13px; margin-top: 4px;">Tap the microphone below to contribute your opening argument!</div>
+          <div class="peer-transcript-empty">
+            <strong>No points yet</strong>
+            Tap the microphone below to add your opening thought. It posts automatically after a brief pause.
           </div>
         `;
         return;
       }
 
-      const myId = S.user?._id || S.user?.id;
+      const prevCount = lastRenderedTranscriptCount;
+      const hasNewItems = list.length > prevCount;
+      const distFromBottom = feed.scrollHeight - feed.scrollTop - feed.clientHeight;
+      const wasNearBottom = prevCount === 0 || distFromBottom < 80;
       const myName = (S.user?.name || '').trim().toLowerCase();
+      const newest = list[list.length - 1];
+      const isNewestMine = Boolean(newest && (
+        (newest.student && (newest.student === myId || newest.student?._id === myId)) ||
+        (newest.studentName && newest.studentName.trim().toLowerCase() === myName)
+      ));
 
-      feed.innerHTML = list.map((t) => {
+      feed.innerHTML = list.map((t, idx) => {
         const isMe = (t.student && (t.student === myId || t.student?._id === myId)) ||
                      (t.studentName && t.studentName.trim().toLowerCase() === myName);
         const timeStr = t.timestamp ? new Date(t.timestamp).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+        const enteringCls = prevCount > 0 && idx >= prevCount ? ' is-entering' : '';
 
         if (isMe) {
           return `
-            <div class="msg-wrap user" style="align-self: flex-end; align-items: flex-end; max-width: 82%;">
-              <div style="font-size: 12px; font-weight: 600; color: var(--color-text-muted); margin-bottom: 3px; display: flex; align-items: center; gap: 6px;">
-                <span>You</span>
-                ${timeStr ? `<span style="font-size: 11px; opacity: 0.7;">${timeStr}</span>` : ''}
+            <div class="peer-msg is-me${enteringCls}">
+              <div class="peer-msg-meta">
+                <span class="peer-msg-author">You</span>
+                ${timeStr ? `<span>${timeStr}</span>` : ''}
               </div>
-              <div class="msg user" style="background: var(--purple); color: #FFFFFF; border-radius: 16px 16px 4px 16px; padding: 12px 18px; font-size: 14.5px; line-height: 1.55; box-shadow: 0 4px 14px rgba(139, 92, 246, 0.22); word-break: break-word;">
-                ${esc(t.text)}
-              </div>
-            </div>
-          `;
-        } else {
-          return `
-            <div class="msg-wrap ai" style="align-self: flex-start; align-items: flex-start; max-width: 82%;">
-              <div style="font-size: 12px; font-weight: 600; color: var(--color-text-muted); margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
-                ${avatarHTML(t.studentName || 'Student', 22)}
-                <span style="color: var(--amber); font-weight: 700;">${esc(t.studentName || 'Classmate')}</span>
-                ${timeStr ? `<span style="font-size: 11px; opacity: 0.7;">${timeStr}</span>` : ''}
-              </div>
-              <div style="display: flex; align-items: flex-end; gap: 8px;">
-                <div class="msg ai" style="background: var(--color-surface); color: var(--color-text); border: 1px solid var(--color-border); border-radius: 16px 16px 16px 4px; padding: 12px 18px; font-size: 14.5px; line-height: 1.55; box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05); word-break: break-word;">
-                  ${esc(t.text)}
-                </div>
-                <button class="msg-read-btn gd-read-btn" data-speak-text="${esc(t.text)}" title="Listen to classmate's point" aria-label="Listen aloud" style="padding: 7px 10px; font-size: 14px; border-radius: 10px; border: 1px solid var(--color-border); background: var(--color-surface); cursor: pointer; transition: all 0.15s ease; flex-shrink: 0;">
-                  🔊
-                </button>
-              </div>
+              <div class="peer-msg-bubble">${esc(t.text)}</div>
             </div>
           `;
         }
+        return `
+          <div class="peer-msg is-peer${enteringCls}">
+            <div class="peer-msg-meta">
+              ${avatarHTML(t.studentName || 'Student', 20)}
+              <span class="peer-msg-author">${esc(t.studentName || 'Classmate')}</span>
+              ${timeStr ? `<span>${timeStr}</span>` : ''}
+            </div>
+            <div class="peer-msg-body-row">
+              <div class="peer-msg-bubble">${esc(t.text)}</div>
+              <button type="button" class="peer-listen-btn gd-read-btn" data-speak-text="${esc(t.text)}" aria-label="Listen aloud">Listen</button>
+            </div>
+          </div>
+        `;
       }).join('');
 
-      // Wire up read-aloud buttons
       feed.querySelectorAll('.gd-read-btn').forEach((btn) => {
         btn.onclick = () => {
           const textToSpeak = btn.dataset.speakText;
           if (btn.classList.contains('speaking')) {
             SpeechOutput.stop();
             btn.classList.remove('speaking');
-            btn.textContent = '🔊';
+            btn.textContent = 'Listen';
             return;
           }
           feed.querySelectorAll('.gd-read-btn.speaking').forEach((b) => {
             b.classList.remove('speaking');
-            b.textContent = '🔊';
+            b.textContent = 'Listen';
           });
           btn.classList.add('speaking');
-          btn.textContent = '⏹️';
+          btn.textContent = 'Stop';
           SpeechOutput.speak(textToSpeak, {
             onEnd: () => {
               btn.classList.remove('speaking');
-              btn.textContent = '🔊';
+              btn.textContent = 'Listen';
             },
             onError: () => {
               btn.classList.remove('speaking');
-              btn.textContent = '🔊';
+              btn.textContent = 'Listen';
             }
           });
         };
       });
 
-      feed.scrollTop = feed.scrollHeight;
+      const addedCount = list.length - prevCount;
+      lastRenderedTranscriptCount = list.length;
+
+      if (wasNearBottom || isNewestMine) {
+        feed.scrollTop = feed.scrollHeight;
+        if (jumpBtn) jumpBtn.hidden = true;
+      } else if (hasNewItems && jumpBtn) {
+        jumpBtn.textContent = addedCount > 1 ? `\u2193 ${addedCount} new points` : '\u2193 New point';
+        jumpBtn.hidden = false;
+      }
     }
 
-    // Immediately render current transcripts
+    // Immediately render current transcripts & soft speaking floor indicator
+    const FLOOR_TTL_MS = 30 * 1000;
+    function updateFloorBanner(r) {
+      const banner = $('#gd-floor-banner');
+      if (!banner) return;
+      const sp = r && r.activeSpeaker;
+      const startedMs = sp && sp.startedAt ? new Date(sp.startedAt).getTime() : 0;
+      const isFresh = startedMs > 0 && (Date.now() - startedMs) < FLOOR_TTL_MS;
+      const spId = sp && sp.student ? String(sp.student._id || sp.student) : '';
+      const isOther = spId && spId !== String(myId || '');
+      if (isFresh && isOther && sp.studentName) {
+        banner.style.display = 'inline-flex';
+        banner.innerHTML = `<span class="peer-status-dot" aria-hidden="true"></span>${esc(sp.studentName)} is speaking…`;
+      } else {
+        banner.style.display = 'none';
+        banner.innerHTML = '';
+      }
+    }
+
     renderTranscripts(room.transcripts);
+    updateFloorBanner(room);
 
     // Back to Rooms button
     const backRoomsBtn = $('#gd-back-rooms-btn');
@@ -2561,7 +2683,10 @@ VIEW_RENDERERS['peer'] = async (mount) => {
         if (silenceTimer) clearTimeout(silenceTimer);
         if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
         SpeechOutput.stop();
-        if (SpeechInput.listening) SpeechInput.stop();
+        if (SpeechInput.listening) {
+          SpeechInput.stop();
+          if (typeof Api.setGdFloor === 'function') Api.setGdFloor(room._id, false).catch(() => {});
+        }
         renderPeerMain();
       };
     }
@@ -2590,8 +2715,9 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       if (!SpeechInput.supported) { toast('Speech recognition not supported in browser.', 'coral'); return; }
       if (!SpeechInput.listening) {
         micBtn.classList.add('on');
-        $('#gd-mic-status').textContent = 'Listening... (Speak your point; stops & sends on pause or tap)';
+        $('#gd-mic-status').textContent = 'Listening — pauses post automatically';
         latestTranscript = '';
+        if (typeof Api.setGdFloor === 'function') Api.setGdFloor(room._id, true).catch(() => {});
         SpeechInput.start({
           onResult: ({ final, interim }) => {
             latestTranscript = (final + ' ' + interim).trim();
@@ -2603,32 +2729,37 @@ VIEW_RENDERERS['peer'] = async (mount) => {
             if (silenceTimer) clearTimeout(silenceTimer);
             micBtn.classList.remove('on');
             if (sendNowBtn) sendNowBtn.style.display = 'none';
+            if (typeof Api.setGdFloor === 'function') Api.setGdFloor(room._id, false).catch(() => {});
             const textToSend = (finalTranscript || latestTranscript || '').trim();
             latestTranscript = '';
             $('#gd-mic-transcript').textContent = '';
 
             if (textToSend) {
-              $('#gd-mic-status').textContent = '⚡ Transmitting point to room...';
+              $('#gd-mic-status').textContent = 'Posting point to room…';
               try {
                 const res = await Api.submitGdSpeech(room._id, textToSend);
+                const retryBox = $('#gd-retry-box');
+                if (retryBox) { retryBox.style.display = 'none'; retryBox.innerHTML = ''; }
                 toast('Point posted to GD feed!', 'sprout');
                 if (res.transcripts) {
                   room.transcripts = res.transcripts;
                   renderTranscripts(room.transcripts);
                 }
-                $('#gd-mic-status').textContent = 'Tap mic to speak another point';
+                $('#gd-mic-status').textContent = 'Tap to speak another point';
               } catch (err) {
                 apiError(err);
-                $('#gd-mic-status').textContent = 'Tap mic to speak your point into the GD room';
+                showGdRetryBox(textToSend, err && err.message);
+                $('#gd-mic-status').textContent = 'Post failed — draft saved above';
               }
             } else {
-              $('#gd-mic-status').textContent = 'Tap mic to speak your point into the GD room';
+              $('#gd-mic-status').textContent = 'Tap to speak your point';
             }
           },
           onError: (e) => {
             if (silenceTimer) clearTimeout(silenceTimer);
             micBtn.classList.remove('on');
             if (sendNowBtn) sendNowBtn.style.display = 'none';
+            if (typeof Api.setGdFloor === 'function') Api.setGdFloor(room._id, false).catch(() => {});
             $('#gd-mic-status').textContent = 'Mic error: ' + e;
           }
         });
@@ -2637,44 +2768,46 @@ VIEW_RENDERERS['peer'] = async (mount) => {
       }
     };
 
-    $('#end-student-gd-btn').onclick = async () => {
-      if (silenceTimer) clearTimeout(silenceTimer);
-      if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
-      SpeechOutput.stop();
-      if (SpeechInput.listening) SpeechInput.stop();
-      const btn = $('#end-student-gd-btn');
-      btn.disabled = true;
-      btn.textContent = 'Analyzing Speech with AI...';
-      try {
-        const finished = await Api.endGdRoom(room._id);
-        toast('GD session completed! AI speech report generated (+25 XP)', 'sprout');
-        addStudentXP(25);
-        renderStudentGdReport(finished);
-      } catch (err) {
-        apiError(err);
-        btn.disabled = false;
-      }
-    };
-
-    // Live transcript sync: poll active room every 1000ms (1 second) for near-instant sync
-    pollInterval = setInterval(async () => {
-      try {
-        const fresh = await Api.getGdRoom(room._id);
-        if (fresh.status === 'COMPLETED') {
-          clearInterval(pollInterval);
-          pollInterval = null;
-          toast('GD session concluded. Generating your AI report...', 'sprout');
-          renderStudentGdReport(fresh);
-        } else if (fresh.transcripts && fresh.transcripts.length !== (room.transcripts || []).length) {
-          room = fresh;
-          renderTranscripts(room.transcripts);
-        }
-      } catch (e) {}
-    }, 1000);
+    // Adaptive delta transcript sync: sends ?sinceCount=N (skips DB joins when unchanged), slows when tab hidden
+    let gdPollStopped = false;
+    function scheduleGdPoll() {
+      if (gdPollStopped) return;
+      const delayMs = typeof document !== 'undefined' && document.hidden ? 4500 : 1200;
+      pollInterval = setTimeout(async () => {
+        if (gdPollStopped || !document.getElementById('gd-transcript-feed')) return;
+        try {
+          const currentLen = (room.transcripts || []).length;
+          const fresh = await Api.getGdRoom(room._id, currentLen);
+          if (fresh.status === 'COMPLETED') {
+            gdPollStopped = true;
+            pollInterval = null;
+            toast('GD session concluded. Generating your AI report...', 'sprout');
+            const fullRoom = await Api.getGdRoom(room._id);
+            renderStudentGdReport(fullRoom);
+            return;
+          }
+          if (Array.isArray(fresh.newTranscripts) && fresh.newTranscripts.length > 0) {
+            room.transcripts = [...(room.transcripts || []), ...fresh.newTranscripts];
+            renderTranscripts(room.transcripts);
+          }
+          if (fresh.activeSpeaker !== undefined) {
+            room.activeSpeaker = fresh.activeSpeaker;
+          }
+          updateFloorBanner(room);
+        } catch (e) {}
+        scheduleGdPoll();
+      }, delayMs);
+    }
+    const clearPollRef = () => { gdPollStopped = true; clearPeerTimers(); };
+    if (backRoomsBtn) {
+      const prevBack = backRoomsBtn.onclick;
+      backRoomsBtn.onclick = () => { clearPollRef(); if (prevBack) prevBack(); };
+    }
+    scheduleGdPoll();
   }
 
   function renderStudentGdReport(room, targetArea = mount) {
-    if (pollInterval) { clearInterval(pollInterval); pollInterval = null; }
+    clearPeerTimers();
     SpeechOutput.stop();
     if (SpeechInput.listening) SpeechInput.stop();
     const area = targetArea || mount;
@@ -2682,77 +2815,68 @@ VIEW_RENDERERS['peer'] = async (mount) => {
     const myReport = (room.reports || []).find((r) => (r.student?._id || r.student) === userId) || (room.reports && room.reports[0]);
 
     area.innerHTML = `
-      <div style="max-width: 900px; margin: 0 auto; width: 100%; display: flex; flex-direction: column; gap: 16px; animation: fadeIn 0.25s ease;">
-        <div class="row" style="align-items: center; gap: 10px;">
-          <button class="btn btn-ghost btn-sm" id="back-to-peer-btn">⬅️ Back to GD Rooms</button>
-          <div class="spacer"></div>
-          <span class="pill sprout" style="font-size: 13px; font-weight: 700;">🎉 GD Session Completed (+25 XP)</span>
+      <div class="peer-shell" style="max-width:960px">
+        <div class="peer-subbar">
+          <button type="button" class="peer-back-btn" id="back-to-peer-btn">&larr; Back to rooms</button>
+          <div class="peer-subbar-right">
+            <span class="peer-room-status is-live" style="margin:0"><span class="peer-status-dot" aria-hidden="true"></span>Completed (+25 XP)</span>
+          </div>
         </div>
 
-        <div class="card card-2" style="border: 2px solid var(--color-primary); background: var(--color-surface); padding: 24px; box-shadow: 0 4px 20px rgba(0,0,0,0.06);">
-          <div class="row gap-sm" style="align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--color-border); padding-bottom: 12px;">
-            <div>
-              <div class="eyebrow" style="color: var(--color-primary); font-weight: 700;">SPEECH AI PERFORMANCE REPORT</div>
-              <h2 style="font-size: 24px; font-weight: 800; margin: 4px 0 8px; color: var(--color-text);">Topic: "${esc(room.topic)}"</h2>
-              <div style="font-size: 13.5px; color: var(--color-text-muted);">
-                Host: <b>${esc(room.teacher?.name || 'Teacher')}</b> &middot; Total Participants: <b>${room.participants?.length || 0} students</b>
-              </div>
+        <div>
+          <h2 class="peer-hero-topic">${esc(room.topic)}</h2>
+          <div class="peer-room-meta" style="margin-top:8px">
+            Hosted by ${esc(room.teacher?.name || 'Teacher')}, ${room.participants?.length || 0} participants
+          </div>
+        </div>
+
+        ${myReport ? `
+          <div class="peer-score-band">
+            <div class="peer-score-hero">
+              <div class="peer-metric-label">Overall score</div>
+              <div class="peer-score-big" style="color:${scoreColor(myReport.overallScore)}">${myReport.overallScore}<span style="font-size:20px;color:var(--color-text-muted)">/100</span></div>
+            </div>
+            <div class="peer-score-subgrid">
+              <div><div class="peer-metric-label">Clarity</div><div class="peer-metric-val" style="color:${scoreColor(myReport.clarityScore)}">${myReport.clarityScore}%</div></div>
+              <div><div class="peer-metric-label">Grammar</div><div class="peer-metric-val" style="color:${scoreColor(myReport.grammarScore)}">${myReport.grammarScore}%</div></div>
+              <div><div class="peer-metric-label">Vocabulary</div><div class="peer-metric-val" style="color:${scoreColor(myReport.vocabularyScore)}">${myReport.vocabularyScore}%</div></div>
+              <div><div class="peer-metric-label">Interaction</div><div class="peer-metric-val" style="color:${scoreColor(myReport.interactionScore)}">${myReport.interactionScore}%</div></div>
             </div>
           </div>
 
-          ${myReport ? `
-            <div class="grid grid-2 gap-md" style="margin-bottom: 20px;">
-              <div class="card card-2" style="text-align: center; padding: 24px; background: var(--color-surface-2); border: 1px solid var(--color-border); border-radius: 12px;">
-                <div class="eyebrow">Overall GD Score</div>
-                <div style="font-size: 48px; font-weight: 900; color: ${scoreColor(myReport.overallScore)}; margin: 8px 0;">${myReport.overallScore}/100</div>
-                <div class="pill sprout" style="display: inline-block;">+25 XP Awarded</div>
-              </div>
+          ${myReport.strengths && myReport.strengths.length ? `
+            <section class="peer-report-section">
+              <h3 class="peer-report-title">Strengths</h3>
+              <ul class="peer-report-list">
+                ${myReport.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}
+              </ul>
+            </section>
+          ` : ''}
 
-              <div class="grid grid-2 gap-xs">
-                <div class="card card-2" style="padding: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border);"><div class="eyebrow">Clarity &amp; Fluency</div><h3 style="color:${scoreColor(myReport.clarityScore)};margin-top:4px">${myReport.clarityScore}%</h3></div>
-                <div class="card card-2" style="padding: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border);"><div class="eyebrow">Grammar Accuracy</div><h3 style="color:${scoreColor(myReport.grammarScore)};margin-top:4px">${myReport.grammarScore}%</h3></div>
-                <div class="card card-2" style="padding: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border);"><div class="eyebrow">Vocabulary</div><h3 style="color:${scoreColor(myReport.vocabularyScore)};margin-top:4px">${myReport.vocabularyScore}%</h3></div>
-                <div class="card card-2" style="padding: 12px; background: var(--color-surface-2); border: 1px solid var(--color-border);"><div class="eyebrow">Interaction</div><h3 style="color:${scoreColor(myReport.interactionScore)};margin-top:4px">${myReport.interactionScore}%</h3></div>
-              </div>
-            </div>
+          ${myReport.corrections && myReport.corrections.length ? `
+            <section class="peer-report-section">
+              <h3 class="peer-report-title">Sentence refinements</h3>
+              ${myReport.corrections.map((c) => `
+                <div class="peer-correction-item">
+                  <div style="color:var(--coral);font-weight:600">Spoken: "${esc(c.original)}"</div>
+                  <div style="color:var(--emerald);font-weight:600;margin-top:3px">Improved: "${esc(c.corrected)}"</div>
+                  ${c.explanation ? `<div style="color:var(--color-text-muted);font-size:12.5px;margin-top:4px">${esc(c.explanation)}</div>` : ''}
+                </div>
+              `).join('')}
+            </section>
+          ` : ''}
 
-            <!-- Key Strengths -->
-            ${myReport.strengths && myReport.strengths.length ? `
-              <div class="card card-2" style="margin-bottom: 14px; background: var(--color-success-soft); border-left: 4px solid var(--color-success); padding: 16px;">
-                <div style="font-size: 15px; font-weight: 700; color: var(--emerald); margin-bottom: 8px;">🌟 Key Strengths Observed</div>
-                <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: var(--color-text); line-height: 1.6;">
-                  ${myReport.strengths.map((s) => `<li>${esc(s)}</li>`).join('')}
-                </ul>
-              </div>
-            ` : ''}
-
-            <!-- Sentence Corrections -->
-            ${myReport.corrections && myReport.corrections.length ? `
-              <div class="card card-2" style="margin-bottom: 14px; background: var(--color-error-soft); border-left: 4px solid var(--color-error); padding: 16px;">
-                <div style="font-size: 15px; font-weight: 700; color: var(--coral); margin-bottom: 8px;">✏️ Sentence &amp; Grammar Refinements</div>
-                ${myReport.corrections.map((c) => `
-                  <div style="margin-bottom: 10px; font-size: 13.5px; background: var(--color-surface); padding: 10px 14px; border-radius: 8px; border: 1px solid var(--color-border);">
-                    <div style="color: var(--coral); font-weight: 600;"><b>Spoken:</b> "${esc(c.original)}"</div>
-                    <div style="color: var(--emerald); font-weight: 600; margin-top: 4px;"><b>Improved:</b> "${esc(c.corrected)}"</div>
-                    ${c.explanation ? `<div style="color: var(--color-text-muted); font-size: 12.5px; margin-top: 4px;">💡 ${esc(c.explanation)}</div>` : ''}
-                  </div>
-                `).join('')}
-              </div>
-            ` : ''}
-
-            <!-- Actionable Skill Suggestions -->
-            ${myReport.suggestions && myReport.suggestions.length ? `
-              <div class="card card-2" style="margin-bottom: 16px; background: var(--color-streak-soft); border-left: 4px solid var(--color-streak); padding: 16px;">
-                <div style="font-size: 15px; font-weight: 700; color: var(--amber); margin-bottom: 8px;">💡 Targeted Skill Improvement Suggestions</div>
-                <ul style="margin: 0; padding-left: 20px; font-size: 14px; color: var(--color-text); line-height: 1.6;">
-                  ${myReport.suggestions.map((sug) => `<li>${esc(sug)}</li>`).join('')}
-                </ul>
-              </div>
-            ` : ''}
-          ` : `
-            <div class="empty-state" style="padding: 32px 16px; text-align: center;">No individual report available for this session.</div>
-          `}
-        </div>
+          ${myReport.suggestions && myReport.suggestions.length ? `
+            <section class="peer-report-section">
+              <h3 class="peer-report-title">Next steps</h3>
+              <ul class="peer-report-list">
+                ${myReport.suggestions.map((sug) => `<li>${esc(sug)}</li>`).join('')}
+              </ul>
+            </section>
+          ` : ''}
+        ` : `
+          <div class="peer-empty">No individual report is available for this session yet.</div>
+        `}
       </div>
     `;
 
@@ -3013,7 +3137,7 @@ VIEW_RENDERERS['peer'] = async (mount) => {
               rtcPill.className = `pill ${state === 'connected' ? 'sprout' : state === 'fallback' ? 'amber' : 'voice'}`;
             }
             if (rtcText) rtcText.textContent = msg || '';
-            if (state === 'connected' && signalFastTimer) {
+            if ((state === 'connected' || state === 'fallback') && signalFastTimer) {
               clearInterval(signalFastTimer);
               signalFastTimer = null;
             }
@@ -3021,11 +3145,12 @@ VIEW_RENDERERS['peer'] = async (mount) => {
         });
       }
 
-      const pollRoomState = async () => {
+      const pollRoomState = async (fromFast = false) => {
         if (!document.getElementById('peer-turns-feed')) {
           stopRoomTimers();
           return;
         }
+        if (!fromFast && typeof document !== 'undefined' && document.hidden) return;
         try {
           const sinceId = typeof window.PeerWebRTC !== 'undefined' ? window.PeerWebRTC.lastSignalId : null;
           const fresh = await Api.getPeerSession(activeSession._id, sinceId);
@@ -3051,9 +3176,9 @@ VIEW_RENDERERS['peer'] = async (mount) => {
         } catch (_e) {}
       };
 
-      // Fast handshake polling (750ms) until P2P WebRTC connects, plus steady 1.5s turn polling
-      signalFastTimer = setInterval(pollRoomState, 750);
-      pollInterval = setInterval(pollRoomState, 1500);
+      // Fast handshake polling (900ms) only until P2P WebRTC connects or falls back, plus 1.8s turn polling
+      signalFastTimer = setInterval(() => pollRoomState(true), 900);
+      pollInterval = setInterval(() => pollRoomState(false), 1800);
     }
 
     function renderPeerSummary(out) {
@@ -3795,14 +3920,6 @@ function debateFormatDeltaBadge(delta, suffix = '%') {
 }
 
 VIEW_RENDERERS['debate'] = async (mount) => {
-  // Available departments list
-  const DEPARTMENTS = ['All', 'General', 'CSE', 'ECE', 'MECH', 'CIVIL', 'EEE', 'IT', 'MBA'];
-
-  // Restore persisted department filter
-  let activeDept = localStorage.getItem('lingrow_debate_dept') ||
-    (typeof S !== 'undefined' && S.user && S.user.selectedDebateDept) ||
-    'All';
-
   // Practice mode: 'manual' (Choose my side) vs 'assigned' (Assign me a side)
   let practiceMode = localStorage.getItem('lingrow_debate_mode') || 'manual';
   let arenaMode = 'ai'; // 'ai' (vs Veritas-Drake) | 'live' (1v1 Student WebRTC Voice)
@@ -3810,8 +3927,10 @@ VIEW_RENDERERS['debate'] = async (mount) => {
   // Timers state & intervals
   let prepInterval = null;
   let speakInterval = null;
+  let debateRecElapsedTimer = null;
   let arenaPollInterval = null;
   let arenaQueuePoll = null;
+  let arenaQueueNudgeTimer = null;
   let prepSecondsRemaining = 120; // 2 minutes prep timer
   let targetDurationSeconds = 120; // 60, 120, or 180 seconds
   let speakingStartTime = null;
@@ -3822,8 +3941,12 @@ VIEW_RENDERERS['debate'] = async (mount) => {
   function clearAllTimers() {
     if (prepInterval) { clearInterval(prepInterval); prepInterval = null; }
     if (speakInterval) { clearInterval(speakInterval); speakInterval = null; }
+    if (debateRecElapsedTimer) { clearInterval(debateRecElapsedTimer); debateRecElapsedTimer = null; }
     if (arenaPollInterval) { clearInterval(arenaPollInterval); arenaPollInterval = null; }
     if (arenaQueuePoll) { clearInterval(arenaQueuePoll); arenaQueuePoll = null; }
+    if (arenaQueueNudgeTimer) { clearTimeout(arenaQueueNudgeTimer); arenaQueueNudgeTimer = null; }
+    const recTimerEl = typeof document !== 'undefined' && document.getElementById('debate-rec-timer');
+    if (recTimerEl) recTimerEl.style.display = 'none';
     if (typeof window !== 'undefined' && window.PeerWebRTC && typeof window.PeerWebRTC.disconnect === 'function') {
       try { window.PeerWebRTC.disconnect(true); } catch (_) {}
     }
@@ -3831,9 +3954,9 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
   function renderArenaModeSwitcher(active = arenaMode) {
     return `
-      <div class="debate-segmented" id="arena-mode-switcher" role="tablist" aria-label="Debate Mode">
-        <button type="button" id="btn-arena-ai" class="debate-seg-btn ${active === 'ai' ? 'active' : ''}">🐉 vs Veritas-Drake</button>
-        <button type="button" id="btn-arena-live" class="debate-seg-btn ${active === 'live' ? 'active' : ''}">⚔️ Live Peer Voice</button>
+      <div class="debate-segmented" id="arena-mode-switcher" role="tablist" aria-label="Debate mode">
+        <button type="button" id="btn-arena-ai" class="debate-seg-btn ${active === 'ai' ? 'active' : ''}" role="tab" aria-selected="${active === 'ai'}">Veritas-Drake AI</button>
+        <button type="button" id="btn-arena-live" class="debate-seg-btn ${active === 'live' ? 'active' : ''}" role="tab" aria-selected="${active === 'live'}">Live peer</button>
       </div>
     `;
   }
@@ -4112,7 +4235,6 @@ VIEW_RENDERERS['debate'] = async (mount) => {
       try {
         topicData = await Api.nextDebateTopic({
           assignStance: practiceMode === 'assigned',
-          department: activeDept !== 'All' ? activeDept : '',
         });
       } catch (err) {
         // Level Gate UX (Phase 3 Item 6)
@@ -4167,7 +4289,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
       }
     }
 
-    const topic = topicData.topic || {
+    let topic = topicData.topic || {
       _id: null,
       topic: 'Should social media platforms verify the identity of every user?',
       level: 'Advanced',
@@ -4203,134 +4325,121 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
     mount.innerHTML = `
       <div class="debate-shell">
-        <!-- Unified Top Header Bar -->
-        <div class="debate-topbar">
+        <header class="debate-topbar">
           <div class="debate-brand">
-            ${typeof DragonMascot !== 'undefined' && typeof DragonMascot.render === 'function' ? DragonMascot.render({ mood: 'idle', size: 'sm', xp: S.user?.xp || 1500 }) : '<span style="font-size:26px">🐉</span>'}
             <div>
               <h2 class="debate-brand-title">Dragon Debate Arena</h2>
-              <div class="debate-brand-sub">Opening &rarr; Counter-Rebuttal &rarr; Closing Verdict</div>
+              <div class="debate-brand-sub">Opening speech, counter-rebuttal, and closing verdict</div>
             </div>
             ${renderArenaModeSwitcher('ai')}
           </div>
           <div class="debate-topbar-right">
             <span class="debate-stats-line" id="unseen-pill">
-              <strong>${topicData.unattemptedRemaining || 0}</strong> left${topicData.fullyPracticedCount !== undefined ? ` &middot; ${topicData.fullyPracticedCount} mastered` : ''}
+              <strong>${topicData.unattemptedRemaining || 0}</strong> left${topicData.fullyPracticedCount !== undefined ? `, ${topicData.fullyPracticedCount} mastered` : ''}
             </span>
-            <button class="btn btn-outline btn-sm" id="btn-toggle-debate-history" title="View your debate history and skill trends">📊 Trends</button>
-            <button class="btn btn-outline btn-sm" id="skip-topic-btn" title="Rotate to next available topic">🔄 Next</button>
+            <button type="button" class="debate-link-btn" id="btn-toggle-debate-history" title="View your debate history and skill trends">History</button>
+          </div>
+        </header>
+
+        <div id="debate-retry-notice" class="debate-notice" style="${topicData.retry ? '' : 'display:none;'}">
+          <div id="debate-retry-notice-text">
+            <strong>You have practiced every available motion on both sides.</strong>
+            ${topicData.previousBestScore ? ` Try beating your previous best of ${topicData.previousBestScore}/100.` : ' Run this topic again to tighten your delivery.'}
           </div>
         </div>
 
-        <!-- Subtle Department Filter Strip -->
-        <div class="debate-dept-strip">
-          <span class="debate-dept-label">Department</span>
-          <div class="row gap-xs" id="dept-pills-row" style="flex-wrap:nowrap">
-            ${DEPARTMENTS.map(dept => `
-              <button type="button" class="debate-dept-chip ${dept === activeDept ? 'active' : ''}" data-dept="${dept}">${dept}</button>
-            `).join('')}
-          </div>
-        </div>
-
-        <!-- Mastered Pool / Retry Banner (Item 4) -->
-        ${topicData.retry ? `
-          <div class="card" style="background:linear-gradient(135deg, rgba(245,158,11,0.12), rgba(16,185,129,0.08));border:1px solid var(--amber);padding:12px 16px">
-            <div class="row gap-sm" style="align-items:center">
-              <span style="font-size:20px">🏆</span>
-              <div style="font-size:13px;color:var(--cream-bright)">
-                <strong style="color:var(--amber)">Mastered ${esc(activeDept)} Pool!</strong>
-                ${topicData.previousBestScore ? ` Beat your previous best of <strong>${topicData.previousBestScore}/100</strong>.` : ' Re-practice to sharpen your delivery.'}
-              </div>
-            </div>
-          </div>
-        ` : ''}
-
-        <!-- Main 2-Column Workspace -->
         <div class="debate-workspace">
-          <!-- Left: Action Stage -->
           <section class="debate-stage">
-            <div>
-              <div class="debate-meta-row" style="margin-bottom:10px">
-                ${topic.department && topic.department !== 'General' ? `<span class="pill warn">${esc(topic.department)}</span>` : ''}
-                <span class="pill ${difficultyClass}">${esc(difficultyLabel)}</span>
-                ${topicData.bestScoreOnTopic != null ? `<span class="pill sprout" title="Your best previous score on this topic">Best ${topicData.bestScoreOnTopic}/100</span>` : ''}
-                ${practiceMode === 'assigned' ? `<span class="pill warn">🎲 Assigned: ${selectedStance.toUpperCase()}</span>` : ''}
+            <nav class="debate-stepper" id="debate-stepper" aria-label="Debate round progress">
+              <span class="debate-step is-active" data-step="1" aria-current="step"><span class="debate-step-num">1</span>Opening</span>
+              <span class="debate-step-sep" aria-hidden="true"></span>
+              <span class="debate-step" data-step="2"><span class="debate-step-num">2</span>Rebuttal</span>
+              <span class="debate-step-sep" aria-hidden="true"></span>
+              <span class="debate-step" data-step="3"><span class="debate-step-num">3</span>Closing</span>
+            </nav>
+
+            <div class="debate-motion-block" id="debate-motion-block">
+              <div class="debate-meta-row">
+                <div class="debate-meta-tags" id="debate-meta-tags">
+                  <span class="debate-meta-tag">${esc(difficultyLabel)}</span>
+                  ${topicData.bestScoreOnTopic != null ? `<span class="debate-meta-tag is-best">Best ${topicData.bestScoreOnTopic}/100</span>` : ''}
+                  ${practiceMode === 'assigned' ? `<span class="debate-meta-tag is-assigned">Assigned side: ${selectedStance === 'for' ? 'For' : 'Against'}</span>` : ''}
+                </div>
+                <button type="button" class="debate-next-btn" id="skip-topic-btn" title="Load another debate topic">New topic</button>
               </div>
-              <h3 class="debate-motion">${esc(topic.topic)}</h3>
+              <h3 class="debate-motion" id="debate-motion-text">${esc(topic.topic)}</h3>
             </div>
 
-            <!-- Compact Stance + Practice Mode Row -->
             <div class="debate-controls-row">
               <div class="debate-stance-group">
-                <span class="debate-control-caption">Stance</span>
-                <button class="btn ${selectedStance === 'for' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-for" data-stance="for" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>👍 Argue FOR</button>
-                <button class="btn ${selectedStance === 'against' ? 'btn-primary' : 'btn-ghost'} btn-sm" id="btn-stance-against" data-stance="against" ${practiceMode === 'assigned' ? 'disabled style="cursor:not-allowed;opacity:0.8"' : ''}>👎 Argue AGAINST</button>
+                <span class="debate-control-caption">Your side</span>
+                <button type="button" class="debate-side-btn ${selectedStance === 'for' ? 'is-active-for' : ''}" id="btn-stance-for" data-stance="for" ${practiceMode === 'assigned' ? 'disabled' : ''}>For</button>
+                <button type="button" class="debate-side-btn ${selectedStance === 'against' ? 'is-active-against' : ''}" id="btn-stance-against" data-stance="against" ${practiceMode === 'assigned' ? 'disabled' : ''}>Against</button>
               </div>
-              <div class="row gap-xs" role="group" aria-label="Practice Mode">
-                <button class="btn btn-sm ${practiceMode === 'manual' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-manual" title="Pick whichever side you want">✋ Choose Side</button>
-                <button class="btn btn-sm ${practiceMode === 'assigned' ? 'btn-primary' : 'btn-ghost'}" id="btn-mode-assigned" title="Get randomly assigned FOR or AGAINST">🎲 Assign Side</button>
+              <div class="row gap-xs" role="group" aria-label="Stance assignment">
+                <button type="button" class="debate-mode-btn ${practiceMode === 'manual' ? 'active' : ''}" id="btn-mode-manual">Choose side</button>
+                <button type="button" class="debate-mode-btn ${practiceMode === 'assigned' ? 'active' : ''}" id="btn-mode-assigned">Random side</button>
               </div>
             </div>
 
-            <!-- Speaking Controls + Mic Stage -->
             <div class="debate-speak-panel">
-              <div class="debate-toolbar">
-                <div class="debate-limit-group" id="limit-pills-row">
-                  <span class="debate-control-caption">Limit</span>
-                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 60 ? 'sprout font-bold' : ''}" data-target-sec="60">1m</button>
-                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 120 ? 'sprout font-bold' : ''}" data-target-sec="120">2m</button>
-                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 180 ? 'sprout font-bold' : ''}" data-target-sec="180">3m</button>
-                </div>
-                <div class="row gap-xs" style="align-items:center">
-                  <button class="btn btn-outline btn-sm" id="btn-prep-timer" title="Start 2-minute prep timer to structure your thoughts">⏱️ Prep 2:00</button>
-                  <button class="btn btn-ghost btn-sm" id="btn-skip-prep" style="display:none">⏭️ Skip Prep</button>
-                  ${SpeechInput.supported ? `
-                    <button class="btn btn-ghost btn-sm" id="btn-toggle-input-mode" title="Toggle between Speech Mic and Typed Text input">⌨️ Type</button>
-                  ` : ''}
-                </div>
-              </div>
-
-              <!-- Active Countdown Status Bar -->
-              <div id="timer-countdown-bar" style="display:none;padding:8px 12px;background:var(--panel-2);border-radius:10px;border:1px solid var(--cyan);align-items:center;gap:8px">
+              <div id="timer-countdown-bar" style="display:none;padding:10px 14px;background:var(--panel-2);border-radius:10px;border-left:3px solid var(--debate-brass);align-items:center;gap:10px">
                 <span id="countdown-icon">⏳</span>
-                <span id="countdown-text" style="font-size:13px;font-weight:700;color:var(--cyan)">Prep Remaining: 02:00</span>
+                <span id="countdown-text" style="font-size:13px;font-weight:700;color:var(--color-text)">Prep remaining: 02:00</span>
                 <div class="spacer"></div>
-                <span id="countdown-sub" style="font-size:12px;color:var(--cream-dim)">Outline your 3 points</span>
+                <span id="countdown-sub" style="font-size:12px;color:var(--color-text-muted)">Outline three points</span>
               </div>
 
               ${!SpeechInput.supported ? `
-                <div style="background:rgba(239,68,68,0.08);border:1px solid var(--coral);padding:10px 14px;border-radius:10px;font-size:13px;color:var(--cream-bright)">
-                  🎙️ Speech Recognition isn't supported in this browser — type your argument below.
+                <div class="debate-notice">
+                  Speech recognition is unavailable in this browser. Type your argument below instead.
                 </div>
               ` : ''}
 
-              <!-- Speech Mic Input Section -->
               <div id="speech-input-section" style="${isTypedInputMode ? 'display:none;' : ''}">
                 <div class="debate-mic-stage">
-                  <button class="rec-btn" id="debate-rec">${ICONS.mic}</button>
-                  <div id="debate-status" class="debate-mic-status">Tap mic to start your opening argument</div>
+                  <button type="button" class="rec-btn" id="debate-rec" aria-label="Record debate speech">${ICONS.mic}</button>
+                  <div id="debate-rec-timer" class="debate-rec-timer" style="display:none" aria-live="off">
+                    <span class="debate-rec-dot" aria-hidden="true"></span>
+                    <span id="debate-rec-timer-text">00:00</span>
+                  </div>
+                  <div id="debate-status" class="debate-mic-status">Start speaking</div>
                   <div id="debate-live-transcript" class="debate-live-transcript"></div>
                 </div>
               </div>
 
-              <!-- Typed Text Input Section (Phase 3 Item 2) -->
               <div id="typed-input-section" style="${!isTypedInputMode ? 'display:none;' : ''}">
                 <div style="margin-bottom:8px;display:flex;align-items:center">
-                  <label class="field-label" style="margin:0;font-size:12.5px">Your Argument</label>
+                  <label class="debate-control-caption" for="debate-typed-text" style="margin:0">Your argument</label>
                   <div class="spacer"></div>
                   <span id="typed-word-counter" class="pill coral" style="font-size:11.5px">0 / 40 min words</span>
                 </div>
-                <textarea id="debate-typed-text" rows="5" placeholder="Draft your collegiate debate argument here… (minimum 40 words)" style="width:100%;box-sizing:border-box;padding:12px;border-radius:10px;background:var(--panel-2);color:var(--cream-bright);border:1px solid var(--line);font-size:14px;line-height:1.6;resize:vertical" aria-label="Debate argument draft"></textarea>
+                <textarea id="debate-typed-text" class="debate-typed-input" rows="5" placeholder="Write your opening argument (at least 40 words)…" aria-label="Debate argument draft"></textarea>
                 <div class="row gap-sm" style="margin-top:10px;align-items:center;flex-wrap:wrap">
-                  <button class="btn btn-primary btn-sm" id="btn-submit-typed" disabled>🚀 Submit Argument</button>
-                  ${SpeechInput.supported ? `<button class="btn btn-ghost btn-sm" id="btn-back-to-mic">🎙️ Use Mic</button>` : ''}
+                  <button type="button" class="btn btn-primary btn-sm" id="btn-submit-typed" disabled>Submit argument</button>
+                  ${SpeechInput.supported ? `<button type="button" class="debate-link-btn" id="btn-back-to-mic">Use microphone</button>` : ''}
                 </div>
               </div>
 
-              <!-- Transcript Review Mode (Phase 3 Item 3) -->
-              <div id="transcript-review-box" style="display:none;background:var(--panel-2);padding:14px 16px;border-radius:12px;border:1.5px solid var(--cyan)">
+              <div class="debate-toolbar">
+                <div class="debate-limit-group" id="limit-pills-row">
+                  <span class="debate-control-caption">Duration</span>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 60 ? 'sprout font-bold' : ''}" data-target-sec="60">1 min</button>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 120 ? 'sprout font-bold' : ''}" data-target-sec="120">2 min</button>
+                  <button type="button" class="debate-limit-pill ${targetDurationSeconds === 180 ? 'sprout font-bold' : ''}" data-target-sec="180">3 min</button>
+                </div>
+                <div class="row gap-xs" style="align-items:center">
+                  <button type="button" class="debate-link-btn" id="btn-prep-timer" title="Start a 2-minute preparation timer">Prep 2:00</button>
+                  <button type="button" class="debate-link-btn" id="btn-skip-prep" style="display:none">Skip prep</button>
+                  ${SpeechInput.supported ? `
+                    <button type="button" class="debate-link-btn" id="btn-toggle-input-mode" title="Switch between microphone and typing">Type instead</button>
+                  ` : ''}
+                </div>
+              </div>
+
+              <div id="transcript-review-box" style="display:none;background:var(--color-surface);padding:16px 18px;border-radius:12px;border:1px solid var(--color-border)">
                 <div class="row" style="align-items:center;margin-bottom:8px">
-                  <strong style="color:var(--cyan);font-size:13.5px">Review &amp; Edit Transcript</strong>
+                  <strong style="color:var(--color-text);font-size:13.5px">Review transcript</strong>
                   <div class="spacer"></div>
                   <span id="review-word-count-badge" class="pill sprout" style="font-size:11.5px">0 words</span>
                 </div>
@@ -4348,60 +4457,41 @@ VIEW_RENDERERS['debate'] = async (mount) => {
           </section>
 
           <!-- Right: Tabbed Prep Brief (no nested box stack) -->
-          <aside class="debate-prep" aria-label="Debate Prep Brief">
+          <aside class="debate-prep" aria-label="Debate prep brief">
+            <div class="debate-prep-heading">Brief</div>
             <div class="debate-prep-tabs" role="tablist">
               <button type="button" class="debate-prep-tab ${defaultPrepTab === 'arguments' ? 'active' : ''}" data-prep-tab="arguments">Arguments</button>
-              ${hasContext ? `<button type="button" class="debate-prep-tab" data-prep-tab="context">Context</button>` : ''}
-              ${hasTerms ? `<button type="button" class="debate-prep-tab" data-prep-tab="terms">Key Terms (${topic.keyTerms.length})</button>` : ''}
+              <button type="button" class="debate-prep-tab" data-prep-tab="context" id="debate-context-tab" style="${hasContext ? '' : 'display:none;'}">Context</button>
+              <button type="button" class="debate-prep-tab" data-prep-tab="terms" id="debate-terms-tab" style="${hasTerms ? '' : 'display:none;'}">Key terms (${hasTerms ? topic.keyTerms.length : 0})</button>
             </div>
 
             <div class="debate-prep-pane ${defaultPrepTab === 'arguments' ? 'active' : ''}" data-prep-pane="arguments" id="stance-hints-box">
-              <div class="eyebrow" id="hints-title" style="margin-bottom:4px">
-                ${selectedStance === 'for' ? 'Suggested Key Arguments (FOR)' : 'Suggested Key Arguments (AGAINST)'}
+              <div class="debate-prep-sub" id="hints-title">
+                ${selectedStance === 'for' ? 'Points for' : 'Points against'}
               </div>
               <ul id="hints-list" class="debate-prep-list">
                 ${((selectedStance === 'for' ? topic.forKeyPoints : topic.againstKeyPoints) || ['Articulate your points with clear evidence and logical progression.']).map(p => `<li>${esc(p)}</li>`).join('')}
               </ul>
             </div>
 
-            ${hasContext ? `
-              <div class="debate-prep-pane" data-prep-pane="context">
-                <div class="eyebrow" style="margin-bottom:6px">Background &amp; Context</div>
-                <p style="margin:0;color:var(--color-text)">${esc(topic.context)}</p>
-              </div>
-            ` : ''}
+            <div class="debate-prep-pane" data-prep-pane="context" id="debate-context-pane">
+              <p style="margin:0;color:var(--color-text)" id="debate-context-text">${esc(topic.context || '')}</p>
+            </div>
 
-            ${hasTerms ? `
-              <div class="debate-prep-pane" data-prep-pane="terms">
-                ${topic.keyTerms.map(kt => `
-                  <div class="debate-term-item">
-                    <div class="debate-term-word">${esc(kt.term)}</div>
-                    <div class="debate-term-meaning">${esc(kt.meaning)}</div>
-                  </div>
-                `).join('')}
-              </div>
-            ` : ''}
+            <div class="debate-prep-pane" data-prep-pane="terms" id="debate-terms-pane">
+              ${(topic.keyTerms || []).map(kt => `
+                <div class="debate-term-item">
+                  <div class="debate-term-word">${esc(kt.term)}</div>
+                  <div class="debate-term-meaning">${esc(kt.meaning)}</div>
+                </div>
+              `).join('')}
+            </div>
           </aside>
         </div>
       </div>
     `;
 
-    // 1. Department Filter Click Handlers
-    $$('#dept-pills-row button').forEach((btn) => {
-      btn.onclick = async () => {
-        const dept = btn.dataset.dept;
-        activeDept = dept;
-        localStorage.setItem('lingrow_debate_dept', dept);
-        if (typeof S !== 'undefined' && S.user) S.user.selectedDebateDept = dept;
-        try {
-          await Api.saveDebatePreferences({ department: dept !== 'All' ? dept : '' });
-        } catch (e) {}
-        toast(`Switched department filter to ${dept}`, 'sprout');
-        renderDebateView();
-      };
-    });
-
-    // 2. Next / Skip Topic Handler + Prep Brief Tabs
+    // 1. Next / Skip Topic Handler + Prep Brief Tabs
     bindArenaModeSwitcher();
     $$('[data-prep-tab]').forEach((tabBtn) => {
       tabBtn.onclick = () => {
@@ -4410,11 +4500,133 @@ VIEW_RENDERERS['debate'] = async (mount) => {
         $$('[data-prep-pane]').forEach((pane) => pane.classList.toggle('active', pane.dataset.prepPane === target));
       };
     });
-    $('#skip-topic-btn').onclick = () => {
-      toast('Loading next unattempted topic…', 'sprout');
+    function applyTopicInPlace(nextTopicData) {
+      topicData = nextTopicData;
+      topic = topicData.topic || topic;
       previousAttemptReport = null;
-      renderDebateView();
-    };
+      if (typeof currentIdempotencyKey !== 'undefined') currentIdempotencyKey = null;
+
+      if (practiceMode === 'assigned') {
+        selectedStance = (topicData.assignedStance || topicData.suggestedStance || 'for').toLowerCase();
+      } else if (topicData.suggestedStance) {
+        selectedStance = topicData.suggestedStance.toLowerCase();
+      }
+
+      const nextDiff = topic.difficulty || topic.level || 'Intermediate';
+      const statsEl = $('#unseen-pill');
+      if (statsEl) {
+        statsEl.innerHTML = `<strong>${topicData.unattemptedRemaining || 0}</strong> left${topicData.fullyPracticedCount !== undefined ? `, ${topicData.fullyPracticedCount} mastered` : ''}`;
+      }
+
+      const retryEl = $('#debate-retry-notice');
+      const retryTextEl = $('#debate-retry-notice-text');
+      if (retryEl && retryTextEl) {
+        if (topicData.retry) {
+          retryEl.style.display = '';
+          retryTextEl.innerHTML = `<strong>You have practiced every available motion on both sides.</strong>${topicData.previousBestScore ? ` Try beating your previous best of ${topicData.previousBestScore}/100.` : ' Run this topic again to tighten your delivery.'}`;
+        } else {
+          retryEl.style.display = 'none';
+        }
+      }
+
+      const metaTagsEl = $('#debate-meta-tags');
+      if (metaTagsEl) {
+        metaTagsEl.innerHTML = `
+          <span class="debate-meta-tag">${esc(nextDiff)}</span>
+          ${topicData.bestScoreOnTopic != null ? `<span class="debate-meta-tag is-best">Best ${topicData.bestScoreOnTopic}/100</span>` : ''}
+          ${practiceMode === 'assigned' ? `<span class="debate-meta-tag is-assigned">Assigned side: ${selectedStance === 'for' ? 'For' : 'Against'}</span>` : ''}
+        `;
+      }
+
+      const motionEl = $('#debate-motion-text');
+      if (motionEl) motionEl.textContent = topic.topic || '';
+
+      const nextHasCtx = Boolean(topic.context);
+      const nextTerms = Array.isArray(topic.keyTerms) ? topic.keyTerms : [];
+      const ctxTab = $('#debate-context-tab');
+      const ctxText = $('#debate-context-text');
+      if (ctxTab) ctxTab.style.display = nextHasCtx ? '' : 'none';
+      if (ctxText) ctxText.textContent = topic.context || '';
+
+      const termsTab = $('#debate-terms-tab');
+      const termsPane = $('#debate-terms-pane');
+      if (termsTab) {
+        termsTab.style.display = nextTerms.length > 0 ? '' : 'none';
+        termsTab.textContent = `Key terms (${nextTerms.length})`;
+      }
+      if (termsPane) {
+        termsPane.innerHTML = nextTerms.map((kt) => `
+          <div class="debate-term-item">
+            <div class="debate-term-word">${esc(kt.term)}</div>
+            <div class="debate-term-meaning">${esc(kt.meaning)}</div>
+          </div>
+        `).join('');
+      }
+
+      updateStanceUI();
+
+      // Clear prior recording / review / result state cleanly
+      const liveTr = $('#debate-live-transcript');
+      if (liveTr) liveTr.textContent = '';
+      const typedEl = $('#debate-typed-text');
+      if (typedEl) {
+        typedEl.value = '';
+        const counter = $('#typed-word-counter');
+        if (counter) { counter.textContent = '0 / 40 min words'; counter.className = 'pill coral'; }
+        const subTyped = $('#btn-submit-typed');
+        if (subTyped) subTyped.disabled = true;
+      }
+      const reviewEl = $('#transcript-review-box');
+      if (reviewEl) reviewEl.style.display = 'none';
+      const resultEl = $('#debate-result');
+      if (resultEl) resultEl.innerHTML = '';
+      const statusEl = $('#debate-status');
+      if (statusEl) statusEl.textContent = 'Start speaking';
+      const timerBarEl = $('#timer-countdown-bar');
+      if (timerBarEl) timerBarEl.style.display = 'none';
+      const prepBtnEl = $('#btn-prep-timer');
+      if (prepBtnEl) prepBtnEl.style.display = '';
+      const skipPrepEl = $('#btn-skip-prep');
+      if (skipPrepEl) skipPrepEl.style.display = 'none';
+      const recTimerTextEl = $('#debate-rec-timer-text');
+      if (recTimerTextEl) recTimerTextEl.textContent = '00:00';
+      setDebateStep(1);
+    }
+
+    function setDebateStep(activeStep) {
+      const stepper = $('#debate-stepper');
+      if (!stepper) return;
+      stepper.querySelectorAll('.debate-step').forEach((el) => {
+        const n = Number(el.dataset.step);
+        el.classList.toggle('is-done', n < activeStep);
+        el.classList.toggle('is-active', n === activeStep);
+        if (n === activeStep) el.setAttribute('aria-current', 'step');
+        else el.removeAttribute('aria-current');
+      });
+    }
+
+    async function loadNewMotionInPlace(assignStance = practiceMode === 'assigned') {
+      clearAllTimers();
+      debateCancelSpeechSynthesis();
+      if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) {
+        SpeechInput.stop();
+      }
+      const skipBtn = $('#skip-topic-btn');
+      const motionBlock = $('#debate-motion-block');
+      if (skipBtn) { skipBtn.disabled = true; skipBtn.textContent = 'Loading…'; }
+      if (motionBlock) motionBlock.classList.add('is-updating');
+      try {
+        const fresh = await Api.nextDebateTopic({ assignStance });
+        applyTopicInPlace(fresh);
+      } catch (err) {
+        toast(err.message || 'Could not load a new topic', 'coral');
+      } finally {
+        if (skipBtn) { skipBtn.disabled = false; skipBtn.textContent = 'New topic'; }
+        if (motionBlock) motionBlock.classList.remove('is-updating');
+      }
+    }
+
+    $('#skip-topic-btn').onclick = () => loadNewMotionInPlace();
 
     const btnHistory = $('#btn-toggle-debate-history');
     if (btnHistory) {
@@ -4436,7 +4648,6 @@ VIEW_RENDERERS['debate'] = async (mount) => {
       try {
         const fresh = await Api.nextDebateTopic({
           assignStance: true,
-          department: activeDept !== 'All' ? activeDept : '',
         });
         renderDebateView(fresh);
       } catch (e) {
@@ -4452,14 +4663,14 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
     function updateStanceUI() {
       if (selectedStance === 'for') {
-        btnFor.className = 'btn btn-primary btn-sm';
-        btnAgainst.className = 'btn btn-ghost btn-sm';
-        hintsTitle.textContent = 'Suggested Key Arguments (FOR)';
+        btnFor.className = 'debate-side-btn is-active-for';
+        btnAgainst.className = 'debate-side-btn';
+        hintsTitle.textContent = 'Points for';
         hintsList.innerHTML = (topic.forKeyPoints || []).map((p) => `<li>${esc(p)}</li>`).join('');
       } else {
-        btnFor.className = 'btn btn-ghost btn-sm';
-        btnAgainst.className = 'btn btn-primary btn-sm';
-        hintsTitle.textContent = 'Suggested Key Arguments (AGAINST)';
+        btnFor.className = 'debate-side-btn';
+        btnAgainst.className = 'debate-side-btn is-active-against';
+        hintsTitle.textContent = 'Points against';
         hintsList.innerHTML = (topic.againstKeyPoints || []).map((p) => `<li>${esc(p)}</li>`).join('');
       }
     }
@@ -4600,6 +4811,21 @@ VIEW_RENDERERS['debate'] = async (mount) => {
         speakingStartTime = Date.now();
         speakingCountdown = targetDurationSeconds;
 
+        const recTimerEl = $('#debate-rec-timer');
+        const recTimerTextEl = $('#debate-rec-timer-text');
+        if (recTimerEl && recTimerTextEl) {
+          recTimerTextEl.textContent = '00:00';
+          recTimerEl.style.display = 'inline-flex';
+          if (debateRecElapsedTimer) clearInterval(debateRecElapsedTimer);
+          debateRecElapsedTimer = setInterval(() => {
+            if (!speakingStartTime) return;
+            const elapsedSec = Math.max(0, Math.floor((Date.now() - speakingStartTime) / 1000));
+            const mm = String(Math.floor(elapsedSec / 60)).padStart(2, '0');
+            const ss = String(elapsedSec % 60).padStart(2, '0');
+            recTimerTextEl.textContent = `${mm}:${ss}`;
+          }, 1000);
+        }
+
         timerBar.style.display = 'flex';
         countdownIcon.textContent = '🔴';
         countdownText.style.color = 'var(--coral)';
@@ -4630,6 +4856,8 @@ VIEW_RENDERERS['debate'] = async (mount) => {
           onEnd: (capturedTranscript) => {
             recBtn.classList.remove('on');
             if (speakInterval) { clearInterval(speakInterval); speakInterval = null; }
+            if (debateRecElapsedTimer) { clearInterval(debateRecElapsedTimer); debateRecElapsedTimer = null; }
+            if (recTimerEl) recTimerEl.style.display = 'none';
             timerBar.style.display = 'none';
 
             actualElapsedDuration = speakingStartTime
@@ -4647,6 +4875,8 @@ VIEW_RENDERERS['debate'] = async (mount) => {
           onError: (e) => {
             recBtn.classList.remove('on');
             if (speakInterval) { clearInterval(speakInterval); speakInterval = null; }
+            if (debateRecElapsedTimer) { clearInterval(debateRecElapsedTimer); debateRecElapsedTimer = null; }
+            if (recTimerEl) recTimerEl.style.display = 'none';
             timerBar.style.display = 'none';
             $('#debate-status').textContent = 'Mic error: ' + e;
           },
@@ -4973,6 +5203,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
             const startRes = await Api.startDebateRebuttal(report._id);
             const container = $('#debate-rebuttal-container');
             container.style.display = 'block';
+            setDebateStep(2);
             btnFaceRebuttal.innerHTML = '⚔️ Rebuttal Round Active';
             btnFaceRebuttal.style.opacity = '0.7';
 
@@ -5258,6 +5489,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
       }
 
       function renderRebuttalResultCard(targetEl, openRep, reb, xpBk, newBdg) {
+        setDebateStep(3);
         const sc = reb.scores || {};
         const fb = reb.feedback || {};
         const compositeScore = Math.round(((openRep.scores?.overall || 70) + (sc.overall || 70)) / 2);
@@ -5435,9 +5667,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
       // Handler: Next Topic
       $('#btn-next-topic-res').onclick = () => {
-        toast('Loading next unattempted topic…', 'sprout');
-        previousAttemptReport = null;
-        renderDebateView();
+        loadNewMotionInPlace();
       };
 
       // Handler: Argue Opposite Side
@@ -5500,67 +5730,61 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
     mount.innerHTML = `
       <div class="debate-shell">
-        <div class="debate-topbar">
+        <header class="debate-topbar">
           <div class="debate-brand">
-            ${typeof DragonMascot !== 'undefined' && typeof DragonMascot.render === 'function' ? DragonMascot.render({ mood: 'encouraging', size: 'sm', xp: S.user?.xp || 1500 }) : '<span style="font-size:26px">⚔️</span>'}
             <div>
               <h2 class="debate-brand-title">Dragon Debate Arena</h2>
-              <div class="debate-brand-sub">Live 1v1 WebRTC Voice &bull; Masked Audio &bull; AI Judge</div>
+              <div class="debate-brand-sub">Live peer audio with voice masking and AI judging</div>
             </div>
             ${renderArenaModeSwitcher('live')}
           </div>
           <div class="debate-topbar-right">
-            <span class="pill sprout">🎭 Voice Mask Ready</span>
+            <span class="debate-stats-line">Voice mask ready</span>
           </div>
-        </div>
+        </header>
 
-        <div class="debate-dept-strip">
-          <span class="debate-dept-label">Department</span>
-          <div class="row gap-xs" id="live-dept-pills" style="flex-wrap:nowrap">
-            ${DEPARTMENTS.map((dept) => `
-              <button type="button" class="debate-dept-chip ${dept === activeDept ? 'active' : ''}" data-live-dept="${dept}">${dept}</button>
-            `).join('')}
+        <section class="debate-live-hero">
+          <div style="flex:1;min-width:240px">
+            <h3 class="debate-live-title">Debate another student live</h3>
+            <p class="debate-live-desc">You are paired on opposite sides (For vs Against) across three timed rounds over pitch-masked peer-to-peer audio.</p>
           </div>
-        </div>
-
-        <div class="debate-stage" style="gap:14px">
-          <div class="row" style="align-items:center;flex-wrap:wrap;gap:12px">
-            <div style="flex:1;min-width:220px">
-              <div style="font-size:15px;font-weight:800;color:var(--color-text)">Match with a Fellow Student</div>
-              <div style="font-size:13px;color:var(--color-text-muted);margin-top:2px">Paired opposite stances (FOR vs AGAINST) across 3 timed rounds with pitch-masked P2P audio.</div>
-            </div>
-            <div id="live-queue-box">
-              ${queueStatus.queued ? `
-                <div class="row gap-sm" style="align-items:center;flex-wrap:wrap;padding:8px 12px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid var(--emerald)">
-                  <strong style="color:var(--emerald);font-size:13px">🔍 Queue #${queueStatus.position || 1} — finding opponent…</strong>
-                  <button type="button" class="btn btn-ghost btn-sm" id="btn-live-cancel-queue">Cancel</button>
+          <div id="live-queue-box">
+            ${queueStatus.queued ? `
+              <div>
+                <div class="row gap-sm" style="align-items:center;flex-wrap:wrap;padding:9px 14px;border-radius:10px;background:rgba(16,185,129,0.1);border:1px solid var(--debate-for)">
+                  <strong style="color:var(--debate-for);font-size:13px">Searching (position ${queueStatus.position || 1})</strong>
+                  <button type="button" class="debate-link-btn" id="btn-live-cancel-queue">Cancel</button>
                 </div>
-              ` : `
-                <button type="button" class="btn btn-primary" id="btn-live-find-match">🎙️ Find Live Opponent</button>
-              `}
-            </div>
+                <div id="live-queue-nudge" class="debate-queue-nudge" style="display:none" role="status" aria-live="polite">
+                  <span>Taking a moment to find a live opponent.</span>
+                  <button type="button" class="debate-link-btn" id="btn-live-nudge-ai">Practice vs Veritas-Drake AI</button>
+                </div>
+              </div>
+            ` : `
+              <button type="button" class="btn btn-primary" id="btn-live-find-match">Find opponent</button>
+            `}
           </div>
-        </div>
+        </section>
 
-        <div class="card">
-          <div class="section-title" style="font-family:'Plus Jakarta Sans','Inter',sans-serif;text-transform:none;font-size:15px">Recent Live Matches</div>
+        <div>
+          <h3 class="debate-prep-heading" style="margin-bottom:10px">Recent live matches</h3>
           ${matches.length === 0 ? `
-            <p class="text-sm" style="color:var(--cream-dim);margin:6px 0 0">No live peer debates yet. Click Find Live Opponent above to start your first clash!</p>
+            <p style="font-size:13.5px;color:var(--color-text-muted);margin:0">No live peer debates yet. Choose Find opponent to start your first match.</p>
           ` : `
-            <div class="col gap-xs" style="margin-top:8px">
+            <div>
               ${matches.map((m) => `
-                <div class="row" style="padding:10px 12px;border:1px solid var(--white-border);border-radius:10px;align-items:center;flex-wrap:wrap;gap:10px">
+                <div class="debate-match-row">
                   <div style="flex:1;min-width:200px">
-                    <div style="font-weight:700;color:var(--cream-bright)">${esc(m.topicTitle || 'Debate Match')}</div>
-                    <div style="font-size:12px;color:var(--cream-dim);margin-top:2px">
-                      Your Side: <strong style="color:${m.myStance === 'for' ? 'var(--emerald)' : 'var(--coral)'}">${esc((m.myStance || 'for').toUpperCase())}</strong>
-                      &bull; Opponent: ${esc(m.opponentAlias || 'Opponent')}
-                      &bull; ${(m.turns || []).length}/6 turns
-                      ${m.verdict?.winnerStance ? `&bull; Winner: <strong>${esc(m.verdict.winnerStance.toUpperCase())}</strong>` : ''}
+                    <div style="font-weight:700;font-size:15px;color:var(--color-text)">${esc(m.topicTitle || 'Debate match')}</div>
+                    <div style="font-size:12.5px;color:var(--color-text-muted);margin-top:3px">
+                      Side: <strong style="color:${m.myStance === 'for' ? 'var(--debate-for)' : '#fb7185'}">${esc(m.myStance === 'for' ? 'For' : 'Against')}</strong>
+                      , opponent ${esc(m.opponentAlias || 'challenger')}
+                      , ${(m.turns || []).length}/6 rounds submitted
+                      ${m.verdict?.winnerStance ? `, winner: <strong>${esc(m.verdict.winnerStance)}</strong>` : ''}
                     </div>
                   </div>
-                  <button type="button" class="btn btn-sm ${m.status === 'active' ? 'btn-primary' : 'btn-ghost'}" data-open-live-match="${m._id}">
-                    ${m.status === 'active' ? 'Resume Live Match →' : 'View Verdict'}
+                  <button type="button" class="debate-link-btn" data-open-live-match="${m._id}">
+                    ${m.status === 'active' ? 'Resume match' : 'View verdict'}
                   </button>
                 </div>
               `).join('')}
@@ -5572,14 +5796,6 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
     bindArenaModeSwitcher();
 
-    $$('#live-dept-pills button').forEach((b) => {
-      b.onclick = () => {
-        activeDept = b.dataset.liveDept;
-        localStorage.setItem('lingrow_debate_dept', activeDept);
-        renderLiveDebateHub();
-      };
-    });
-
     $$('[data-open-live-match]').forEach((b) => {
       b.onclick = async () => {
         const id = b.dataset.openLiveMatch;
@@ -5590,12 +5806,18 @@ VIEW_RENDERERS['debate'] = async (mount) => {
 
     function startQueuePolling() {
       if (arenaQueuePoll) clearInterval(arenaQueuePoll);
+      if (arenaQueueNudgeTimer) { clearTimeout(arenaQueueNudgeTimer); arenaQueueNudgeTimer = null; }
+      arenaQueueNudgeTimer = setTimeout(() => {
+        const nudge = document.getElementById('live-queue-nudge');
+        if (nudge && document.getElementById('btn-live-cancel-queue')) {
+          nudge.style.display = 'flex';
+        }
+      }, 15000);
       arenaQueuePoll = setInterval(async () => {
         try {
           const st = await Api.liveDebateQueueStatus();
           if (st.matched && st.match) {
-            clearInterval(arenaQueuePoll);
-            arenaQueuePoll = null;
+            clearAllTimers();
             toast('Opponent found! Entering Live Debate Arena…', 'sprout');
             openLiveDebateMatch(st.match);
           }
@@ -5604,6 +5826,17 @@ VIEW_RENDERERS['debate'] = async (mount) => {
     }
 
     if (queueStatus.queued) startQueuePolling();
+
+    const btnNudgeAi = $('#btn-live-nudge-ai');
+    if (btnNudgeAi) {
+      btnNudgeAi.onclick = async () => {
+        btnNudgeAi.disabled = true;
+        try { await Api.leaveLiveDebateQueue(); } catch (_) {}
+        arenaMode = 'ai';
+        clearAllTimers();
+        renderDebateView();
+      };
+    }
 
     const btnCancel = $('#btn-live-cancel-queue');
     if (btnCancel) {
@@ -5624,7 +5857,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
         btnFind.disabled = true;
         btnFind.textContent = 'Joining matchmaking…';
         try {
-          const res = await Api.joinLiveDebateQueue({ department: activeDept });
+          const res = await Api.joinLiveDebateQueue({ department: 'All' });
           if (res.matched && res.match) {
             toast('Matched! Entering Live Debate Arena…', 'sprout');
             openLiveDebateMatch(res.match);
@@ -5633,7 +5866,7 @@ VIEW_RENDERERS['debate'] = async (mount) => {
           renderLiveDebateHub();
         } catch (err) {
           btnFind.disabled = false;
-          btnFind.textContent = '🎙️ Find Live 1v1 Debate Opponent';
+          btnFind.textContent = 'Find opponent';
           toast(err.message || 'Failed to enter live debate queue', 'coral');
         }
       };

@@ -944,7 +944,12 @@ router.get('/history', requireAuth, async (req, res) => {
 
 // GET /api/debate/attempts/me — Returns user's debate history
 router.get('/attempts/me', requireAuth, async (req, res) => {
-  res.json(await DebateAttempt.find({ user: req.user._id }).populate('topic').sort({ createdAt: -1 }).limit(50));
+  res.json(
+    await DebateAttempt.find({ user: req.user._id })
+      .populate('topic', 'topic department level difficulty')
+      .sort({ createdAt: -1 })
+      .limit(50)
+  );
 });
 
 // POST /api/debate/rebuttal/start — Generates AI counter-argument and returns rebuttal token

@@ -8,6 +8,34 @@ const { sanitizeText } = require('./interestTaxonomyService');
 const { scoreDebate, stripTranscriptTags } = require('./llmService');
 const { awardXP, maybeAwardBadge } = require('./progressService');
 const { getIceServers } = require('./peerService');
+const { chatCompletion, DEFAULT_DRAFT_MODEL } = require('./ollamaClient');
+
+// Bounded in-process concurrency queue so simultaneous match endings don't overwhelm Ollama/GPU
+const MAX_CONCURRENT_JUDGES = Math.max(1, parseInt(process.env.LLM_DEBATE_CONCURRENCY, 10) || 1);
+let activeJudgeJobs = 0;
+const judgeWaitQueue = [];
+
+function runQueuedJudge(taskFn) {
+  return new Promise((resolve, reject) => {
+    const execute = async () => {
+      activeJudgeJobs += 1;
+      try {
+        resolve(await taskFn());
+      } catch (err) {
+        reject(err);
+      } finally {
+        activeJudgeJobs -= 1;
+        const next = judgeWaitQueue.shift();
+        if (next) next();
+      }
+    };
+    if (activeJudgeJobs < MAX_CONCURRENT_JUDGES) {
+      execute();
+    } else {
+      judgeWaitQueue.push(execute);
+    }
+  });
+}
 
 const DRAGON_CALL_SIGNS = [
   'Crimson-Wyvern',
@@ -258,17 +286,19 @@ async function pushLiveDebateSignal({ match, user, type, payload = null }) {
     throw err;
   }
 
-  match.signals.push({
+  const sig = {
     fromId: user._id,
     type,
     payload: payload || null,
     createdAt: new Date(),
-  });
-  if (match.signals.length > 80) {
-    match.signals = match.signals.slice(-80);
-  }
-  await match.save();
-  const last = match.signals[match.signals.length - 1];
+  };
+  const updated = await LiveDebateMatch.findByIdAndUpdate(
+    match._id,
+    { $push: { signals: { $each: [sig], $slice: -80 } } },
+    { returnDocument: 'after', select: 'signals' }
+  );
+  const list = updated && Array.isArray(updated.signals) ? updated.signals : [];
+  const last = list[list.length - 1];
   return { ok: true, signalId: last ? String(last._id) : null };
 }
 
@@ -309,7 +339,7 @@ async function recordLiveDebateTurn({ match, user, text, round = null, durationS
     throw err;
   }
 
-  match.turns.push({
+  const entry = {
     round: chosenRound,
     roundName: ROUND_NAMES[chosenRound],
     speakerId: user._id,
@@ -319,11 +349,27 @@ async function recordLiveDebateTurn({ match, user, text, round = null, durationS
     wordCount: words.length,
     durationSeconds: Math.max(0, Math.round(Number(durationSeconds) || 0)),
     createdAt: new Date(),
-  });
+  };
 
-  await match.save();
+  // Atomic conditional $push avoids VersionError races and prevents duplicate rounds concurrently
+  const updated = await LiveDebateMatch.findOneAndUpdate(
+    {
+      _id: match._id,
+      status: 'active',
+      turns: { $not: { $elemMatch: { speakerId: user._id, round: chosenRound } } },
+    },
+    { $push: { turns: entry } },
+    { returnDocument: 'after' }
+  );
+
+  if (!updated) {
+    const err = new Error(`You already delivered your Round ${chosenRound} (${ROUND_NAMES[chosenRound]}) argument or the match has ended.`);
+    err.status = 409;
+    throw err;
+  }
+
   return {
-    match: serializeLiveDebateForUser(match, uid),
+    match: serializeLiveDebateForUser(updated, uid),
   };
 }
 
@@ -349,6 +395,68 @@ async function scoreSideSpeech({ topicTitle, stance, turns }) {
   };
 }
 
+async function judgeBothSidesComparative({ topicTitle, forTurns, againstTurns }) {
+  const emptyRubric = { logic: 0, persuasion: 0, clarity: 0, vocabulary: 0, structure: 0, overall: 0 };
+  const clampScore = (v, fallback = 65) => {
+    const n = Number(v);
+    return Number.isFinite(n) ? Math.max(30, Math.min(98, Math.round(n))) : fallback;
+  };
+
+  // Single comparative LLM prompt when BOTH sides spoke (halves Ollama GPU calls vs 2 parallel scoreDebate calls)
+  if (forTurns.length > 0 && againstTurns.length > 0 && process.env.NODE_ENV !== 'test') {
+    const forCombined = forTurns.map((t) => `[${t.roundName.toUpperCase()}] ${t.text}`).join(' ');
+    const againstCombined = againstTurns.map((t) => `[${t.roundName.toUpperCase()}] ${t.text}`).join(' ');
+    try {
+      const llmRes = await chatCompletion({
+        model: DEFAULT_DRAFT_MODEL,
+        temperature: 0.2,
+        numPredict: 600,
+        timeoutMs: 28000,
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are an impartial collegiate debate judge comparing FOR and AGAINST speeches head-to-head. Return STRICT JSON only: {"forScore":75,"againstScore":72,"forSummary":"1 sentence","againstSummary":"1 sentence","judgeReason":"1-2 sentences comparing both sides","forRubric":{"logic":75,"persuasion":74,"clarity":76,"vocabulary":72,"structure":75},"againstRubric":{"logic":72,"persuasion":71,"clarity":74,"vocabulary":70,"structure":73}}',
+          },
+          {
+            role: 'user',
+            content: `MOTION: "${topicTitle}"\n\nFOR SPEECH (${forTurns.length} round(s)):\n${forCombined}\n\nAGAINST SPEECH (${againstTurns.length} round(s)):\n${againstCombined}`,
+          },
+        ],
+      });
+      const raw = llmRes && llmRes.content ? String(llmRes.content) : '';
+      const jsonMatch = raw.replace(/```json\s*/gi, '').replace(/```\s*/g, '').match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        if (Number.isFinite(Number(parsed.forScore)) && Number.isFinite(Number(parsed.againstScore))) {
+          const forScore = clampScore(parsed.forScore);
+          const againstScore = clampScore(parsed.againstScore);
+          const forRubric = { ...emptyRubric, ...(parsed.forRubric || {}), overall: forScore };
+          const againstRubric = { ...emptyRubric, ...(parsed.againstRubric || {}), overall: againstScore };
+          return {
+            forEval: {
+              scores: forRubric,
+              summary: sanitizeText(parsed.forSummary || `FOR delivered ${forTurns.length} round(s).`, 280),
+            },
+            againstEval: {
+              scores: againstRubric,
+              summary: sanitizeText(parsed.againstSummary || `AGAINST delivered ${againstTurns.length} round(s).`, 280),
+            },
+            judgeReason: sanitizeText(parsed.judgeReason || '', 360),
+          };
+        }
+      }
+    } catch (_err) {
+      // Fall through cleanly to sequential scoreDebate fallback
+    }
+  }
+
+  // Sequential fallback preserves exact deterministic/rubric scoring without doubling GPU contention
+  const forEval = await scoreSideSpeech({ topicTitle, stance: 'for', turns: forTurns });
+  const againstEval = await scoreSideSpeech({ topicTitle, stance: 'against', turns: againstTurns });
+  return { forEval, againstEval, judgeReason: '' };
+}
+
 async function endAndJudgeLiveDebate({ match, user }) {
   const uid = String(user._id);
   const now = new Date();
@@ -358,18 +466,17 @@ async function endAndJudgeLiveDebate({ match, user }) {
     const forTurns = turns.filter((t) => t.stance === 'for');
     const againstTurns = turns.filter((t) => t.stance === 'against');
 
-    const [forEval, againstEval] = await Promise.all([
-      scoreSideSpeech({ topicTitle: match.topicTitle, stance: 'for', turns: forTurns }),
-      scoreSideSpeech({ topicTitle: match.topicTitle, stance: 'against', turns: againstTurns }),
-    ]);
+    const { forEval, againstEval, judgeReason: llmReason } = await runQueuedJudge(() =>
+      judgeBothSidesComparative({ topicTitle: match.topicTitle, forTurns, againstTurns })
+    );
 
     const forScore = forEval.scores.overall;
     const againstScore = againstEval.scores.overall;
     const winnerStance = forScore > againstScore ? 'for' : againstScore > forScore ? 'against' : 'tie';
 
-    const judgeReason = winnerStance === 'tie'
+    const judgeReason = llmReason || (winnerStance === 'tie'
       ? `Deadlocked Arena Clash (${forScore} vs ${againstScore}) — both FOR and AGAINST matched persuasion and structure cleanly.`
-      : `${winnerStance.toUpperCase()} wins the Dragon Debate Arena (${forScore} FOR vs ${againstScore} AGAINST) with stronger evidence density and round progression.`;
+      : `${winnerStance.toUpperCase()} wins the Dragon Debate Arena (${forScore} FOR vs ${againstScore} AGAINST) with stronger evidence density and round progression.`);
 
     match.status = 'ended';
     match.endedAt = now;

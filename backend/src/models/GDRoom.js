@@ -38,7 +38,12 @@ const gdRoomSchema = new mongoose.Schema(
       }
     ],
     startedAt: Date,
-    endedAt: Date
+    endedAt: Date,
+    activeSpeaker: {
+      student: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+      studentName: { type: String, default: '' },
+      startedAt: { type: Date, default: null },
+    },
   },
   { timestamps: true }
 );

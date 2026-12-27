@@ -364,7 +364,7 @@ async function recordPeerTurn({ session, user, text, durationSeconds = 0, llmFn 
     if (corr && corr.corrected) grammarHint = corr.corrected;
   } catch (_err) {}
 
-  session.turns.push({
+  const userTurn = {
     speakerType: 'user',
     speakerId: user._id,
     alias: myAlias,
@@ -373,15 +373,16 @@ async function recordPeerTurn({ session, user, text, durationSeconds = 0, llmFn 
     durationSeconds: Math.max(0, Math.round(Number(durationSeconds) || 0)),
     grammarCorrection: grammarHint,
     createdAt: new Date(),
-  });
+  };
 
+  const turnsToPush = [userTurn];
   let aiReplyTurn = null;
-  if (session.mode === 'ai_sparring' && session.turns.length < (session.roundTarget || 6) + 2) {
+  if (session.mode === 'ai_sparring' && session.turns.length + 1 < (session.roundTarget || 6) + 2) {
     const replyText = await generateAiPeerTurn({
       topic: session.topic,
-      historyTurns: session.turns,
+      historyTurns: [...(session.turns || []), userTurn],
       studentText: cleanText,
-      turnCount: session.turns.length,
+      turnCount: (session.turns || []).length + 1,
       llmFn,
     });
     aiReplyTurn = {
@@ -394,12 +395,18 @@ async function recordPeerTurn({ session, user, text, durationSeconds = 0, llmFn 
       grammarCorrection: '',
       createdAt: new Date(),
     };
-    session.turns.push(aiReplyTurn);
+    turnsToPush.push(aiReplyTurn);
   }
 
-  await session.save();
+  // Atomic $push prevents Mongoose VersionError when two peers submit simultaneously
+  const updated = await PeerSession.findByIdAndUpdate(
+    session._id,
+    { $push: { turns: { $each: turnsToPush } } },
+    { returnDocument: 'after' }
+  );
+  const finalSession = updated || session;
   return {
-    session: serializePeerSessionForUser(session, uid),
+    session: serializePeerSessionForUser(finalSession, uid),
     aiReply: aiReplyTurn ? aiReplyTurn.text : null,
     grammarCorrection: grammarHint || null,
   };
@@ -585,18 +592,21 @@ async function pushPeerSignal({ session, user, type, payload = null }) {
     throw err;
   }
 
-  session.signals.push({
+  // Atomic $push + $slice prevents signal races during simultaneous offer/answer/ICE exchange
+  const sig = {
     fromId: user._id,
     type,
     payload: payload || null,
     createdAt: new Date(),
-  });
-  if (session.signals.length > 80) {
-    session.signals = session.signals.slice(-80);
-  }
-  await session.save();
+  };
+  const updated = await PeerSession.findByIdAndUpdate(
+    session._id,
+    { $push: { signals: { $each: [sig], $slice: -80 } } },
+    { returnDocument: 'after', select: 'signals' }
+  );
 
-  const last = session.signals[session.signals.length - 1];
+  const list = updated && Array.isArray(updated.signals) ? updated.signals : [];
+  const last = list[list.length - 1];
   return {
     ok: true,
     signalId: last ? String(last._id) : null,

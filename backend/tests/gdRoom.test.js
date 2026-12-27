@@ -90,22 +90,56 @@ describe('Teacher-Led Group Discussion (GD) Rooms API', () => {
     expect(startRes.status).toBe(200);
     expect(startRes.body.status).toBe('IN_PROGRESS');
 
-    // 5. Students submit speech contributions
-    const speech1 = await request(app)
-      .post(`/api/gd/rooms/${roomId}/speech`)
+    // 5. Students submit speech contributions (simultaneously — atomic $push prevents VersionError)
+    const floorOn = await request(app)
+      .post(`/api/gd/rooms/${roomId}/floor`)
       .set('Authorization', `Bearer ${student1Token}`)
-      .send({ text: 'In my opinion, preparing technical algorithms and communication skills is essential for campus placements.' });
+      .send({ active: true });
+    expect(floorOn.status).toBe(200);
+    expect(floorOn.body.activeSpeaker.studentName).toBe('Student Participant 1');
+
+    const [speech1, speech2] = await Promise.all([
+      request(app)
+        .post(`/api/gd/rooms/${roomId}/speech`)
+        .set('Authorization', `Bearer ${student1Token}`)
+        .send({ text: 'In my opinion, preparing technical algorithms and communication skills is essential for campus placements.' }),
+      request(app)
+        .post(`/api/gd/rooms/${roomId}/speech`)
+        .set('Authorization', `Bearer ${student2Token}`)
+        .send({ text: 'I agree with your point. However, practicing mock interviews also builds confidence.' }),
+    ]);
 
     expect(speech1.status).toBe(200);
-
-    const speech2 = await request(app)
-      .post(`/api/gd/rooms/${roomId}/speech`)
-      .set('Authorization', `Bearer ${student2Token}`)
-      .send({ text: 'I agree with your point. However, practicing mock interviews also builds confidence.' });
-
     expect(speech2.status).toBe(200);
 
-    // 6. End session & evaluate AI reports
+    const afterSpeech = await request(app)
+      .get(`/api/gd/rooms/${roomId}`)
+      .set('Authorization', `Bearer ${student1Token}`);
+    expect(afterSpeech.body.transcripts.length).toBe(2);
+    expect(afterSpeech.body.activeSpeaker?.student || null).toBe(null);
+
+    // Lightweight delta polling (?sinceCount=N) avoids full transcripts & populate joins
+    const unchangedPoll = await request(app)
+      .get(`/api/gd/rooms/${roomId}?sinceCount=2`)
+      .set('Authorization', `Bearer ${student1Token}`);
+    expect(unchangedPoll.status).toBe(200);
+    expect(unchangedPoll.body.unchanged).toBe(true);
+    expect(unchangedPoll.body.newTranscripts).toEqual([]);
+
+    const deltaPoll = await request(app)
+      .get(`/api/gd/rooms/${roomId}?sinceCount=1`)
+      .set('Authorization', `Bearer ${student1Token}`);
+    expect(deltaPoll.status).toBe(200);
+    expect(deltaPoll.body.unchanged).toBe(false);
+    expect(deltaPoll.body.newTranscripts.length).toBe(1);
+
+    // 6. Students cannot end a teacher-created GD room (403)
+    const studentEnd = await request(app)
+      .post(`/api/gd/rooms/${roomId}/end`)
+      .set('Authorization', `Bearer ${student1Token}`);
+    expect(studentEnd.status).toBe(403);
+
+    // 7. Teacher ends session & evaluates AI reports
     const endRes = await request(app)
       .post(`/api/gd/rooms/${roomId}/end`)
       .set('Authorization', `Bearer ${teacherToken}`);

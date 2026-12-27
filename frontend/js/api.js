@@ -430,10 +430,14 @@ const Api = {
   // Teacher-Led Group Discussion (GD) Rooms
   createGdRoom(payload) { return this.post('/gd/rooms', payload); },
   getGdRooms() { return this.get('/gd/rooms'); },
-  getGdRoom(id) { return this.get(`/gd/rooms/${id}`); },
+  getGdRoom(id, sinceCount = null) {
+    const qs = sinceCount !== null && sinceCount !== undefined ? `?sinceCount=${encodeURIComponent(sinceCount)}` : '';
+    return this.get(`/gd/rooms/${id}${qs}`);
+  },
   joinGdRoom(id) { return this.post(`/gd/rooms/${id}/join`); },
   leaveGdRoom(id) { return this.post(`/gd/rooms/${id}/leave`); },
   startGdRoom(id) { return this.post(`/gd/rooms/${id}/start`); },
+  setGdFloor(id, active) { return this.post(`/gd/rooms/${id}/floor`, { active: Boolean(active) }); },
   submitGdSpeech(id, text) { return this.post(`/gd/rooms/${id}/speech`, { text }); },
   endGdRoom(id) { return this.post(`/gd/rooms/${id}/end`); },
   getGdReport(id) { return this.get(`/gd/rooms/${id}/report`); },
