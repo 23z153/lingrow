@@ -147,11 +147,11 @@
       "questionId": "T001-Q011",
       "questionText": "Which of the following is an incomplete sentence (a fragment)?",
       "optionA": "Because the lecture begins.",
-      "optionB": "The assignment requires.",
+      "optionB": "The student reads quietly.",
       "optionC": "She is reading.",
       "optionD": "The lecture begins at 9 AM.",
       "correctOption": "Option A",
-      "explanation": "'Because the lecture begins' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the lecture begins.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -160,12 +160,12 @@
     {
       "questionId": "T001-Q012",
       "questionText": "Which of the following is an incomplete sentence (a fragment)?",
-      "optionA": "The university provides.",
+      "optionA": "The bell rings loudly.",
       "optionB": "Because the assignment requires.",
       "optionC": "The assignment requires much effort.",
       "optionD": "She is reading.",
       "correctOption": "Option B",
-      "explanation": "'Because the assignment requires' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the assignment requires.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -176,10 +176,10 @@
       "questionText": "Which of the following is an incomplete sentence (a fragment)?",
       "optionA": "Because the university provides.",
       "optionB": "She is reading.",
-      "optionC": "The research paper discusses.",
+      "optionC": "The class begins on time.",
       "optionD": "The university provides many resources.",
       "correctOption": "Option A",
-      "explanation": "'Because the university provides' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the university provides.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -189,11 +189,11 @@
       "questionId": "T001-Q014",
       "questionText": "Which of the following is an incomplete sentence (a fragment)?",
       "optionA": "She is reading.",
-      "optionB": "The laboratory opens.",
+      "optionB": "The door opens at eight.",
       "optionC": "The research paper discusses the results.",
       "optionD": "Because the research paper discusses.",
       "correctOption": "Option D",
-      "explanation": "'Because the research paper discusses' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the research paper discusses.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -204,10 +204,10 @@
       "questionText": "Which of the following is an incomplete sentence (a fragment)?",
       "optionA": "Because the laboratory opens.",
       "optionB": "She is reading.",
-      "optionC": "The presentation shows.",
+      "optionC": "The lights turn on.",
       "optionD": "The laboratory opens every day.",
       "correctOption": "Option A",
-      "explanation": "'Because the laboratory opens' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the laboratory opens.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -219,9 +219,9 @@
       "optionA": "The presentation shows good ideas.",
       "optionB": "Because the presentation shows.",
       "optionC": "She is reading.",
-      "optionD": "The exam tests.",
+      "optionD": "The students take notes.",
       "correctOption": "Option B",
-      "explanation": "'Because the presentation shows' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the presentation shows.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -232,10 +232,10 @@
       "questionText": "Which of the following is an incomplete sentence (a fragment)?",
       "optionA": "Because the exam tests.",
       "optionB": "She is reading.",
-      "optionC": "The student studies.",
+      "optionC": "The student studies hard.",
       "optionD": "The exam tests our knowledge.",
       "correctOption": "Option A",
-      "explanation": "'Because the exam tests' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the exam tests.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -247,9 +247,9 @@
       "optionA": "The student studies in the library.",
       "optionB": "She is reading.",
       "optionC": "Because the student studies.",
-      "optionD": "The professor explains.",
+      "optionD": "The teacher smiles.",
       "correctOption": "Option C",
-      "explanation": "'Because the student studies' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the student studies.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -259,11 +259,11 @@
       "questionId": "T001-Q019",
       "questionText": "Which of the following is an incomplete sentence (a fragment)?",
       "optionA": "Because the professor explains.",
-      "optionB": "The librarian helps.",
+      "optionB": "The librarian helps everyone.",
       "optionC": "The professor explains the topic.",
       "optionD": "She is reading.",
       "correctOption": "Option A",
-      "explanation": "'Because the professor explains' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the professor explains.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -275,9 +275,9 @@
       "optionA": "She is reading.",
       "optionB": "The librarian helps students.",
       "optionC": "Because the librarian helps.",
-      "optionD": "The lecture begins.",
+      "optionD": "The lecture begins soon.",
       "correctOption": "Option C",
-      "explanation": "'Because the librarian helps' is a complete sentence because it contains both a subject and a verb and expresses a complete thought.",
+      "explanation": "'Because the librarian helps.' is a fragment because 'because' introduces a dependent clause that needs a main clause to finish the thought.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -454,12 +454,12 @@
     {
       "questionId": "T001-Q033",
       "questionText": "Choose the sentence with the correct word order.",
-      "optionA": "At 9 am the lecture begins.",
+      "optionA": "At begins the lecture 9 AM.",
       "optionB": "The lecture begins at 9 AM.",
       "optionC": "Begins the lecture at 9 AM.",
       "optionD": "The lecture at 9 AM begins.",
       "correctOption": "Option B",
-      "explanation": "A complete sentence must contain a subject and a verb to express a complete thought.",
+      "explanation": "Standard English statement order is Subject + Verb + Time: 'The lecture begins at 9 AM.'",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -511,11 +511,11 @@
       "questionId": "T001-Q037",
       "questionText": "Choose the sentence with the correct word order.",
       "optionA": "Opens the laboratory every day.",
-      "optionB": "Every day the laboratory opens.",
+      "optionB": "Opens every the laboratory day.",
       "optionC": "The laboratory every day opens.",
       "optionD": "The laboratory opens every day.",
       "correctOption": "Option D",
-      "explanation": "A complete sentence must contain a subject and a verb to express a complete thought.",
+      "explanation": "Standard English statement order is Subject + Verb + Time: 'The laboratory opens every day.'",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -553,11 +553,11 @@
       "questionId": "T001-Q040",
       "questionText": "Choose the sentence with the correct word order.",
       "optionA": "Studies the student in the library.",
-      "optionB": "In the library the student studies.",
+      "optionB": "The student in studies the library.",
       "optionC": "The student studies in the library.",
       "optionD": "The student in the library studies.",
       "correctOption": "Option C",
-      "explanation": "A complete sentence must contain a subject and a verb to express a complete thought.",
+      "explanation": "Standard English statement order is Subject + Verb + Place: 'The student studies in the library.'",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"

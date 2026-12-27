@@ -366,22 +366,31 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
     const visibleTopics = grammarTopics.slice(startIdx, startIdx + ADMIN_PAGE_SIZE);
 
     tbody.innerHTML = visibleTopics.length
-      ? visibleTopics.map(t => `
+      ? visibleTopics.map(t => {
+          const lStatus = t.lesson && t.lesson.status;
+          const lessonBadge = lStatus === 'published'
+            ? `<span class="pill emerald" style="font-size:10px;margin-left:6px">Lesson Live</span>`
+            : lStatus === 'draft'
+              ? `<span class="pill amber" style="font-size:10px;margin-left:6px">Draft</span>`
+              : '';
+          return `
           <tr class="tr-hover">
-            <td style="padding:10px 12px"><strong>${esc(t.title)}</strong></td>
+            <td style="padding:10px 12px"><strong>${esc(t.title)}</strong>${lessonBadge}</td>
             <td style="padding:10px 12px"><span class="pill sprout" style="font-size:10.5px">${esc(t.category)}</span></td>
             <td style="padding:10px 12px"><span class="pill voice" style="font-size:10.5px">${t.level}</span></td>
             <td style="padding:10px 12px">${t.videoUrl ? `<span class="pill emerald" style="font-size:10.5px">📹 Video</span>` : `<span style="color:var(--color-text-muted);font-size:12px">No video</span>`}</td>
             <td style="padding:10px 12px;white-space:nowrap"><strong>${t.questions ? t.questions.length : (t.questionCount || 0)} MCQs</strong></td>
             <td style="padding:10px 12px">
               <div class="row gap-xs" style="flex-wrap:nowrap">
+                ${lStatus ? `<button class="btn btn-secondary btn-xs" data-preview-lesson="${t._id}">Preview</button>` : ''}
                 <button class="btn btn-primary btn-xs" data-manage-qb="${t._id}">Questions</button>
                 <button class="btn btn-ghost btn-xs" data-edit-topic="${t._id}">Edit</button>
                 <button class="btn btn-danger btn-xs" data-delete-topic="${t._id}">Delete</button>
               </div>
             </td>
           </tr>
-        `).join('')
+        `;
+        }).join('')
       : '<tr><td colspan="6">No topics found. Click "+ Add New Topic" to create one.</td></tr>';
 
     const pageBtnsHtml = getAdminPaginationPages(adminCurrentPage, totalPages).map(item => {
@@ -452,6 +461,42 @@ VIEW_RENDERERS['a-content'] = async (mount) => {
       btn.onclick = () => {
         const t = grammarTopics.find(x => x._id === btn.dataset.manageQb);
         if (t) openQuestionBankModal(t, () => setView('a-content'));
+      };
+    });
+
+    tbody.querySelectorAll('[data-preview-lesson]').forEach(btn => {
+      btn.onclick = async () => {
+        try {
+          const data = await Api.adminGetGrammarLesson(btn.dataset.previewLesson);
+          if (!data || !data.lesson) {
+            toast('No lesson found for this topic.', 'amber');
+            return;
+          }
+          if (typeof window.renderGrammarLessonPage === 'function') {
+            window.renderGrammarLessonPage(mount, data, {
+              isAdminPreview: true,
+              onBack: () => setView('a-content'),
+              onNavigateTopic: async (targetId) => {
+                try {
+                  const nextData = await Api.adminGetGrammarLesson(targetId);
+                  if (nextData && nextData.lesson) {
+                    window.renderGrammarLessonPage(mount, nextData, {
+                      isAdminPreview: true,
+                      onBack: () => setView('a-content'),
+                      onNavigateTopic: async (id2) => {
+                        const d2 = await Api.adminGetGrammarLesson(id2);
+                        if (d2 && d2.lesson) window.renderGrammarLessonPage(mount, d2, { isAdminPreview: true, onBack: () => setView('a-content') });
+                      },
+                    });
+                  } else {
+                    toast('That neighbor topic does not have a lesson yet.', 'amber');
+                  }
+                } catch (e) { apiError(e); }
+              },
+            });
+            if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'auto' });
+          }
+        } catch (err) { apiError(err); }
       };
     });
   }

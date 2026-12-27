@@ -120,7 +120,7 @@ async function getEligibleStudentsForExam(exam) {
 }
 
 /**
- * Lists all 243 GrammarTopics with real question counts grouped by unit.
+ * Lists all GrammarTopics with real question counts grouped by unit.
  */
 async function getTopicsSummary() {
   const topics = await GrammarTopic.find(

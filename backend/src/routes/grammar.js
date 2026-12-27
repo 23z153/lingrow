@@ -5,8 +5,52 @@ const GrammarTopic = require('../models/GrammarTopic');
 const GrammarAttempt = require('../models/GrammarAttempt');
 const GrammarProgress = require('../models/GrammarProgress');
 const GrammarTestSession = require('../models/GrammarTestSession');
+const GrammarLessonProgress = require('../models/GrammarLessonProgress');
 const { awardXP, maybeAwardBadge } = require('../services/progressService');
 const { canUserAccessLevel, recordActivityCompletion } = require('../services/progressionEngine');
+
+const LESSON_SECTION_ORDER = {
+  hook: 1,
+  outcomes: 2,
+  definition: 3,
+  visuals: 4,
+  rules: 5,
+  examples: 6,
+  mistakes: 7,
+  memoryTrick: 8,
+  summary: 9,
+  test: 10,
+};
+
+function sanitizeLessonProgress(doc) {
+  if (!doc) {
+    return {
+      maxSectionReached: '',
+      sectionsVisited: [],
+      quickChecks: [],
+      firstAttemptScore: null,
+      latestRetryScore: null,
+      attemptsCount: 0,
+      lessonVersion: null,
+      skippedToTest: false,
+    };
+  }
+  return {
+    maxSectionReached: doc.maxSectionReached || '',
+    sectionsVisited: Array.isArray(doc.sectionsVisited) ? doc.sectionsVisited : [],
+    quickChecks: Array.isArray(doc.quickChecks) ? doc.quickChecks : [],
+    firstAttemptScore: doc.firstAttemptScore ?? null,
+    latestRetryScore: doc.latestRetryScore ?? null,
+    attemptsCount: doc.attemptsCount || 0,
+    lessonVersion: doc.lessonVersion ?? null,
+    skippedToTest: Boolean(doc.skippedToTest),
+  };
+}
+
+function getPublishedLesson(topic) {
+  if (!topic || !topic.lesson || topic.lesson.status !== 'published') return null;
+  return topic.lesson.toObject ? topic.lesson.toObject() : topic.lesson;
+}
 
 // Pass mark threshold required to complete a topic and unlock the next topic
 const PASS_PERCENT = 50;
@@ -38,7 +82,7 @@ async function getCachedTopicMetadata() {
     return cachedTopicMetadata;
   }
   const topics = await GrammarTopic.find({})
-    .select('title category level unit topicId description ruleSummary videoUrl questionCount')
+    .select('title category level unit topicId description ruleSummary videoUrl questionCount lesson.status lesson.readingMinutes lesson.version')
     .sort({ topicId: 1, createdAt: 1 })
     .lean();
   cachedTopicMetadata = topics;
@@ -155,21 +199,29 @@ router.get('/progress', requireAuth, async (req, res) => {
 // GET /api/grammar - List all grammar topics with sequential unlock state
 router.get('/', requireAuth, async (req, res) => {
   try {
-    const [topics, progress] = await Promise.all([
+    const [topics, progress, lessonProgDocs] = await Promise.all([
       getCachedTopicMetadata(),
       getOrCreateGrammarProgress(req.user._id),
+      GrammarLessonProgress.find({ user: req.user._id }).lean(),
     ]);
 
     const completedSet = new Set(progress.completedTopicIds.map(toIdString));
+    const lpByTopic = new Map(lessonProgDocs.map((lp) => [toIdString(lp.topic), lp]));
 
     const result = topics.map((t, idx) => {
       const tid = toIdString(t._id);
       const isCompleted = completedSet.has(tid);
       const isUnlocked = idx === 0 || completedSet.has(toIdString(topics[idx - 1]._id));
+      const hasBestScoreKey = progress.bestScores.has
+        ? progress.bestScores.has(tid)
+        : Object.prototype.hasOwnProperty.call(progress.bestScores || {}, tid);
       const bestScore = progress.bestScores.get
         ? (progress.bestScores.get(tid) || 0)
         : (progress.bestScores[tid] || 0);
+      const lp = lpByTopic.get(tid);
+      const hasAttempted = Boolean(hasBestScoreKey || isCompleted || (lp && lp.attemptsCount > 0));
       const prevTopic = idx > 0 ? topics[idx - 1] : null;
+      const isLessonPublished = Boolean(t.lesson && t.lesson.status === 'published');
 
       return {
         _id: t._id,
@@ -184,10 +236,14 @@ router.get('/', requireAuth, async (req, res) => {
         videoUrl: t.videoUrl,
         questionCount: t.questionCount || (t.questions && t.questions.length) || 50,
         bestScore,
+        hasAttempted,
         completed: isCompleted,
         isCompleted,
         isLocked: !isUnlocked,
         previousTopicTitle: prevTopic ? prevTopic.title : null,
+        lessonStatus: isLessonPublished ? 'published' : 'none',
+        readingMinutes: isLessonPublished ? (t.lesson.readingMinutes || 4) : null,
+        lessonProgress: sanitizeLessonProgress(lp),
       };
     });
 
@@ -226,6 +282,70 @@ router.get('/:id', requireAuth, async (req, res) => {
     }
 
     // Verify sequential unlock
+    const [allTopics, progress, lp] = await Promise.all([
+      GrammarTopic.find({}).sort({ topicId: 1, createdAt: 1 }).select('_id topicId title level').lean(),
+      getOrCreateGrammarProgress(req.user._id),
+      GrammarLessonProgress.findOne({ user: req.user._id, topic: topic._id }).lean(),
+    ]);
+    const completedSet = new Set(progress.completedTopicIds.map(toIdString));
+
+    if (!checkTopicUnlocked(topic._id, allTopics, completedSet)) {
+      return res.status(403).json({
+        error: 'This topic is locked. Complete the previous topic to unlock it.',
+        locked: true,
+      });
+    }
+
+    const obj = topic.toObject();
+    // Student APIs must NEVER return draft lesson content.
+    const publishedLesson = getPublishedLesson(topic);
+    if (publishedLesson) {
+      obj.lesson = publishedLesson;
+    } else {
+      delete obj.lesson;
+    }
+
+    const tidStr = toIdString(topic._id);
+    const hasBestScoreKey = progress.bestScores.has
+      ? progress.bestScores.has(tidStr)
+      : Object.prototype.hasOwnProperty.call(progress.bestScores || {}, tidStr);
+    const isCompleted = completedSet.has(tidStr);
+    obj.bestScore = progress.bestScores.get
+      ? (progress.bestScores.get(tidStr) || 0)
+      : (progress.bestScores[tidStr] || 0);
+    obj.hasAttempted = Boolean(hasBestScoreKey || isCompleted || (lp && lp.attemptsCount > 0));
+    obj.lessonProgress = sanitizeLessonProgress(lp);
+
+    const idx = allTopics.findIndex((t) => toIdString(t._id) === tidStr);
+    const prev = idx > 0 ? allTopics[idx - 1] : null;
+    const next = idx !== -1 && idx + 1 < allTopics.length ? allTopics[idx + 1] : null;
+    obj.prevTopic = prev
+      ? { _id: prev._id, topicId: prev.topicId, title: prev.title, level: prev.level, isLocked: !checkTopicUnlocked(prev._id, allTopics, completedSet) }
+      : null;
+    obj.nextTopic = next
+      ? { _id: next._id, topicId: next.topicId, title: next.title, level: next.level, isLocked: !checkTopicUnlocked(next._id, allTopics, completedSet) }
+      : null;
+
+    res.json(obj);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// POST /api/grammar/:id/lesson-progress - Record section progress, quick-check results, or skip-to-test
+router.post('/:id/lesson-progress', requireAuth, async (req, res) => {
+  try {
+    const topic = await findTopicByIdOrTopicId(req.params.id);
+    if (!topic) return res.status(404).json({ error: 'Grammar topic not found' });
+
+    if (req.user.role === 'student' && !canUserAccessLevel(req.user, topic.level)) {
+      return res.status(403).json({
+        error: `This grammar topic is in the ${topic.level} tier, which is currently locked.`,
+        locked: true,
+        requiredLevel: topic.level,
+      });
+    }
+
     const allTopics = await GrammarTopic.find({}).sort({ topicId: 1, createdAt: 1 }).select('_id topicId title').lean();
     const progress = await getOrCreateGrammarProgress(req.user._id);
     const completedSet = new Set(progress.completedTopicIds.map(toIdString));
@@ -237,7 +357,88 @@ router.get('/:id', requireAuth, async (req, res) => {
       });
     }
 
-    res.json(topic);
+    const publishedLesson = getPublishedLesson(topic);
+    const { section, quickCheck, skippedToTest } = req.body || {};
+
+    let lp = await GrammarLessonProgress.findOne({ user: req.user._id, topic: topic._id });
+    if (!lp) {
+      lp = new GrammarLessonProgress({
+        user: req.user._id,
+        topic: topic._id,
+        lessonVersion: publishedLesson ? (publishedLesson.version || 1) : null,
+      });
+    } else if (publishedLesson && !lp.lessonVersion) {
+      lp.lessonVersion = publishedLesson.version || 1;
+    }
+
+    if (section && typeof section === 'string' && Object.prototype.hasOwnProperty.call(LESSON_SECTION_ORDER, section)) {
+      if (!lp.sectionsVisited.includes(section)) {
+        lp.sectionsVisited.push(section);
+      }
+      const currentOrder = LESSON_SECTION_ORDER[lp.maxSectionReached] || 0;
+      if (LESSON_SECTION_ORDER[section] > currentOrder) {
+        lp.maxSectionReached = section;
+      }
+    }
+
+    if (skippedToTest === true) {
+      lp.skippedToTest = true;
+    }
+
+    let quickCheckResult = null;
+    if (quickCheck && typeof quickCheck === 'object') {
+      if (!publishedLesson) {
+        return res.status(404).json({ error: 'No published lesson exists for this topic.' });
+      }
+      const qcList = Array.isArray(publishedLesson.quickChecks) ? publishedLesson.quickChecks : [];
+      const qIdx = Number(quickCheck.index);
+      const sel = Number(quickCheck.selectedOption);
+      if (!Number.isInteger(qIdx) || qIdx < 0 || qIdx >= qcList.length) {
+        return res.status(400).json({ error: 'Invalid quickCheck index' });
+      }
+      const qcItem = qcList[qIdx];
+      if (
+        quickCheck.selectedOption === null ||
+        quickCheck.selectedOption === undefined ||
+        quickCheck.selectedOption === '' ||
+        !Number.isInteger(sel) ||
+        sel < 0 ||
+        sel >= (qcItem.options || []).length
+      ) {
+        return res.status(400).json({ error: 'selectedOption is out of range for this quick check' });
+      }
+
+      const isCorrect = sel === qcItem.answer;
+      let entry = lp.quickChecks.find((e) => e.index === qIdx);
+      if (!entry) {
+        lp.quickChecks.push({
+          index: qIdx,
+          attempts: 1,
+          everCorrect: isCorrect,
+          lastSelected: sel,
+          answeredAt: new Date(),
+        });
+      } else {
+        entry.attempts += 1;
+        entry.everCorrect = Boolean(entry.everCorrect || isCorrect);
+        entry.lastSelected = sel;
+        entry.answeredAt = new Date();
+      }
+      quickCheckResult = {
+        index: qIdx,
+        selectedOption: sel,
+        isCorrect,
+        correctOption: qcItem.answer,
+        why: qcItem.why,
+      };
+    }
+
+    await lp.save();
+
+    res.json({
+      ...(quickCheckResult ? { quickCheckResult } : {}),
+      lessonProgress: sanitizeLessonProgress(lp),
+    });
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
@@ -566,6 +767,34 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
       await session.save();
     }
 
+    // Record learning-analytics telemetry in GrammarLessonProgress:
+    // - firstAttemptScore is set ONCE and never overwritten.
+    // - latestRetryScore tracks subsequent attempts.
+    // - attemptsCount increments on every submitted attempt (no retryCount).
+    let lessonProgressDoc = await GrammarLessonProgress.findOne({ user: req.user._id, topic: topic._id });
+    const publishedLessonForVersion = getPublishedLesson(topic);
+    if (!lessonProgressDoc) {
+      lessonProgressDoc = new GrammarLessonProgress({
+        user: req.user._id,
+        topic: topic._id,
+        firstAttemptScore: score,
+        latestRetryScore: null,
+        attemptsCount: 1,
+        lessonVersion: publishedLessonForVersion ? (publishedLessonForVersion.version || 1) : null,
+      });
+    } else {
+      if (lessonProgressDoc.firstAttemptScore === null || lessonProgressDoc.firstAttemptScore === undefined) {
+        lessonProgressDoc.firstAttemptScore = score;
+      } else {
+        lessonProgressDoc.latestRetryScore = score;
+      }
+      lessonProgressDoc.attemptsCount = (lessonProgressDoc.attemptsCount || 0) + 1;
+      if (publishedLessonForVersion && !lessonProgressDoc.lessonVersion) {
+        lessonProgressDoc.lessonVersion = publishedLessonForVersion.version || 1;
+      }
+    }
+    await lessonProgressDoc.save();
+
     let progression = null;
     if (passed) {
       progression = await recordActivityCompletion({
@@ -605,6 +834,7 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
       isCompleted: passed || wasAlreadyCompleted,
       passPercent: PASS_PERCENT,
       progress: progressSummary,
+      lessonProgress: sanitizeLessonProgress(lessonProgressDoc),
       nextTopic: nextTopicDoc ? {
         _id: nextTopicDoc._id,
         topicId: nextTopicDoc.topicId,
@@ -613,7 +843,7 @@ router.post('/:id/submit', requireAuth, async (req, res) => {
       } : null,
       message: passed
         ? (wasAlreadyCompleted ? 'Topic retake completed!' : 'Congratulations! Topic completed and next topic unlocked!')
-        : `Score ${score}%. Need ${PASS_PERCENT}% to unlock the next topic. Retry`,
+        : `Score ${score}%. Need ${PASS_PERCENT}% to unlock the next topic.`,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

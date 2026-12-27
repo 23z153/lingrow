@@ -1,0 +1,163 @@
+{
+  "topicId": 5,
+  "title": "Complement",
+  "lesson": {
+    "status": "draft",
+    "version": 1,
+    "readingMinutes": 5,
+    "hook": "Why do we say \"The mango tastes sweet\" instead of \"tastes sweetly\"? Because \"tastes\" is not describing HOW the mango acts — it is describing WHAT the mango is like! The word \"sweet\" completes the idea of the subject. That word is called a complement.",
+    "outcomes": [
+      "Choose adjectives (not adverbs) after linking verbs like be, seem, look, sound, taste, feel, and become.",
+      "Use noun and adjective complements accurately after verbs like make, keep, leave, find, consider, paint, and elect.",
+      "Tell the difference between a complement (renames or describes) and an adverb (describes how an action happens)."
+    ],
+    "definition": "A complement is a word or phrase that completes the meaning of the subject or the object by renaming or describing it. A subject complement follows a linking verb (like is, seem, feel, taste, become) and describes the subject. An object complement follows an object (like in \"They painted the fence white\") and describes or renames that object.",
+    "visuals": [
+      {
+        "type": "sentenceAnatomy",
+        "alt": "Diagram showing The lemon soup as Subject, tastes as Linking Verb, and sour as Subject Complement describing the soup.",
+        "caption": "Subject complement: linking verb works like an equals sign (=).",
+        "data": {
+          "status": "complete",
+          "parts": [
+            { "text": "The lemon soup", "role": "subject", "label": "Subject", "tag": "thing" },
+            { "text": "tastes", "role": "verb", "label": "Linking Verb", "tag": "=" },
+            { "text": "sour.", "role": "complement", "label": "Subject Complement", "tag": "adjective" }
+          ],
+          "note": "Check with '=': The lemon soup = sour. Use an adjective (sour), NOT an adverb (sourly).",
+          "legend": [
+            { "role": "subject", "label": "Subject" },
+            { "role": "verb", "label": "Linking Verb (be, seem, feel, taste...)" },
+            { "role": "complement", "label": "Complement (adjective or noun)" }
+          ]
+        }
+      },
+      {
+        "type": "buildingBlocks",
+        "alt": "Building blocks for object complement: Subject The storm plus Verb left plus Object the garden plus Object Complement muddy.",
+        "caption": "Object complement: the last word describes the new state or name of the object.",
+        "data": {
+          "blocks": [
+            { "role": "subject", "label": "Subject", "example": "The storm" },
+            { "role": "verb", "label": "Verb", "example": "left" },
+            { "role": "object", "label": "Object", "example": "the garden" },
+            { "role": "complement", "label": "Object Complement", "example": "muddy." }
+          ],
+          "result": "The storm left the garden muddy. (the garden = muddy)"
+        }
+      },
+      {
+        "type": "comparison",
+        "alt": "Table contrasting Subject Complements after linking verbs with Object Complements after action verbs.",
+        "caption": "Use an adjective or a proper noun phrase — almost never an -ly adverb — as a complement.",
+        "data": {
+          "columns": ["Type", "Common verbs", "Example", "What it renames/describes"],
+          "rows": [
+            ["Subject complement", "be, seem, appear, look, sound, feel, taste, become, turn out, prove, remain, grow, get, go", "Her voice sounds calm.", "voice = calm (adjective)"],
+            ["Subject noun complement", "be, become, remain", "My cousin is a carpenter.", "cousin = a carpenter (noun)"],
+            ["Object complement (adjective)", "make, keep, leave, find, consider, declare, paint", "We kept the gate locked.", "the gate = locked"],
+            ["Object complement (noun/name)", "call, name, elect, appoint, consider", "They named the boat Seagull.", "the boat = Seagull"]
+          ]
+        }
+      }
+    ],
+    "rules": [
+      {
+        "title": "Rule 1: Use an adjective after linking verbs (not an -ly adverb)",
+        "explanation": "Linking verbs connect the subject to a description: be, seem, appear, look, sound, feel, taste, become, turn out, prove, remain, get, go. Because they describe a noun, pick an adjective (\"bright\", \"fresh\", \"calm\"), not an adverb (\"brightly\", \"freshly\", \"calmly\").",
+        "pattern": "Subject + Linking Verb + Adjective (no -ly)"
+      },
+      {
+        "title": "Rule 2: Noun complements rename the subject or object",
+        "explanation": "A singular countable noun complement normally needs an article (\"a carpenter\", \"a success\"). Titles or unique roles after \"elect / appoint\" and proper names after \"call / name\" do not take \"a/an\" (\"elected her captain\", \"named the puppy Bruno\").",
+        "pattern": "is/becomes + a/an + noun  |  elected/named + [object] + role/name"
+      },
+      {
+        "title": "Rule 3: Object complements follow the object directly",
+        "explanation": "Verbs like \"make, keep, leave, find, consider, declare, paint\" take an object followed straight by its describing adjective or noun — no \"to\" or extra preposition before the name.",
+        "pattern": "Subject + Verb + Object + Adjective / Name"
+      }
+    ],
+    "examples": [
+      {
+        "sentence": "The bakery smells wonderful.",
+        "explanation": "\"smells\" links \"The bakery\" to its description, so we use the adjective \"wonderful\" (not \"wonderfully\").",
+        "difficulty": 1
+      },
+      {
+        "sentence": "His brother became a pilot.",
+        "explanation": "\"a pilot\" is a noun complement renaming \"His brother\". Countable singular noun uses \"a\".",
+        "difficulty": 1
+      },
+      {
+        "sentence": "We painted the front door bright blue.",
+        "explanation": "\"bright blue\" is an object complement telling the new colour of \"the front door\".",
+        "difficulty": 2
+      },
+      {
+        "sentence": "The villagers elected Meera mayor after the flood.",
+        "explanation": "\"mayor\" is an object complement renaming \"Meera\" with a unique official title (no article needed).",
+        "difficulty": 3
+      }
+    ],
+    "mistakes": [
+      {
+        "wrong": "The evening breeze felt refreshingly.",
+        "right": "The evening breeze felt refreshing.",
+        "why": "\"felt\" is a linking verb describing the noun \"breeze\". Nouns take adjectives (\"refreshing\"), not -ly adverbs (\"refreshingly\")."
+      },
+      {
+        "wrong": "The children left the room messily.",
+        "right": "The children left the room messy.",
+        "why": "\"messy\" describes the state of \"the room\" (object complement), not how the children walked out."
+      },
+      {
+        "wrong": "The movie was a successly.",
+        "right": "The movie was a success.",
+        "why": "After \"a\", you need a noun (\"success\"), never an adverb."
+      }
+    ],
+    "quickChecks": [
+      {
+        "prompt": "Choose the right complement: \"The fresh bread tastes _____.\"",
+        "options": [
+          "deliciously",
+          "delicious",
+          "deliciousness",
+          "a delicious"
+        ],
+        "answer": 1,
+        "why": "\"tastes\" is a linking verb describing \"bread\", so use the adjective \"delicious\"."
+      },
+      {
+        "prompt": "Choose the right complement: \"The long hike made everyone _____.\"",
+        "options": [
+          "sleepily",
+          "sleepiness",
+          "sleepy",
+          "a sleepy"
+        ],
+        "answer": 2,
+        "why": "The object complement describes \"everyone\", so it needs the adjective \"sleepy\"."
+      },
+      {
+        "prompt": "Choose the right complement: \"The neighbours appointed him _____ of the garden club.\"",
+        "options": [
+          "leading",
+          "to lead",
+          "leadership",
+          "coordinator"
+        ],
+        "answer": 3,
+        "why": "After \"appointed + object\", use the role noun directly: \"coordinator\"."
+      }
+    ],
+    "memoryTrick": "Use the Equals Sign Test (=): if the verb acts like \"=\" (soup = sour, room = messy, him = captain), pick an ADJECTIVE or NOUN — leave -ly adverbs at the door.",
+    "summary": [
+      "A complement completes a sentence by renaming or describing the subject or object.",
+      "Linking verbs (be, seem, look, sound, feel, taste, become, remain) take adjectives or nouns — NOT -ly adverbs.",
+      "Verbs like make, keep, leave, find, consider, paint, elect, call, and name take object complements right after the object.",
+      "Quick check: replace the verb with \"=\" — if it makes sense, you have a complement."
+    ]
+  }
+}

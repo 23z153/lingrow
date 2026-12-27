@@ -1,0 +1,138 @@
+{
+  "topicId": 7,
+  "title": "Nouns",
+  "lesson": {
+    "status": "draft",
+    "version": 1,
+    "readingMinutes": 4,
+    "hook": "Look around you right now: chair, cup, window, phone, music, happiness. Every single name you just thought of is a noun! Nouns are the building blocks of almost every sentence — they name the people, places, things, and ideas we talk about.",
+    "outcomes": [
+      "Recognise nouns inside any sentence (people, places, things, and ideas).",
+      "Choose a noun (not a verb, adjective, or adverb) to fill a noun slot after \"the\", \"a\", \"my\", or \"many\".",
+      "Tell whether a noun acts as the subject (doer) or object (receiver) in a simple sentence."
+    ],
+    "definition": "A noun is a naming word. It names a person (doctor, Aunt Meera), a place (market, park), a thing (spoon, lantern), or an idea (courage, silence). Common nouns name general things (\"city\"), while proper nouns name specific ones and start with a capital letter (\"Tokyo\").",
+    "visuals": [
+      {
+        "type": "sentenceAnatomy",
+        "alt": "Sentence anatomy showing The baker as Subject Noun, kneads as Verb, and soft dough as Object Noun.",
+        "caption": "Nouns often sit in two key spots: Subject (before the verb) and Object (after the verb).",
+        "data": {
+          "status": "complete",
+          "parts": [
+            { "text": "The baker", "role": "subject", "label": "Noun", "tag": "subject" },
+            { "text": "kneads", "role": "verb", "label": "Verb", "tag": "action" },
+            { "text": "soft dough.", "role": "object", "label": "Noun", "tag": "object" }
+          ],
+          "note": "\"The\" and \"soft\" describe the nouns, but \"baker\" and \"dough\" are the nouns.",
+          "legend": [
+            { "role": "subject", "label": "Subject noun = does the action" },
+            { "role": "object", "label": "Object noun = receives the action" }
+          ]
+        }
+      },
+      {
+        "type": "comparison",
+        "alt": "Table showing the four categories of nouns with everyday examples.",
+        "caption": "If a word fits into one of these four boxes, it is a noun.",
+        "data": {
+          "columns": ["Category", "What it names", "Examples"],
+          "rows": [
+            ["Person", "People or roles", "chef, neighbour, Priya"],
+            ["Place", "Locations or buildings", "harbour, kitchen, Jaipur"],
+            ["Thing", "Objects you can touch or see", "umbrella, bench, mango"],
+            ["Idea / Feeling", "Things you cannot touch", "peace, honesty, luck"]
+          ]
+        }
+      }
+    ],
+    "rules": [
+      {
+        "title": "Rule 1: Use the \"a / the / my\" signal test",
+        "explanation": "Words like \"a\", \"an\", \"the\", \"my\", \"your\", \"many\", and \"some\" usually introduce a noun. Look straight after them (or after any describing adjective).",
+        "pattern": "a / the / my / many + (Adjective) + [NOUN]"
+      },
+      {
+        "title": "Rule 2: Do not confuse nouns with action words or describing words",
+        "explanation": "A verb tells an action (\"cook\"), an adjective describes (\"spicy\"), and an adverb tells how (\"quickly\"). A noun names the thing itself (\"curry\", \"pot\", \"waiter\").",
+        "pattern": "cook (verb) vs. chef (noun)   |   bright (adjective) vs. lamp (noun)"
+      },
+      {
+        "title": "Rule 3: Spot the noun's role by its position",
+        "explanation": "In a basic statement, a noun BEFORE the verb is usually the subject. A noun AFTER an action verb is usually the object.",
+        "pattern": "[Subject Noun] + Verb + [Object Noun]"
+      }
+    ],
+    "examples": [
+      {
+        "sentence": "The sparrow landed on the fence.",
+        "explanation": "\"sparrow\" (animal/thing) and \"fence\" (thing) are nouns. \"landed\" is the verb.",
+        "difficulty": 1
+      },
+      {
+        "sentence": "Many tourists visit the old lighthouse.",
+        "explanation": "\"tourists\" follows \"Many\" (subject noun), and \"lighthouse\" follows \"the old\" (object noun).",
+        "difficulty": 2
+      },
+      {
+        "sentence": "Chef Patel showed great patience during the rush.",
+        "explanation": "\"Chef Patel\" is a proper noun (subject), \"patience\" is an idea noun (object), and \"rush\" is a noun after \"the\".",
+        "difficulty": 3
+      }
+    ],
+    "mistakes": [
+      {
+        "wrong": "Picking a describing word (like \"wooden\") or pronoun (like \"she\") as a noun.",
+        "right": "Pick the naming word (like \"chair\" or \"bridge\").",
+        "why": "\"wooden\" describes what the chair is made of (adjective); \"she\" replaces a noun (pronoun)."
+      },
+      {
+        "wrong": "Using a verb where a noun slot is needed (e.g., \"A good cookery\" or \"The teach smiled.\").",
+        "right": "Use the noun: \"The chef smiled.\"",
+        "why": "Right after \"The\", English expects a noun (person/thing), not an action verb."
+      }
+    ],
+    "quickChecks": [
+      {
+        "prompt": "Which word is the noun in: \"They walked past the quiet fountain.\"?",
+        "options": [
+          "They",
+          "walked",
+          "quiet",
+          "fountain"
+        ],
+        "answer": 3,
+        "why": "\"fountain\" names a thing. \"They\" is a pronoun, \"walked\" is a verb, and \"quiet\" is an adjective."
+      },
+      {
+        "prompt": "Choose the noun to fill the blank: \"My cousin bought a new ___.\"",
+        "options": [
+          "quickly",
+          "camera",
+          "bright",
+          "take"
+        ],
+        "answer": 1,
+        "why": "After \"a new\", we need a noun naming a thing: \"camera\"."
+      },
+      {
+        "prompt": "In \"The gardener watered the ROSES\", what is the role of ROSES?",
+        "options": [
+          "Subject",
+          "Verb",
+          "Object",
+          "Adjective"
+        ],
+        "answer": 2,
+        "why": "\"ROSES\" comes after the action verb \"watered\" and receives the action, so it is the object."
+      }
+    ],
+    "memoryTrick": "P-P-T-I + \"The ___\" Test: Person, Place, Thing, or Idea — and if it fits after \"the\" or \"my\", it is almost certainly a noun.",
+    "summary": [
+      "Nouns name people, places, things, or ideas.",
+      "Proper nouns name specific people or places and start with a capital letter.",
+      "Determiners like 'a', 'the', 'my', and 'many' point to a noun coming next.",
+      "Before the verb = usually the subject; after an action verb = usually the object."
+    ]
+  }
+}

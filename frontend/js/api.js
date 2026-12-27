@@ -230,6 +230,7 @@ const Api = {
     return this.getCached('/grammar' + (q ? `?${q}` : ''), 180000);
   },
   getGrammarTopic(id) { return this.get(`/grammar/${id}`); },
+  saveGrammarLessonProgress(id, payload) { this.invalidateCache('grammar'); return this.post(`/grammar/${id}/lesson-progress`, payload); },
   getGrammarTest(id) { return this.get(`/grammar/${id}/test`); },
   checkGrammarAnswer(id, payload) { return this.post(`/grammar/${id}/check`, payload); },
   submitGrammar(id, answers, questionIds, attemptId) { this.invalidateCache('grammar'); return this.post(`/grammar/${id}/submit`, { answers, questionIds, ...(attemptId ? { attemptId } : {}) }); },
@@ -506,6 +507,11 @@ const Api = {
   adminImportGrammarQuestions(topicId, questions) { this.invalidateCache('grammar'); return this.post(`/admin/grammar-topics/${topicId}/questions/import`, { questions }); },
   adminUpdateGrammarQuestion(topicId, qId, payload) { this.invalidateCache('grammar'); return this.put(`/admin/grammar-topics/${topicId}/questions/${qId}`, payload); },
   adminDeleteGrammarQuestion(topicId, qId) { this.invalidateCache('grammar'); return this.del(`/admin/grammar-topics/${topicId}/questions/${qId}`); },
+  adminGetGrammarLesson(topicId) { return this.get(`/admin/grammar-topics/${topicId}/lesson`); },
+  adminSaveGrammarLesson(topicId, lesson) { this.invalidateCache('grammar'); return this.put(`/admin/grammar-topics/${topicId}/lesson`, { lesson }); },
+  adminPublishGrammarLesson(topicId) { this.invalidateCache('grammar'); return this.post(`/admin/grammar-topics/${topicId}/lesson/publish`, {}); },
+  adminUnpublishGrammarLesson(topicId) { this.invalidateCache('grammar'); return this.post(`/admin/grammar-topics/${topicId}/lesson/unpublish`, {}); },
+  adminImportGrammarLessons(lessons) { this.invalidateCache('grammar'); return this.post('/admin/grammar-topics/lessons/import', { lessons }); },
 
   // AI Real-World Communication Simulator
   simulationEnvironments() { return this.get('/simulation/environments'); },

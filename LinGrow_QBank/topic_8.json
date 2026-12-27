@@ -453,7 +453,7 @@
     },
     {
       "questionId": "T008-Q033",
-      "questionText": "My roommate is from Japan. ___ speaks English and Japanese.",
+      "questionText": "My brother is from Japan. ___ speaks English and Japanese.",
       "optionA": "It",
       "optionB": "They",
       "optionC": "He",
@@ -593,7 +593,7 @@
     },
     {
       "questionId": "T008-Q043",
-      "questionText": "The university president sent an email. ___ welcomed the new students.",
+      "questionText": "Mr. Lee, the university president, sent an email. ___ welcomed the new students.",
       "optionA": "It",
       "optionB": "They",
       "optionC": "We",

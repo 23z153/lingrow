@@ -1,0 +1,143 @@
+{
+  "topicId": 3,
+  "title": "Predicate",
+  "lesson": {
+    "status": "draft",
+    "version": 1,
+    "readingMinutes": 4,
+    "hook": "Read just two words: \"My bicycle...\" Now you know who or what we are talking about — but nothing happened yet! Every sentence also needs the part that tells the action or state. That part is the predicate.",
+    "outcomes": [
+      "Divide any statement cleanly into its subject and its complete predicate.",
+      "Tell the difference between a simple predicate (just the verb) and a complete predicate (the verb and everything that goes with it).",
+      "Spot the predicate in longer sentences with adverbs, objects, and time/place phrases."
+    ],
+    "definition": "The predicate is the part of a sentence that tells what the subject does, is, or has. It always contains a verb (the action or state word). The simple predicate is ONLY the main verb (or verb phrase). The complete predicate is the verb plus ALL the extra words that finish the idea — objects, describing words, how, where, and when.",
+    "visuals": [
+      {
+        "type": "sentenceAnatomy",
+        "alt": "Sentence anatomy diagram splitting The street musician into Complete Subject, and plays cheerful tunes every evening into Complete Predicate, with plays marked as Simple Predicate.",
+        "caption": "Everything from the verb to the full stop is the complete predicate.",
+        "data": {
+          "status": "complete",
+          "parts": [
+            { "text": "The street musician", "role": "subject", "label": "Subject", "tag": "who" },
+            { "text": "plays", "role": "verb", "label": "Simple Predicate", "tag": "verb" },
+            { "text": "cheerful tunes every evening.", "role": "predicate", "label": "Rest of Predicate", "tag": "what & when" }
+          ],
+          "note": "Simple predicate = \"plays\". Complete predicate = \"plays cheerful tunes every evening\".",
+          "legend": [
+            { "role": "subject", "label": "Subject = who or what" },
+            { "role": "verb", "label": "Simple predicate = main verb only" },
+            { "role": "predicate", "label": "Complete predicate = verb + all remaining details" }
+          ]
+        }
+      },
+      {
+        "type": "comparison",
+        "alt": "Comparison table showing simple predicate versus complete predicate for three example sentences.",
+        "caption": "Notice that the complete predicate ALWAYS starts with the verb and never includes the subject.",
+        "data": {
+          "columns": ["Sentence", "Simple predicate (verb only)", "Complete predicate (full action)"],
+          "rows": [
+            ["The puppy chases the ball quickly.", "chases", "chases the ball quickly"],
+            ["My grandmother grows jasmine on the balcony.", "grows", "grows jasmine on the balcony"],
+            ["The night ferry sails across the bay.", "sails", "sails across the bay"]
+          ]
+        }
+      }
+    ],
+    "rules": [
+      {
+        "title": "Rule 1: Split the sentence right before the verb",
+        "explanation": "In a normal statement, draw an imaginary line right before the verb. Everything on the left is the subject. Everything on the right (including the verb!) is the complete predicate.",
+        "pattern": "[Complete Subject] | [Complete Predicate (starts at the verb)]"
+      },
+      {
+        "title": "Rule 2: Simple predicate = verb only",
+        "explanation": "When a question asks for the simple predicate, choose ONLY the action or state verb (do not include the object, adverb, or time phrase).",
+        "pattern": "Simple Predicate = main verb (e.g., \"bakes\", \"opens\", \"arrives\")"
+      },
+      {
+        "title": "Rule 3: Complete predicate = verb + everything after it",
+        "explanation": "When a question asks for the complete predicate, keep the verb AND all words describing what, how, where, or when it happens.",
+        "pattern": "Complete Predicate = Verb + Object / Adverb / Place / Time"
+      }
+    ],
+    "examples": [
+      {
+        "sentence": "The rain falls softly.",
+        "explanation": "Subject: \"The rain\". Simple predicate: \"falls\". Complete predicate: \"falls softly\".",
+        "difficulty": 1
+      },
+      {
+        "sentence": "Our neighbour waters the garden every morning.",
+        "explanation": "Simple predicate: \"waters\". Complete predicate: \"waters the garden every morning\".",
+        "difficulty": 2
+      },
+      {
+        "sentence": "The weekend market attracts visitors from nearby towns.",
+        "explanation": "Even though \"from nearby towns\" adds detail, it stays inside the complete predicate: \"attracts visitors from nearby towns\". The simple predicate is still just \"attracts\".",
+        "difficulty": 3
+      }
+    ],
+    "mistakes": [
+      {
+        "wrong": "Leaving out the verb when picking the complete predicate (e.g., \"the ball quickly\" in \"The dog chases the ball quickly.\")",
+        "right": "Include the verb: \"chases the ball quickly\".",
+        "why": "A predicate always begins with and contains its verb — without the verb, you only have an object or phrase."
+      },
+      {
+        "wrong": "Choosing the whole predicate when asked for the simple predicate.",
+        "right": "Choose only the verb (e.g., \"chases\", not \"chases the ball quickly\").",
+        "why": "Read the prompt carefully: \"simple\" means just the verb; \"complete\" means the verb plus all following words."
+      },
+      {
+        "wrong": "Including the subject inside the predicate.",
+        "right": "Keep the subject out of the predicate.",
+        "why": "The subject and predicate are two separate halves of the sentence."
+      }
+    ],
+    "quickChecks": [
+      {
+        "prompt": "What is the SIMPLE predicate in: \"The baker slices warm loaves every dawn.\"?",
+        "options": [
+          "The baker",
+          "slices",
+          "slices warm loaves every dawn",
+          "warm loaves every dawn"
+        ],
+        "answer": 1,
+        "why": "The simple predicate is only the verb: \"slices\"."
+      },
+      {
+        "prompt": "What is the COMPLETE predicate in: \"The river flows through the green valley.\"?",
+        "options": [
+          "flows",
+          "through the green valley",
+          "The river",
+          "flows through the green valley"
+        ],
+        "answer": 3,
+        "why": "The complete predicate includes the verb (\"flows\") and every word that completes the thought (\"through the green valley\")."
+      },
+      {
+        "prompt": "Which statement is true about a predicate?",
+        "options": [
+          "It never includes a verb.",
+          "It always includes the subject.",
+          "It must always contain a verb.",
+          "It only appears in questions."
+        ],
+        "answer": 2,
+        "why": "Every predicate is built around a verb — either a single verb (simple) or the verb plus extra details (complete)."
+      }
+    ],
+    "memoryTrick": "Cut right before the verb: LEFT = Subject, RIGHT (starting with the verb) = Complete Predicate. Just the verb = Simple Predicate.",
+    "summary": [
+      "The predicate tells what the subject does, is, or has.",
+      "Simple predicate = the verb alone.",
+      "Complete predicate = the verb plus all words that finish the action or state.",
+      "Always check whether a question asks for SIMPLE or COMPLETE before choosing."
+    ]
+  }
+}

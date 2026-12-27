@@ -48,18 +48,18 @@ const OPTION_MAP = {
 
 function formatCategory(unitStr) {
   if (!unitStr) return { unit: 'General', category: 'General', unitNum: 1 };
-  
+
   let unitNum = 1;
   const numMatch = unitStr.match(/UNIT\s+(\d+)/i);
   if (numMatch) unitNum = parseInt(numMatch[1], 10);
 
-  const parts = unitStr.split('—').map(s => s.trim());
+  const parts = unitStr.split('—').map((s) => s.trim());
   if (parts.length > 1) {
     const rawCat = parts[1].trim();
     if (CANONICAL_CATEGORIES[rawCat.toUpperCase()]) {
       return { unit: unitStr, category: CANONICAL_CATEGORIES[rawCat.toUpperCase()], unitNum };
     }
-    const cat = rawCat.toLowerCase().split(' ').map(w => {
+    const cat = rawCat.toLowerCase().split(' ').map((w) => {
       if (w === '&') return '&';
       if (w === 'and') return 'and';
       if (w === 'of') return 'of';
@@ -78,19 +78,50 @@ function deriveLevel(unitNum) {
   return 'Advanced';
 }
 
+/**
+ * Merges incoming QBank questions with existing questions so that existing
+ * MongoDB question `_id`s and `questionId`s are preserved across re-imports.
+ */
+function mergeQuestionsPreservingIds(existingQuestions = [], incomingQuestions = []) {
+  const byQuestionId = new Map();
+  const byText = new Map();
+  for (const eq of existingQuestions) {
+    if (eq.questionId) byQuestionId.set(String(eq.questionId), eq);
+    if (eq.question) byText.set(String(eq.question).trim().toLowerCase(), eq);
+  }
+
+  return incomingQuestions.map((iq) => {
+    const match =
+      (iq.questionId && byQuestionId.get(String(iq.questionId))) ||
+      byText.get(String(iq.question).trim().toLowerCase());
+    if (match && match._id) {
+      return {
+        _id: match._id,
+        questionId: match.questionId || iq.questionId,
+        question: iq.question,
+        options: iq.options,
+        correctAnswer: iq.correctAnswer,
+        explanation: iq.explanation,
+        source: iq.source,
+      };
+    }
+    return iq;
+  });
+}
+
 async function importQuestionBank(qbankDir = QBANK_DIR) {
   if (!fs.existsSync(qbankDir)) {
     throw new Error(`Question bank directory not found at: ${qbankDir}`);
   }
 
-  const files = fs.readdirSync(qbankDir).filter(f => f.endsWith('.json'));
+  const files = fs.readdirSync(qbankDir).filter((f) => f.endsWith('.json'));
   if (files.length === 0) {
     throw new Error(`No JSON question files found in: ${qbankDir}`);
   }
 
   console.log(`[QBank Import] Reading ${files.length} question bank files from: ${qbankDir}`);
 
-  const topicsToInsert = [];
+  const parsedTopics = [];
   let totalQuestionsCount = 0;
   const categoryStats = {};
 
@@ -124,7 +155,7 @@ async function importQuestionBank(qbankDir = QBANK_DIR) {
     totalQuestionsCount += questions.length;
     categoryStats[category] = (categoryStats[category] || 0) + questions.length;
 
-    topicsToInsert.push({
+    parsedTopics.push({
       topicId,
       title,
       unit,
@@ -132,34 +163,71 @@ async function importQuestionBank(qbankDir = QBANK_DIR) {
       level,
       description: `Comprehensive grammar question set and practice exercises on ${title} (${category}).`,
       ruleSummary: `Core principles, usage guidelines, and practical examples for ${title}.`,
-      videoUrl: '',
       questionCount: questions.length,
       questions,
     });
   }
 
-  // Sort sequentially by topicId
-  topicsToInsert.sort((a, b) => a.topicId - b.topicId);
+  parsedTopics.sort((a, b) => a.topicId - b.topicId);
 
-  console.log(`[QBank Import] Purging existing GrammarTopic documents...`);
-  await GrammarTopic.deleteMany({});
+  let createdCount = 0;
+  let updatedCount = 0;
 
-  console.log(`[QBank Import] Inserting ${topicsToInsert.length} topics (${totalQuestionsCount} questions)...`);
-  
-  // Insert in batches of 25 for safe MongoDB packet handling
-  const batchSize = 25;
-  for (let i = 0; i < topicsToInsert.length; i += batchSize) {
-    const batch = topicsToInsert.slice(i, i + batchSize);
-    await GrammarTopic.insertMany(batch);
+  // Safe non-destructive upsert by topicId:
+  // - Never deletes existing documents (keeps #244–#248 and any admin-created topics).
+  // - Preserves existing topic `_id`.
+  // - Preserves existing question `_id` and `questionId`.
+  // - Preserves `lesson` and any existing `videoUrl`.
+  for (const t of parsedTopics) {
+    const existing = await GrammarTopic.findOne({ topicId: t.topicId });
+    if (!existing) {
+      await GrammarTopic.create({
+        ...t,
+        videoUrl: '',
+      });
+      createdCount += 1;
+      continue;
+    }
+
+    const mergedQuestions = mergeQuestionsPreservingIds(existing.questions, t.questions);
+    const updateSet = {
+      title: t.title,
+      unit: t.unit,
+      category: t.category,
+      level: t.level,
+      questionCount: mergedQuestions.length,
+      questions: mergedQuestions,
+    };
+
+    // Only set placeholder description/ruleSummary if missing, so curated summaries survive.
+    if (!existing.description) updateSet.description = t.description;
+    if (!existing.ruleSummary) updateSet.ruleSummary = t.ruleSummary;
+
+    await GrammarTopic.updateOne({ _id: existing._id }, { $set: updateSet });
+    updatedCount += 1;
   }
 
-  console.log(`[QBank Import] Successfully imported ${topicsToInsert.length} topics and ${totalQuestionsCount} questions!`);
+  // Invalidate route cache if loaded in the same process.
+  try {
+    const grammarRoutes = require('./routes/grammar');
+    if (typeof grammarRoutes.invalidateTopicCache === 'function') {
+      grammarRoutes.invalidateTopicCache();
+    }
+  } catch (_) {}
+
+  console.log(`[QBank Import] Upsert complete: ${createdCount} created, ${updatedCount} updated, 0 deleted (${totalQuestionsCount} questions processed).`);
   console.log(`\n--- Question Bank Summary by Category ---`);
   for (const [cat, count] of Object.entries(categoryStats).sort((a, b) => b[1] - a[1])) {
     console.log(`  • ${cat.padEnd(30)}: ${count} questions`);
   }
 
-  return { topicsCount: topicsToInsert.length, questionsCount: totalQuestionsCount, categoryStats };
+  return {
+    topicsCount: parsedTopics.length,
+    createdCount,
+    updatedCount,
+    questionsCount: totalQuestionsCount,
+    categoryStats,
+  };
 }
 
 const connectDB = require('./config/db');
@@ -180,4 +248,4 @@ if (require.main === module) {
   })();
 }
 
-module.exports = { importQuestionBank };
+module.exports = { importQuestionBank, mergeQuestionsPreservingIds };

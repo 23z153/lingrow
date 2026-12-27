@@ -7563,14 +7563,39 @@ function renderGrammarView(mount, topics, progress) {
 }
 
 async function openGrammarQuiz(topicId, mount, topics) {
+  const pageRoot = mount.querySelector('.da-grammar');
+  if (pageRoot) pageRoot.classList.add('is-in-lesson');
   const activeArea = $('#grammar-active-area');
   const grid = $('#grammar-grid');
   const toolbar = mount.querySelector('#grammar-toolbar-card');
   if (grid) grid.style.display = 'none';
   if (toolbar) toolbar.style.display = 'none';
 
+  const returnToCatalogue = async () => {
+    if (pageRoot) pageRoot.classList.remove('is-in-lesson');
+    const [freshTopics, freshProg] = await Promise.all([
+      Api.grammarTopics().catch(() => []),
+      Api.grammarProgress().catch(() => null),
+    ]);
+    renderGrammarView(mount, freshTopics, freshProg);
+  };
+
   try {
     const topic = await Api.getGrammarTopic(topicId);
+    const hasPublishedLesson = topic && topic.lesson && topic.lesson.status === 'published';
+
+    if (hasPublishedLesson && typeof window.renderGrammarLessonPage === 'function') {
+      window.renderGrammarLessonPage(activeArea, topic, {
+        isAdminPreview: false,
+        allTopics: Array.isArray(topics) ? topics : [],
+        onBack: returnToCatalogue,
+        onNavigateTopic: (targetId) => openGrammarQuiz(targetId, mount, topics),
+        mount,
+      });
+      if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'auto' });
+      return;
+    }
+
     const embedUrl = formatVideoEmbedUrl(topic.videoUrl);
     const qBankCount = topic.questionCount || (topic.questions && topic.questions.length) || 50;
     const testQuestionCount = Math.min(10, qBankCount);
@@ -7584,7 +7609,6 @@ async function openGrammarQuiz(topicId, mount, topics) {
       ? outlineList.slice(Math.max(0, outlineIndex - 2), Math.min(outlineList.length, outlineIndex + 5))
       : [];
     const outlineHtml = outlineSlice.map((entry) => {
-      const globalIdx = outlineList.indexOf(entry);
       const entryDone = !!(entry.isCompleted || entry.completed);
       const entryLocked = !!entry.isLocked;
       const entryTierLocked = grammarTierLocked(entry, outlineUserLevel);
@@ -7617,6 +7641,16 @@ async function openGrammarQuiz(topicId, mount, topics) {
         : `<div class="da-grammar__outline-item ${isThis ? 'is-current' : ''} ${entryDone ? 'is-done' : ''} ${entryLocked || entryTierLocked ? 'is-locked' : ''}"${isThis ? ' aria-current="step"' : ''}>${inner}</div>`;
     }).join('');
 
+    const hasAttempted = Boolean(
+      (topicEntry && topicEntry.hasAttempted) ||
+      topic.hasAttempted ||
+      (topicEntry && (topicEntry.isCompleted || topicEntry.completed)) ||
+      (topicEntry && topicEntry.bestScore > 0)
+    );
+    const scoreChipText = hasAttempted
+      ? `Best ${esc(String(topicEntry && topicEntry.bestScore != null ? topicEntry.bestScore : (topic.bestScore || 0)))}%`
+      : 'Not attempted';
+
     activeArea.innerHTML = `
       <div class="grammar-lesson da-grammar">
         <button type="button" class="practice-back" id="btn-back-grammar">${lucide('chevron-right', 16)}<span>Back to topics</span></button>
@@ -7629,7 +7663,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
               <p class="da-grammar__sub">${esc(topic.category || 'Grammar')} &middot; ${esc(topic.level || 'Beginner')}</p>
               <div class="da-grammar__hero-chips">
                 <span class="da-grammar__hero-chip">${lucide('clipboard-check', 14)}<span>${testQuestionCount}-question test</span></span>
-                ${topicEntry && topicEntry.bestScore != null ? `<span class="da-grammar__hero-chip">${lucide('check', 14)}<span>Best ${esc(String(topicEntry.bestScore))}%</span></span>` : ''}
+                <span class="da-grammar__hero-chip">${lucide(hasAttempted ? 'check' : 'circle', 14)}<span>${scoreChipText}</span></span>
                 ${outlineIndex >= 0 ? `<span class="da-grammar__hero-chip">${lucide('book-open', 14)}<span>Topic ${outlineIndex + 1} of ${outlineList.length}</span></span>` : ''}
               </div>
             </section>
@@ -7655,10 +7689,12 @@ async function openGrammarQuiz(topicId, mount, topics) {
                 </div>
               ` : ''}
 
-              <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q">
-                ${lucide('target', 18)} Take topic test (${testQuestionCount} questions)
-              </button>
-              <p class="da-grammar__start-hint">Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.</p>
+              <div>
+                <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q">
+                  ${lucide('target', 18)} Take topic test (${testQuestionCount} questions)
+                </button>
+                <p class="da-grammar__start-hint">Your test begins only when you tap Start. You can check each answer instantly; a checked answer locks in.</p>
+              </div>
             </section>
 
             <div id="test-runner-area"></div>
@@ -7679,14 +7715,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
       </div>
     `;
 
-    // Ensure Top Back button ALWAYS re-fetches fresh topics and progress
-    $('#btn-back-grammar').onclick = async () => {
-      const [freshTopics, freshProg] = await Promise.all([
-        Api.grammarTopics().catch(() => []),
-        Api.grammarProgress().catch(() => null),
-      ]);
-      renderGrammarView(mount, freshTopics, freshProg);
-    };
+    $('#btn-back-grammar').onclick = returnToCatalogue;
 
     $('#btn-start-test-10q').onclick = async () => {
       const runnerArea = $('#test-runner-area');
@@ -7709,13 +7738,484 @@ async function openGrammarQuiz(topicId, mount, topics) {
     activeArea.querySelectorAll('[data-outline-topic]').forEach((btn) => {
       btn.onclick = () => openGrammarQuiz(btn.getAttribute('data-outline-topic'), mount, topics);
     });
+    if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'auto' });
 
   } catch (err) {
     apiError(err);
+    if (pageRoot) pageRoot.classList.remove('is-in-lesson');
     if (grid) grid.style.display = 'grid';
     if (toolbar) toolbar.style.display = '';
   }
 }
+
+/* Shared renderer used by BOTH the student lesson page and admin draft preview. */
+window.renderGrammarLessonPage = function renderGrammarLessonPage(container, topic, opts = {}) {
+  const isAdminPreview = Boolean(opts.isAdminPreview);
+  const lesson = topic && topic.lesson;
+  if (!container || !lesson) return;
+
+  const allTopics = Array.isArray(opts.allTopics) ? opts.allTopics : [];
+  const mount = opts.mount || container;
+  const qBankCount = topic.questionCount || (topic.questions && topic.questions.length) || 50;
+  const testQuestionCount = Math.min(10, qBankCount);
+  const lp = topic.lessonProgress || {};
+  const hasAttempted = Boolean(topic.hasAttempted || lp.attemptsCount > 0 || topic.isCompleted || topic.completed);
+  const scoreLabel = hasAttempted
+    ? `Best ${esc(String(topic.bestScore != null ? topic.bestScore : 0))}%`
+    : 'Not attempted';
+  const readingMins = lesson.readingMinutes || 4;
+  const visuals = Array.isArray(lesson.visuals) ? lesson.visuals : [];
+  const examples = Array.isArray(lesson.examples) ? lesson.examples : [];
+  const quickChecks = Array.isArray(lesson.quickChecks) ? lesson.quickChecks : [];
+  const rules = Array.isArray(lesson.rules) ? lesson.rules : [];
+  const mistakes = Array.isArray(lesson.mistakes) ? lesson.mistakes : [];
+  const outcomes = Array.isArray(lesson.outcomes) ? lesson.outcomes : [];
+  const summary = Array.isArray(lesson.summary) ? lesson.summary : [];
+  const diffLabels = { 1: 'Easy', 2: 'Medium', 3: 'Harder' };
+
+  const sections = [
+    { id: 'hook', label: 'Real-life hook' },
+    { id: 'outcomes', label: 'What you will learn' },
+    { id: 'definition', label: 'What is it?' },
+    visuals.length ? { id: 'visuals', label: 'Visual diagram' } : null,
+    rules.length ? { id: 'rules', label: 'The rule' } : null,
+    (examples.length || quickChecks.length) ? { id: 'examples', label: 'Examples & quick check' } : null,
+    mistakes.length ? { id: 'mistakes', label: 'Common mistakes' } : null,
+    lesson.memoryTrick ? { id: 'memoryTrick', label: 'Memory trick' } : null,
+    summary.length ? { id: 'summary', label: '30-second summary' } : null,
+    { id: 'test', label: 'Ready for the test?' },
+  ].filter(Boolean);
+
+  const visitedSet = new Set(Array.isArray(lp.sectionsVisited) ? lp.sectionsVisited : []);
+  const sectionIdxById = Object.fromEntries(sections.map((s, i) => [s.id, i]));
+  const maxSectionIdx = lp.maxSectionReached && sectionIdxById[lp.maxSectionReached] !== undefined
+    ? sectionIdxById[lp.maxSectionReached]
+    : 0;
+  const initialPct = visitedSet.size
+    ? Math.min(100, Math.round((Math.max(visitedSet.size, maxSectionIdx + 1) / sections.length) * 100))
+    : Math.round((1 / sections.length) * 100);
+
+  const qcStateMap = new Map((Array.isArray(lp.quickChecks) ? lp.quickChecks : []).map((q) => [q.index, q]));
+
+  const visualHtml = visuals.map((v) => (
+    window.GrammarVisuals && typeof window.GrammarVisuals.render === 'function'
+      ? window.GrammarVisuals.render(v)
+      : ''
+  )).join('');
+
+  const quickChecksHtml = quickChecks.map((qc, qi) => {
+    const prev = qcStateMap.get(qi);
+    const feedbackNote = prev
+      ? `<div class="gl-qc__feedback ${prev.everCorrect ? 'is-right' : 'is-try'}" role="status">${prev.everCorrect ? '✓ You got this one earlier — feel free to practise again.' : 'Previous try: not yet. Give it another go.'}</div>`
+      : `<div class="gl-qc__feedback-slot"></div>`;
+    return `
+      <div class="gl-qc" data-qc-index="${qi}">
+        <span class="gl-qc__label">Quick check ${qi + 1} · ungraded · unlimited tries</span>
+        <p class="gl-qc__prompt">${esc(qc.prompt)}</p>
+        <div class="gl-qc__options">
+          ${(qc.options || []).map((opt, oi) => `
+            <button type="button" class="gl-qc__opt" data-qc-opt="${oi}">
+              <span class="gl-qc__key" aria-hidden="true">${GRAMMAR_LETTERS[oi] || oi + 1}</span>
+              <span>${esc(opt)}</span>
+            </button>
+          `).join('')}
+        </div>
+        ${feedbackNote}
+      </div>`;
+  }).join('');
+
+  const prevTopic = topic.prevTopic || null;
+  const nextTopic = topic.nextTopic || null;
+  const isDraft = lesson.status !== 'published';
+
+  const adminBarHtml = isAdminPreview ? `
+    <div class="gl-admin-bar" role="region" aria-label="Admin lesson preview controls">
+      <div class="gl-admin-bar__meta">
+        <span>ADMIN PREVIEW</span>
+        <span class="gl-pill ${isDraft ? 'gl-pill--status-draft' : 'gl-pill--status-published'}" id="gl-admin-status-pill">${isDraft ? 'Draft (hidden from students)' : 'Published'}</span>
+        <span class="gl-pill">v${esc(String(lesson.version || 1))}</span>
+      </div>
+      <div class="gl-admin-bar__actions">
+        <button type="button" class="ui-btn ui-btn--sm ${isDraft ? '' : 'ui-btn--secondary'}" id="gl-admin-toggle-publish">
+          ${isDraft ? 'Publish lesson' : 'Unpublish (set draft)'}
+        </button>
+        <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" id="gl-admin-back-btn">Back to Admin Library</button>
+      </div>
+    </div>` : '';
+
+  const resumeHtml = (!isAdminPreview && lp.maxSectionReached && sectionIdxById[lp.maxSectionReached] > 0 && lp.maxSectionReached !== 'test')
+    ? `
+      <div class="gl-resume-banner">
+        <span>Continue where you left off: ${esc((sections.find((s) => s.id === lp.maxSectionReached) || {}).label || lp.maxSectionReached)}</span>
+        <button type="button" class="ui-btn ui-btn--sm ui-btn--secondary" id="gl-resume-btn">Jump there</button>
+      </div>`
+    : '';
+
+  const outlineListHtml = sections.map((s, i) => `
+    <li><a href="#gl-sec-${s.id}" data-toc-link="${s.id}" class="${i === 0 ? 'is-active' : ''}">${esc(s.label)}</a></li>
+  `).join('');
+
+  const neighborsHtml = (prevTopic || nextTopic) ? `
+    <div class="gl-outline-neighbors">
+      ${prevTopic ? `
+        <button type="button" class="gl-neighbor-btn" data-nav-topic="${prevTopic._id}" ${prevTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>
+          <span class="gl-neighbor-btn__dir">&larr; Previous</span>
+          <span class="gl-neighbor-btn__title">${esc(prevTopic.title)}</span>
+        </button>` : ''}
+      ${nextTopic ? `
+        <button type="button" class="gl-neighbor-btn" data-nav-topic="${nextTopic._id}" ${nextTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>
+          <span class="gl-neighbor-btn__dir">Next &rarr;${nextTopic.isLocked && !isAdminPreview ? ' (Locked)' : ''}</span>
+          <span class="gl-neighbor-btn__title">${esc(nextTopic.title)}</span>
+        </button>` : ''}
+    </div>` : '';
+
+  const isDesktopOutline = typeof window !== 'undefined' && window.innerWidth >= 1025;
+
+  container.innerHTML = `
+    <div class="gl-page da-grammar" id="gl-page-root">
+      ${adminBarHtml}
+
+      <div class="gl-topbar">
+        <button type="button" class="practice-back" id="gl-back-btn">${lucide('chevron-right', 16)}<span>${isAdminPreview ? 'Back to library' : 'Back to topics'}</span></button>
+        <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm gl-skip-btn" id="gl-skip-to-test-btn">Skip to test (${testQuestionCount} Qs)</button>
+      </div>
+
+      <header class="gl-header">
+        <p class="gl-header__eyebrow">Grammar Castle &middot; Topic #${esc(String(topic.topicId || ''))}</p>
+        <h1 class="gl-header__title">${esc(topic.title)}</h1>
+        <div class="gl-header__meta">
+          <span class="gl-pill">${esc(topic.level || 'Beginner')}</span>
+          <span class="gl-pill">${esc(topic.category || 'Grammar')}</span>
+          <span class="gl-pill">${lucide('clock', 13)} ${esc(String(readingMins))} min read</span>
+          ${!isAdminPreview ? `<span class="gl-pill">${lucide(hasAttempted ? 'check' : 'circle', 13)} ${scoreLabel}</span>` : ''}
+        </div>
+        <div class="gl-header__progress">
+          <div class="gl-header__progress-row">
+            <span>Lesson progress</span>
+            <span id="gl-progress-pct">${initialPct}%</span>
+          </div>
+          <div class="ui-progress" role="progressbar" aria-label="Lesson section progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${initialPct}" id="gl-progress-bar-wrap">
+            <div class="ui-progress__fill" id="gl-progress-fill" style="--pct: ${initialPct}"></div>
+          </div>
+        </div>
+        ${resumeHtml}
+      </header>
+
+      <div class="gl-layout">
+        <article class="gl-article" aria-label="Grammar lesson">
+          <section class="gl-section" id="gl-sec-hook" data-gl-section="hook">
+            <span class="gl-section__kicker">1 · Real-life situation</span>
+            <div class="gl-hook">${esc(lesson.hook)}</div>
+          </section>
+
+          <section class="gl-section" id="gl-sec-outcomes" data-gl-section="outcomes">
+            <span class="gl-section__kicker">2 · Goals</span>
+            <h2 class="gl-section__title">You will be able to…</h2>
+            <ul class="gl-outcomes">
+              ${outcomes.map((o) => `<li>${lucide('check', 16)}<span>${esc(o)}</span></li>`).join('')}
+            </ul>
+          </section>
+
+          <section class="gl-section" id="gl-sec-definition" data-gl-section="definition">
+            <span class="gl-section__kicker">3 · Learn</span>
+            <h2 class="gl-section__title">What is it?</h2>
+            <p class="gl-prose">${esc(lesson.definition)}</p>
+          </section>
+
+          ${visuals.length ? `
+          <section class="gl-section" id="gl-sec-visuals" data-gl-section="visuals">
+            <span class="gl-section__kicker">4 · See</span>
+            <h2 class="gl-section__title">Visual diagram</h2>
+            ${visualHtml}
+          </section>` : ''}
+
+          ${rules.length ? `
+          <section class="gl-section" id="gl-sec-rules" data-gl-section="rules">
+            <span class="gl-section__kicker">5 · Rule</span>
+            <h2 class="gl-section__title">The rule, broken into parts</h2>
+            <div class="gl-rules">
+              ${rules.map((r) => `
+                <div class="gl-rule-box">
+                  <h3 class="gl-rule-box__title">${esc(r.title)}</h3>
+                  <p class="gl-rule-box__text">${esc(r.explanation)}</p>
+                  ${r.pattern ? `<code class="gl-pattern">${esc(r.pattern)}</code>` : ''}
+                </div>`).join('')}
+            </div>
+          </section>` : ''}
+
+          ${(examples.length || quickChecks.length) ? `
+          <section class="gl-section" id="gl-sec-examples" data-gl-section="examples">
+            <span class="gl-section__kicker">6 · Practise</span>
+            <h2 class="gl-section__title">Examples (easy to harder)</h2>
+            <div class="gl-examples">
+              ${examples.map((ex) => `
+                <div class="gl-example">
+                  <div class="gl-example__head">
+                    <span class="gl-diff">${esc(diffLabels[ex.difficulty] || 'Example')}</span>
+                  </div>
+                  <div class="gl-example__sentence">${esc(ex.sentence)}</div>
+                  <div class="gl-example__why">${esc(ex.explanation)}</div>
+                </div>`).join('')}
+            </div>
+            ${quickChecks.length ? `<div class="gl-quick-checks">${quickChecksHtml}</div>` : ''}
+          </section>` : ''}
+
+          ${mistakes.length ? `
+          <section class="gl-section" id="gl-sec-mistakes" data-gl-section="mistakes">
+            <span class="gl-section__kicker">7 · Watch out</span>
+            <h2 class="gl-section__title">Common mistakes</h2>
+            <div class="gl-mistakes">
+              ${mistakes.map((m) => `
+                <div class="gl-mistake">
+                  <div class="gl-mistake__pair">
+                    <div class="gl-mistake__wrong"><span class="gl-mistake__tag">✗ Wrong</span>${esc(m.wrong)}</div>
+                    <div class="gl-mistake__right"><span class="gl-mistake__tag">✓ Right</span>${esc(m.right)}</div>
+                  </div>
+                  <p class="gl-mistake__why">${esc(m.why)}</p>
+                </div>`).join('')}
+            </div>
+          </section>` : ''}
+
+          ${lesson.memoryTrick ? `
+          <section class="gl-section" id="gl-sec-memoryTrick" data-gl-section="memoryTrick">
+            <span class="gl-section__kicker">8 · Remember</span>
+            <h2 class="gl-section__title">Memory trick</h2>
+            <div class="gl-memory">${esc(lesson.memoryTrick)}</div>
+          </section>` : ''}
+
+          ${summary.length ? `
+          <section class="gl-section" id="gl-sec-summary" data-gl-section="summary">
+            <span class="gl-section__kicker">Recap</span>
+            <h2 class="gl-section__title">30-second summary</h2>
+            <ul class="gl-summary">
+              ${summary.map((item) => `<li>${esc(item)}</li>`).join('')}
+            </ul>
+          </section>` : ''}
+
+          <section class="gl-section" id="gl-sec-test" data-gl-section="test">
+            <span class="gl-section__kicker">9 · Test</span>
+            <h2 class="gl-section__title">Ready for the test?</h2>
+            <div class="gl-cta">
+              <p class="gl-prose">${isAdminPreview ? 'Preview mode shows how the lesson flows into the 10-question test. Publish this lesson to release it to students.' : `You will get ${testQuestionCount} random questions from the ${qBankCount}-question pool. Score 50% or higher to unlock the next topic.`}</p>
+              <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q" ${isAdminPreview ? 'disabled' : ''}>
+                ${lucide('target', 18)} ${isAdminPreview ? `Student test button (${testQuestionCount} questions)` : `Start ${testQuestionCount}-question test`}
+              </button>
+              <p class="gl-cta__hint">No timer, no lives. Each question gives instant feedback when checked, and a checked answer locks in.</p>
+            </div>
+            <div id="test-runner-area"></div>
+          </section>
+
+          <div class="gl-nav-foot">
+            ${prevTopic ? `<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-nav-topic="${prevTopic._id}" ${prevTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>&larr; ${esc(prevTopic.title)}</button>` : '<span></span>'}
+            ${nextTopic ? `<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-nav-topic="${nextTopic._id}" ${nextTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>${esc(nextTopic.title)} &rarr;</button>` : '<span></span>'}
+          </div>
+        </article>
+
+        <aside class="gl-outline-rail" aria-label="Lesson outline">
+          <div class="gl-outline-card">
+            <details class="gl-outline-details" ${isDesktopOutline ? 'open' : ''}>
+              <summary>On this page <span aria-hidden="true">${lucide('chevron-right', 15)}</span></summary>
+              <ol class="gl-toc">${outlineListHtml}</ol>
+            </details>
+            ${neighborsHtml}
+          </div>
+        </aside>
+      </div>
+    </div>
+  `;
+
+  // Wire back buttons
+  const backBtn = container.querySelector('#gl-back-btn');
+  if (backBtn && typeof opts.onBack === 'function') backBtn.onclick = opts.onBack;
+  const adminBackBtn = container.querySelector('#gl-admin-back-btn');
+  if (adminBackBtn && typeof opts.onBack === 'function') adminBackBtn.onclick = opts.onBack;
+
+  // Wire admin publish toggle
+  const pubBtn = container.querySelector('#gl-admin-toggle-publish');
+  if (pubBtn && isAdminPreview) {
+    pubBtn.onclick = async () => {
+      const currentlyDraft = pubBtn.textContent.trim().toLowerCase().startsWith('publish');
+      pubBtn.disabled = true;
+      try {
+        if (currentlyDraft) {
+          await Api.adminPublishGrammarLesson(topic._id);
+          lesson.status = 'published';
+          toast('Lesson published — now visible to students!', 'sprout');
+        } else {
+          await Api.adminUnpublishGrammarLesson(topic._id);
+          lesson.status = 'draft';
+          toast('Lesson set back to draft (hidden from students).', 'amber');
+        }
+        window.renderGrammarLessonPage(container, { ...topic, lesson: { ...lesson } }, opts);
+      } catch (err) {
+        apiError(err);
+        pubBtn.disabled = false;
+      }
+    };
+  }
+
+  // Track section visits & update progress bar
+  const updateProgressUI = (pct) => {
+    const pctEl = container.querySelector('#gl-progress-pct');
+    const fillEl = container.querySelector('#gl-progress-fill');
+    const wrapEl = container.querySelector('#gl-progress-bar-wrap');
+    if (pctEl) pctEl.textContent = `${pct}%`;
+    if (fillEl) fillEl.style.setProperty('--pct', pct);
+    if (wrapEl) wrapEl.setAttribute('aria-valuenow', String(pct));
+  };
+
+  let highestSeenIdx = maxSectionIdx;
+  const sentSections = new Set(visitedSet);
+  const recordSection = (sectionId) => {
+    const idx = sectionIdxById[sectionId];
+    if (idx === undefined) return;
+    if (idx > highestSeenIdx) highestSeenIdx = idx;
+    const pct = Math.min(100, Math.round(((highestSeenIdx + 1) / sections.length) * 100));
+    updateProgressUI(pct);
+    if (!isAdminPreview && !sentSections.has(sectionId)) {
+      sentSections.add(sectionId);
+      Api.saveGrammarLessonProgress(topic._id, { section: sectionId }).catch(() => {});
+    }
+  };
+
+  const setActiveToc = (sectionId) => {
+    container.querySelectorAll('[data-toc-link]').forEach((a) => {
+      a.classList.toggle('is-active', a.getAttribute('data-toc-link') === sectionId);
+    });
+  };
+
+  // Sticky TOC links smooth scroll
+  container.querySelectorAll('[data-toc-link]').forEach((a) => {
+    a.addEventListener('click', (e) => {
+      e.preventDefault();
+      const sid = a.getAttribute('data-toc-link');
+      const target = container.querySelector(`#gl-sec-${sid}`);
+      if (target) {
+        target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        setActiveToc(sid);
+        recordSection(sid);
+      }
+      // On mobile, collapse <details> after picking a section
+      if (window.innerWidth < 1025) {
+        const det = container.querySelector('.gl-outline-details');
+        if (det) det.removeAttribute('open');
+      }
+    });
+  });
+
+  // IntersectionObserver for live outline highlight + progress tracking
+  if (typeof IntersectionObserver !== 'undefined') {
+    const io = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (entry.isIntersecting) {
+          const sid = entry.target.getAttribute('data-gl-section');
+          if (sid) {
+            setActiveToc(sid);
+            recordSection(sid);
+          }
+        }
+      }
+    }, { rootMargin: '-20% 0px -60% 0px', threshold: 0.05 });
+    container.querySelectorAll('[data-gl-section]').forEach((sec) => io.observe(sec));
+  }
+
+  // Resume button
+  const resumeBtn = container.querySelector('#gl-resume-btn');
+  if (resumeBtn && lp.maxSectionReached) {
+    resumeBtn.onclick = () => {
+      const target = container.querySelector(`#gl-sec-${lp.maxSectionReached}`);
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
+
+  // Quick checks (instant explanation, unlimited retries, never shaming)
+  container.querySelectorAll('[data-qc-index]').forEach((box) => {
+    const qi = Number(box.getAttribute('data-qc-index'));
+    const qc = quickChecks[qi];
+    if (!qc) return;
+    box.querySelectorAll('[data-qc-opt]').forEach((btn) => {
+      btn.onclick = async () => {
+        const oi = Number(btn.getAttribute('data-qc-opt'));
+        box.querySelectorAll('.gl-qc__opt').forEach((b) => b.classList.remove('is-right', 'is-try'));
+
+        let isCorrect = oi === qc.answer;
+        let why = qc.why || '';
+
+        if (!isAdminPreview) {
+          try {
+            const resp = await Api.saveGrammarLessonProgress(topic._id, {
+              section: 'examples',
+              quickCheck: { index: qi, selectedOption: oi },
+            });
+            if (resp && resp.quickCheckResult) {
+              isCorrect = Boolean(resp.quickCheckResult.isCorrect);
+              why = resp.quickCheckResult.why || why;
+            }
+          } catch (_) {
+            // Keep instant local feedback if telemetry call fails transiently.
+          }
+        }
+
+        btn.classList.add(isCorrect ? 'is-right' : 'is-try');
+        let fb = box.querySelector('.gl-qc__feedback');
+        if (!fb) {
+          fb = document.createElement('div');
+          fb.className = 'gl-qc__feedback';
+          fb.setAttribute('role', 'status');
+          const slot = box.querySelector('.gl-qc__feedback-slot');
+          if (slot) slot.replaceWith(fb);
+          else box.appendChild(fb);
+        }
+        fb.className = `gl-qc__feedback ${isCorrect ? 'is-right' : 'is-try'}`;
+        fb.textContent = isCorrect
+          ? `✓ Spot on! ${why}`
+          : `Not yet — try another option. Hint: ${why}`;
+      };
+    });
+  });
+
+  // Skip to test button (autonomy)
+  const skipBtn = container.querySelector('#gl-skip-to-test-btn');
+  if (skipBtn) {
+    skipBtn.onclick = () => {
+      if (!isAdminPreview) {
+        Api.saveGrammarLessonProgress(topic._id, { skippedToTest: true, section: 'test' }).catch(() => {});
+      }
+      const target = container.querySelector('#gl-sec-test');
+      if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+  }
+
+  // Start 10-question test (student mode)
+  const startBtn = container.querySelector('#btn-start-test-10q');
+  if (startBtn && !isAdminPreview) {
+    startBtn.onclick = async () => {
+      const runnerArea = container.querySelector('#test-runner-area');
+      Loader.button(startBtn, true, 'Loading questions…');
+      const dots = Loader.show(runnerArea, 'dots', { label: 'Preparing your test…' });
+      try {
+        const testData = await Api.getGrammarTest(topic._id);
+        dots.hide();
+        render10QuestionTest(testData, runnerArea, mount, allTopics);
+        startBtn.style.display = 'none';
+      } catch (err) {
+        dots.hide();
+        apiError(err);
+        Loader.button(startBtn, false);
+      }
+    };
+  }
+
+  // Prev / Next topic navigation
+  container.querySelectorAll('[data-nav-topic]').forEach((btn) => {
+    btn.onclick = () => {
+      const targetId = btn.getAttribute('data-nav-topic');
+      if (targetId && typeof opts.onNavigateTopic === 'function') {
+        opts.onNavigateTopic(targetId);
+      }
+    };
+  });
+};
 
 function render10QuestionTest(testData, runnerArea, mount, topics) {
   const { topicId, title, questions } = testData;
@@ -7872,7 +8372,7 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
         if (fb) {
           fb.innerHTML = `
             <div class="ui-feedback ${res.isCorrect ? 'ui-feedback--ok' : 'ui-feedback--bad'} ui-feedback--enter">
-              <strong>${res.isCorrect ? 'Correct' : `Not quite - the answer is ${String.fromCharCode(65 + res.correctOption)}`}</strong>
+              <strong>${res.isCorrect ? 'Correct' : `Not yet - the answer is ${String.fromCharCode(65 + res.correctOption)}`}</strong>
               <span>${esc(res.explanation || '')}</span>
             </div>`;
         }
@@ -7928,16 +8428,9 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
 
       if (res.passed && window.DragonMascot && window.DragonMascot.celebrate) {
         DragonMascot.celebrate({
-          title: 'Grammar Castle Trial Conquered!',
+          title: 'Topic passed!',
           xp: res.xpEarned || 25,
-          message: `Accuracy: ${res.score}%! You mastered the rules and stoked your dragon flame!`,
-        });
-      } else if (!res.passed && window.DragonMascot && window.DragonMascot.encourage) {
-        DragonMascot.encourage({
-          title: 'Grammar Trial Unresolved',
-          message: `Accuracy: ${res.score}%. The Castle Gates require at least 50% to unlock the next chamber! Review the answers below and rekindle your flame.`,
-          tip: 'Carefully inspect each question explanation below to reinforce the grammatical pattern.',
-          buttonText: 'Review mistakes and retake',
+          message: `Score: ${res.score}%. Nice work — the next topic is unlocked.`,
         });
       }
 
@@ -7977,35 +8470,38 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
       const passMark = res.passPercent || 50;
       const minCorrectNeeded = Math.ceil((passMark / 100) * res.totalQuestions);
 
+      const missedAnswers = (res.evaluatedAnswers || []).filter((a) => !a.isCorrect);
+
       resultsDiv.innerHTML = `
         <div class="grammar-result">
           <div class="ui-card grammar-result__hero ${passed ? 'is-passed' : 'is-failed'}">
-            <div class="grammar-result__mascot" aria-hidden="true">${Ignis.render(passed ? 'cheering' : 'encouraging', 96)}</div>
             <div class="grammar-result__label">
-              ${passed ? `${lucide('check', 16)} Topic passed and unlocked` : `${lucide('x', 16)} Pass mark not met`}
+              ${passed ? `${lucide('check', 16)} Passed — next topic unlocked` : `Not yet`}
             </div>
             <div class="grammar-result__score">${res.score}%</div>
             <div class="grammar-result__meta">${res.correctCount} of ${res.totalQuestions} questions correct &middot; pass mark ${passMark}%</div>
-            <p class="grammar-result__message">${passed ? esc(res.message || '') : `You need ${minCorrectNeeded} of ${res.totalQuestions} correct to unlock the next topic.`}</p>
+            <p class="grammar-result__message">${passed ? esc(res.message || '') : `You need ${minCorrectNeeded} of ${res.totalQuestions} correct to unlock the next topic. Review the missed questions below or revisit the lesson, then try again.`}</p>
             ${res.xpEarned > 0 ? `<span class="grammar-chip">${lucide('zap', 14)} +${res.xpEarned} XP</span>` : ''}
           </div>
 
           <div class="grammar-result__actions">
             ${passed && nextTopicInfo ? `<button class="ui-btn" id="btn-next-grammar-10q">Next: ${esc(nextTopicInfo.title || 'Next topic')} ${lucide('arrow-right', 16)}</button>` : ''}
-            <button class="ui-btn ${passed && nextTopicInfo ? 'ui-btn--secondary' : ''}" id="btn-retry-grammar-10q">Try again ${lucide('refresh', 14)}</button>
+            ${!passed ? `<button class="ui-btn" id="btn-review-lesson-10q">Review the lesson</button>` : ''}
+            <button class="ui-btn ${!passed || (passed && nextTopicInfo) ? 'ui-btn--secondary' : ''}" id="btn-retry-grammar-10q">Try again ${lucide('refresh', 14)}</button>
             <button class="ui-btn ui-btn--ghost" id="btn-finish-grammar-10q">Back to topics</button>
           </div>
 
           <section aria-labelledby="grammar-review-title">
-            <h2 class="grammar-section-title" id="grammar-review-title">Answer review</h2>
+            <h2 class="grammar-section-title" id="grammar-review-title">${!passed && missedAnswers.length ? `Missed questions (${missedAnswers.length})` : 'Answer review'}</h2>
             <div class="grammar-review-list">
               ${res.evaluatedAnswers.map((ans, idx) => {
                 const q = questions[idx];
                 const isCorrect = ans.isCorrect;
+                if (!passed && isCorrect) return '';
                 return `
                   <div class="ui-card grammar-review ${isCorrect ? 'is-correct' : 'is-wrong'}">
                     <div class="grammar-review__head">
-                      <span class="grammar-review__state">${isCorrect ? `${lucide('check', 14)} Correct` : `${lucide('x', 14)} Not quite`}</span>
+                      <span class="grammar-review__state">${isCorrect ? `${lucide('check', 14)} Correct` : `Not yet`}</span>
                       <span class="grammar-chip">Q${idx + 1}</span>
                     </div>
                     <div class="grammar-review__q">${esc(ans.questionText || q.question)}</div>
@@ -8021,6 +8517,15 @@ function render10QuestionTest(testData, runnerArea, mount, topics) {
       `;
 
       resultsDiv.scrollIntoView({ behavior: 'smooth' });
+
+      const reviewLessonBtn = $('#btn-review-lesson-10q');
+      if (reviewLessonBtn) {
+        reviewLessonBtn.onclick = () => {
+          const topTarget = document.querySelector('#gl-sec-definition') || document.querySelector('#gl-page-root') || document.querySelector('.grammar-lesson');
+          if (topTarget) topTarget.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          else if (window.scrollTo) window.scrollTo({ top: 0, behavior: 'smooth' });
+        };
+      }
 
       const nextBtn = $('#btn-next-grammar-10q');
       if (nextBtn && nextTopicInfo) {

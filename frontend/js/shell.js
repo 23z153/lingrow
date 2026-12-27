@@ -73,7 +73,7 @@ const SPECIAL_MODULES = {
 
 // plain name + detail; the fantasy name comes from NAV when available.
 const MODULE_TEXT = {
-  grammar: { plain: 'Grammar', detail: '243 topics with practice tests' },
+  grammar: { plain: 'Grammar', detail: '248 topics with practice tests' },
   vocabulary: { plain: 'Vocabulary', detail: 'Build and revise your word bank' },
   idioms: { plain: 'Idioms & phrasal verbs', detail: '4-stage learning with review' },
   weakwords: { plain: 'Weak words', detail: 'Drill the words you get wrong' },

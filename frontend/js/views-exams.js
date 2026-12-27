@@ -686,7 +686,7 @@
         return `
           <div class="col gap-md">
             <div class="card col gap-sm">
-              <div class="eyebrow">STEP 3 OF 4 &middot; GRAMMAR BANK SLOTS (243 TOPICS)</div>
+              <div class="eyebrow">STEP 3 OF 4 &middot; GRAMMAR BANK SLOTS (248 TOPICS)</div>
               <input class="input" type="search" id="exb-topic-search" value="${esc(topicSearch)}" placeholder="Search topic by number or name (e.g., 12, Tense, Conditional)…"  aria-label="Topic search" />
               <div class="exam-bank-row">
                 <div style="flex:1;min-width:240px">

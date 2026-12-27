@@ -1,0 +1,154 @@
+{
+  "topicId": 2,
+  "title": "Subject",
+  "lesson": {
+    "status": "draft",
+    "version": 1,
+    "readingMinutes": 5,
+    "hook": "Picture someone running into a room shouting, \"Broke the window!\" Your very first question is, \"Who broke it?\" Until you know who or what did the action, the message feels incomplete. That missing piece is the subject.",
+    "outcomes": [
+      "Spot the complete subject in statements, compound sentences, and questions.",
+      "Find the real subject when a sentence starts with \"There\", \"Here\", or a place phrase.",
+      "Tell the difference between a simple subject (main noun) and a complete subject (full noun phrase)."
+    ],
+    "definition": "The subject is the person, animal, place, thing, or idea that the sentence is about. It usually performs the action or is described by the verb. A simple subject is the main noun or pronoun alone (for example, \"coat\"). A complete subject includes the describing words attached to it (for example, \"My warm winter coat\").",
+    "visuals": [
+      {
+        "type": "sentenceAnatomy",
+        "alt": "Diagram showing My neighbour's dog labelled as Complete Subject, barks as Verb, and at the gate as Place.",
+        "caption": "Ask \"Who or what + verb?\" — the answer is the complete subject.",
+        "data": {
+          "status": "complete",
+          "parts": [
+            { "text": "My neighbour's dog", "role": "subject", "label": "Complete Subject", "tag": "who" },
+            { "text": "barks", "role": "verb", "label": "Verb", "tag": "action" },
+            { "text": "at the gate.", "role": "place", "label": "Place", "tag": "where" }
+          ],
+          "note": "Simple subject = \"dog\". Complete subject = \"My neighbour's dog\".",
+          "legend": [
+            { "role": "subject", "label": "Subject = who or what the sentence is about" },
+            { "role": "verb", "label": "Verb = action or state" }
+          ]
+        }
+      },
+      {
+        "type": "comparison",
+        "alt": "Table comparing four types of subjects: single subject, compound subject, question subject, and inverted subject after There or Here.",
+        "caption": "The subject is not always the very first word of the sentence.",
+        "data": {
+          "columns": ["Type", "Example sentence", "Complete subject"],
+          "rows": [
+            ["Single", "The red train arrives soon.", "The red train"],
+            ["Compound (two joined by 'and')", "Bread and butter sit on the plate.", "Bread and butter"],
+            ["Question", "Is the corner shop open?", "the corner shop"],
+            ["Starts with 'There' / 'Here'", "There are three apples in the bowl.", "three apples"],
+            ["Starts with a place phrase", "Under the sofa hides a tiny kitten.", "a tiny kitten"]
+          ]
+        }
+      }
+    ],
+    "rules": [
+      {
+        "title": "Rule 1: Ask \"Who?\" or \"What?\" before the verb",
+        "explanation": "Find the verb first. Then ask \"Who or what + verb?\" That phrase is the complete subject.",
+        "pattern": "Verb -> ask 'Who / What + verb?' -> Complete Subject"
+      },
+      {
+        "title": "Rule 2: Keep compound subjects together",
+        "explanation": "When two or more nouns or pronouns share the same verb using \"and\", both parts together form one compound subject.",
+        "pattern": "Subject A + and + Subject B + Verb"
+      },
+      {
+        "title": "Rule 3: Look after the helper verb in questions",
+        "explanation": "In a yes/no or wh-question, the helping verb (is, are, do, does) jumps before the subject. The subject sits right after it.",
+        "pattern": "Is / Are / Do / Does + [Subject] + ... ?"
+      },
+      {
+        "title": "Rule 4: Watch out for \"There\", \"Here\", and place openers",
+        "explanation": "\"There\" and \"Here\" are never the real subject in sentences like \"There are five chairs.\" Turn the sentence around in your head (\"Five chairs are there\") to spot the real subject.",
+        "pattern": "There / Here / Place + Verb + [Real Subject]"
+      }
+    ],
+    "examples": [
+      {
+        "sentence": "The quiet baker opens the shutters.",
+        "explanation": "Verb is \"opens\". Who opens? \"The quiet baker\" — that is the complete subject.",
+        "difficulty": 1
+      },
+      {
+        "sentence": "Rain and wind rattled the kitchen window.",
+        "explanation": "Both \"Rain\" and \"wind\" share the verb \"rattled\", so the compound subject is \"Rain and wind\".",
+        "difficulty": 2
+      },
+      {
+        "sentence": "Does the morning ferry leave early?",
+        "explanation": "This is a question, so the subject sits after \"Does\": \"the morning ferry\".",
+        "difficulty": 2
+      },
+      {
+        "sentence": "There are fresh mangoes on the wooden cart.",
+        "explanation": "\"There\" only introduces the sentence. Ask \"What are on the wooden cart?\" -> \"fresh mangoes\" is the real subject.",
+        "difficulty": 3
+      }
+    ],
+    "mistakes": [
+      {
+        "wrong": "Thinking \"There\" is the subject in \"There is a spider on the wall.\"",
+        "right": "The real subject is \"a spider\".",
+        "why": "\"There\" is a dummy opener that points forward. The verb \"is\" describes \"a spider\"."
+      },
+      {
+        "wrong": "Picking the verb or an object as the subject (e.g., \"carries\" in \"The postman carries parcels.\")",
+        "right": "The subject is \"The postman\".",
+        "why": "\"carries\" is the action (verb) and \"parcels\" receives the action (object). The postman does the carrying."
+      },
+      {
+        "wrong": "Splitting a compound subject and choosing only \"My aunt\" in \"My aunt and my uncle grow roses.\"",
+        "right": "The complete compound subject is \"My aunt and my uncle\".",
+        "why": "Both people share the verb \"grow\", so include the whole joined phrase."
+      }
+    ],
+    "quickChecks": [
+      {
+        "prompt": "Find the complete subject: \"Do the neighbours own a bicycle?\"",
+        "options": [
+          "Do",
+          "the neighbours",
+          "a bicycle",
+          "own"
+        ],
+        "answer": 1,
+        "why": "In questions, the helper verb \"Do\" comes before the subject. Who owns? \"the neighbours\"."
+      },
+      {
+        "prompt": "Find the complete subject: \"Salt and pepper are on the shelf.\"",
+        "options": [
+          "are",
+          "the shelf",
+          "Salt and pepper",
+          "on the shelf"
+        ],
+        "answer": 2,
+        "why": "\"Salt and pepper\" is a compound subject joined by \"and\" sharing the verb \"are\"."
+      },
+      {
+        "prompt": "Find the real subject: \"Here comes the evening bus.\"",
+        "options": [
+          "Here",
+          "comes",
+          "Here comes",
+          "the evening bus"
+        ],
+        "answer": 3,
+        "why": "\"Here\" is not the subject. Ask \"What comes?\" -> \"the evening bus\"."
+      }
+    ],
+    "memoryTrick": "Spot the verb first, then ask \"WHO or WHAT + verb?\" — even if the sentence starts with \"Is\", \"There\", or \"Here\".",
+    "summary": [
+      "The subject tells who or what the sentence is about.",
+      "The complete subject includes describing words (\"My warm coat\"); the simple subject is just the main noun (\"coat\").",
+      "Two nouns joined by \"and\" before one verb form a compound subject.",
+      "In questions and \"There / Here / Place\" sentences, look AFTER the verb to find the real subject."
+    ]
+  }
+}

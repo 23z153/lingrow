@@ -11,6 +11,7 @@ const TutorMessage = require('../models/TutorMessage');
 const SituationalAttempt = require('../models/SituationalAttempt');
 const GrammarTopic = require('../models/GrammarTopic');
 const { invalidateTopicCache } = require('./grammar');
+const { validateLesson } = require('../services/lessonValidator');
 const { getQuestionBankStats, scrapeDepartmentContent } = require('../services/departmentScraperService');
 const { hasKey } = require('../services/llmService');
 
@@ -318,14 +319,223 @@ router.post('/grammar-topics/import', async (req, res) => {
 router.put('/grammar-topics/:id', async (req, res) => {
   try {
     const { title, category, level, description, ruleSummary, videoUrl } = req.body;
+    const updates = {};
+    if (title !== undefined) updates.title = title;
+    if (category !== undefined) updates.category = category;
+    if (level !== undefined) updates.level = level;
+    if (description !== undefined) updates.description = description;
+    if (ruleSummary !== undefined) updates.ruleSummary = ruleSummary;
+    if (videoUrl !== undefined) updates.videoUrl = videoUrl;
     const topic = await GrammarTopic.findByIdAndUpdate(
       req.params.id,
-      { title, category, level, description, ruleSummary, videoUrl },
+      { $set: updates },
       { returnDocument: 'after', runValidators: true }
     );
     if (!topic) return res.status(404).json({ error: 'Topic not found' });
     invalidateTopicCache();
     res.json(topic);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+/* -------- Lesson endpoints (draft / preview / publish / import) -------- */
+async function findAdminGrammarTopic(paramId) {
+  if (!paramId) return null;
+  const idStr = String(paramId).trim();
+  if (/^[0-9a-fA-F]{24}$/.test(idStr)) {
+    const byId = await GrammarTopic.findById(idStr);
+    if (byId) return byId;
+  }
+  const num = Number(idStr);
+  if (!Number.isNaN(num)) {
+    return GrammarTopic.findOne({ topicId: num });
+  }
+  return null;
+}
+
+router.get('/grammar-topics/:id/lesson', async (req, res) => {
+  try {
+    const topic = await findAdminGrammarTopic(req.params.id);
+    if (!topic) return res.status(404).json({ error: 'Topic not found' });
+
+    const allMeta = await GrammarTopic.find({}).sort({ topicId: 1, createdAt: 1 }).select('_id topicId title level').lean();
+    const idx = allMeta.findIndex((t) => String(t._id) === String(topic._id));
+    const prev = idx > 0 ? allMeta[idx - 1] : null;
+    const next = idx !== -1 && idx + 1 < allMeta.length ? allMeta[idx + 1] : null;
+
+    const lessonObj = topic.lesson ? (topic.lesson.toObject ? topic.lesson.toObject() : topic.lesson) : null;
+    const validation = lessonObj
+      ? validateLesson(lessonObj, { questions: topic.questions || [] })
+      : { valid: false, errors: ['No lesson exists for this topic yet.'], warnings: [] };
+
+    res.json({
+      _id: topic._id,
+      topicId: topic.topicId,
+      title: topic.title,
+      unit: topic.unit,
+      category: topic.category,
+      level: topic.level,
+      description: topic.description,
+      ruleSummary: topic.ruleSummary,
+      videoUrl: topic.videoUrl,
+      questionCount: topic.questionCount || (topic.questions || []).length,
+      lesson: lessonObj,
+      validation,
+      prevTopic: prev ? { _id: prev._id, topicId: prev.topicId, title: prev.title, level: prev.level, isLocked: false } : null,
+      nextTopic: next ? { _id: next._id, topicId: next.topicId, title: next.title, level: next.level, isLocked: false } : null,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.put('/grammar-topics/:id/lesson', async (req, res) => {
+  try {
+    const topic = await findAdminGrammarTopic(req.params.id);
+    if (!topic) return res.status(404).json({ error: 'Topic not found' });
+
+    const incoming = req.body && req.body.lesson ? req.body.lesson : req.body;
+    if (!incoming || typeof incoming !== 'object') {
+      return res.status(400).json({ error: 'lesson payload object is required' });
+    }
+
+    // Saving via PUT always keeps status as draft unless already published & unchanged,
+    // and never lets an unvalidated lesson auto-publish.
+    const existingStatus = topic.lesson && topic.lesson.status === 'published' ? 'published' : 'draft';
+    const nextLesson = {
+      ...incoming,
+      status: incoming.status === 'draft' ? 'draft' : existingStatus,
+      version: Number.isInteger(Number(incoming.version)) && Number(incoming.version) >= 1
+        ? Number(incoming.version)
+        : ((topic.lesson && topic.lesson.version) || 1),
+      updatedAt: new Date(),
+      publishedAt: existingStatus === 'published' && incoming.status !== 'draft'
+        ? ((topic.lesson && topic.lesson.publishedAt) || new Date())
+        : null,
+    };
+
+    const validation = validateLesson(nextLesson, { questions: topic.questions || [] });
+    if (!validation.valid) {
+      return res.status(400).json({ error: 'Lesson validation failed', validation });
+    }
+
+    topic.lesson = nextLesson;
+    await topic.save();
+    invalidateTopicCache();
+
+    res.json({
+      _id: topic._id,
+      topicId: topic.topicId,
+      title: topic.title,
+      lesson: topic.lesson.toObject ? topic.lesson.toObject() : topic.lesson,
+      validation,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/grammar-topics/:id/lesson/publish', async (req, res) => {
+  try {
+    const topic = await findAdminGrammarTopic(req.params.id);
+    if (!topic) return res.status(404).json({ error: 'Topic not found' });
+    if (!topic.lesson) return res.status(400).json({ error: 'No lesson exists to publish for this topic.' });
+
+    const lessonObj = topic.lesson.toObject ? topic.lesson.toObject() : { ...topic.lesson };
+    const validation = validateLesson({ ...lessonObj, status: 'published' }, { questions: topic.questions || [], strictPublish: true });
+    if (!validation.valid) {
+      return res.status(400).json({ error: 'Cannot publish: lesson validation failed', validation });
+    }
+
+    topic.lesson.status = 'published';
+    topic.lesson.publishedAt = new Date();
+    topic.lesson.updatedAt = new Date();
+    topic.markModified('lesson');
+    await topic.save();
+    invalidateTopicCache();
+
+    res.json({
+      _id: topic._id,
+      topicId: topic.topicId,
+      status: 'published',
+      lesson: topic.lesson.toObject ? topic.lesson.toObject() : topic.lesson,
+      validation,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/grammar-topics/:id/lesson/unpublish', async (req, res) => {
+  try {
+    const topic = await findAdminGrammarTopic(req.params.id);
+    if (!topic) return res.status(404).json({ error: 'Topic not found' });
+    if (!topic.lesson) return res.status(404).json({ error: 'No lesson exists for this topic.' });
+
+    topic.lesson.status = 'draft';
+    topic.lesson.publishedAt = null;
+    topic.lesson.updatedAt = new Date();
+    topic.markModified('lesson');
+    await topic.save();
+    invalidateTopicCache();
+
+    res.json({
+      _id: topic._id,
+      topicId: topic.topicId,
+      status: 'draft',
+      lesson: topic.lesson.toObject ? topic.lesson.toObject() : topic.lesson,
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/grammar-topics/lessons/import', async (req, res) => {
+  try {
+    const items = Array.isArray(req.body && req.body.lessons)
+      ? req.body.lessons
+      : req.body && req.body.lesson && req.body.topicId !== undefined
+        ? [{ topicId: req.body.topicId, lesson: req.body.lesson }]
+        : null;
+
+    if (!items || items.length === 0) {
+      return res.status(400).json({ error: 'lessons must be a non-empty array of { topicId, lesson }' });
+    }
+    if (items.length > 50) {
+      return res.status(400).json({ error: 'A single lesson import can contain at most 50 lessons' });
+    }
+
+    const summary = { imported: 0, skipped: 0, results: [] };
+    for (const item of items) {
+      const topic = await findAdminGrammarTopic(item && item.topicId);
+      if (!topic) {
+        summary.skipped += 1;
+        summary.results.push({ topicId: item && item.topicId, ok: false, error: 'Topic not found' });
+        continue;
+      }
+
+      const draftLesson = {
+        ...(item.lesson || {}),
+        status: 'draft', // Imported lessons ALWAYS enter as draft.
+        publishedAt: null,
+        updatedAt: new Date(),
+      };
+      const validation = validateLesson(draftLesson, { questions: topic.questions || [] });
+      if (!validation.valid) {
+        summary.skipped += 1;
+        summary.results.push({ topicId: topic.topicId, title: topic.title, ok: false, errors: validation.errors, warnings: validation.warnings });
+        continue;
+      }
+
+      topic.lesson = draftLesson;
+      await topic.save();
+      summary.imported += 1;
+      summary.results.push({ topicId: topic.topicId, title: topic.title, ok: true, status: 'draft', warnings: validation.warnings });
+    }
+
+    if (summary.imported > 0) invalidateTopicCache();
+    res.status(summary.imported > 0 ? 200 : 400).json(summary);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

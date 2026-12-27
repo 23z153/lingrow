@@ -35,7 +35,7 @@
       "questionId": "T006-Q003",
       "questionText": "Which sentence is grammatically correct?",
       "optionA": "Opens the library at 8 AM.",
-      "optionB": "At 8 AM the library opens.",
+      "optionB": "The library at opens 8 AM.",
       "optionC": "The library opens at 8 AM.",
       "optionD": "The library at 8 AM opens.",
       "correctOption": "Option C",
@@ -249,7 +249,7 @@
       "optionC": "This difficult is a test.",
       "optionD": "Difficult this is a test.",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -263,7 +263,7 @@
       "optionC": "She is an intelligent student.",
       "optionD": "She intelligent is a student.",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -272,12 +272,12 @@
     {
       "questionId": "T006-Q020",
       "questionText": "Where should the adverb 'always' go in the sentence 'I do my homework'?",
-      "optionA": "I do my homework always.",
+      "optionA": "Do I always my homework.",
       "optionB": "I do always my homework.",
-      "optionC": "Always I do my homework.",
+      "optionC": "I homework always do.",
       "optionD": "I always do my homework.",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Frequency adverbs (always, usually, often, never, rarely) go after 'be' verbs and before main verbs.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -291,7 +291,7 @@
       "optionC": "He usually is late for class.",
       "optionD": "Usually he late is for class.",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Frequency adverbs (always, usually, often, never, rarely) go after 'be' verbs and before main verbs.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -305,7 +305,7 @@
       "optionC": "They read interesting a book.",
       "optionD": "Interesting they read a book.",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -319,7 +319,7 @@
       "optionC": "The professor is never late.",
       "optionD": "Never the professor is late.",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Frequency adverbs (always, usually, often, never, rarely) go after 'be' verbs and before main verbs.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -333,7 +333,7 @@
       "optionC": "We big have a campus.",
       "optionD": "We have a big campus.",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -347,7 +347,7 @@
       "optionC": "She well speaks English.",
       "optionD": "Well she speaks English.",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Manner adverbs go after the verb/object or before the main verb — never between a verb and its direct object.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -356,12 +356,12 @@
     {
       "questionId": "T006-Q026",
       "questionText": "Where does the adverb 'often' go in 'They study in the library'?",
-      "optionA": "They study often in the library.",
+      "optionA": "Often study they in the library.",
       "optionB": "They often study in the library.",
-      "optionC": "They study in the library often.",
-      "optionD": "Often they study in the library.",
+      "optionC": "They study in the often library.",
+      "optionD": "They in the library often study.",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Frequency adverbs (always, usually, often, never, rarely) go after 'be' verbs and before main verbs.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -375,7 +375,7 @@
       "optionC": "He bought a new laptop.",
       "optionD": "He new bought a laptop.",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -389,7 +389,7 @@
       "optionC": "I quickly the exam finished.",
       "optionD": "I finished the exam quickly.",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Manner adverbs go after the verb/object or before the main verb — never between a verb and its direct object.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -403,7 +403,7 @@
       "optionC": "It important is a subject.",
       "optionD": "It is an important subject.",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -415,9 +415,9 @@
       "optionA": "She quietly enters the room.",
       "optionB": "She enters quietly the room.",
       "optionC": "Enters she quietly the room.",
-      "optionD": "She enters the room quietly.",
+      "optionD": "She enters the quietly room.",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Manner adverbs go after the verb/object or before the main verb — never between a verb and its direct object.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -431,7 +431,7 @@
       "optionC": "Rarely he forgets his ID.",
       "optionD": "He forgets his rarely ID.",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Frequency adverbs (always, usually, often, never, rarely) go after 'be' verbs and before main verbs.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -445,7 +445,7 @@
       "optionC": "This is a hard assignment.",
       "optionD": "This hard is an assignment.",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -459,7 +459,7 @@
       "optionC": "The teacher explained the slowly topic.",
       "optionD": "The slowly teacher explained the topic.",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "Manner adverbs go after the verb/object or before the main verb — never between a verb and its direct object.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -473,7 +473,7 @@
       "optionC": "She expensive has a textbook.",
       "optionD": "She has an expensive textbook.",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In English, adjectives usually go directly before the noun they describe.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -483,11 +483,11 @@
       "questionId": "T006-Q035",
       "questionText": "Which question has the correct word order?",
       "optionA": "Are you a university student?",
-      "optionB": "You are a university student?",
+      "optionB": "Are university you a student?",
       "optionC": "A university student are you?",
       "optionD": "Are a university student you?",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -501,7 +501,7 @@
       "optionC": "Is where the library?",
       "optionD": "The library is where?",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -515,7 +515,7 @@
       "optionC": "Do you study biology?",
       "optionD": "Biology do you study?",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -529,7 +529,7 @@
       "optionC": "The lecture starts when?",
       "optionD": "When does the lecture start?",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -539,11 +539,11 @@
       "questionId": "T006-Q039",
       "questionText": "Which question is correct?",
       "optionA": "Is he a new professor?",
-      "optionB": "He is a new professor?",
+      "optionB": "Is new he a professor?",
       "optionC": "A new professor is he?",
       "optionD": "Is a new professor he?",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -557,7 +557,7 @@
       "optionC": "Have you do a pen?",
       "optionD": "Do have you a pen?",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -571,7 +571,7 @@
       "optionC": "How much does this book cost?",
       "optionD": "Does this book cost how much?",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -580,12 +580,12 @@
     {
       "questionId": "T006-Q042",
       "questionText": "Which is the correct word order for this question?",
-      "optionA": "They are studying for the exam?",
+      "optionA": "Are studying they for the exam?",
       "optionB": "Studying are they for the exam?",
       "optionC": "For the exam are they studying?",
       "optionD": "Are they studying for the exam?",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -599,7 +599,7 @@
       "optionC": "Where do live you?",
       "optionD": "You live where?",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -613,7 +613,7 @@
       "optionC": "She likes chemistry?",
       "optionD": "Like she chemistry?",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In present-simple questions, 'does' comes before the subject and the main verb uses its base form ('like', not 'likes').",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -627,7 +627,7 @@
       "optionC": "What time does the class finish?",
       "optionD": "The class finishes what time?",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -636,12 +636,12 @@
     {
       "questionId": "T006-Q046",
       "questionText": "Which question is grammatically correct?",
-      "optionA": "You can help me with this assignment?",
+      "optionA": "Can help with you me this assignment?",
       "optionB": "Can help you me with this assignment?",
       "optionC": "Help can you me with this assignment?",
       "optionD": "Can you help me with this assignment?",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -655,7 +655,7 @@
       "optionC": "Are you why late?",
       "optionD": "You are late why?",
       "correctOption": "Option A",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -669,7 +669,7 @@
       "optionC": "He submitted the essay?",
       "optionD": "Submitted he the essay?",
       "correctOption": "Option B",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In past-simple questions, 'did' comes before the subject and the main verb uses its base form ('submit', not 'submitted').",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -683,7 +683,7 @@
       "optionC": "What is your major?",
       "optionD": "Your major is what?",
       "correctOption": "Option C",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"
@@ -693,11 +693,11 @@
       "questionId": "T006-Q050",
       "questionText": "Which sentence is correct?",
       "optionA": "Are going we to the lab?",
-      "optionB": "We are going to the lab?",
+      "optionB": "Are going to we the lab?",
       "optionC": "Going are we to the lab?",
       "optionD": "Are we going to the lab?",
       "correctOption": "Option D",
-      "explanation": "Standard English word order follows Subject + Verb + Object (SVO).",
+      "explanation": "In most English questions, the helping verb or 'be' comes before the subject.",
       "source": {
         "type": "original",
         "reference": "Lingrow curriculum based on the uploaded syllabus"

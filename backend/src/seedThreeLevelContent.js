@@ -136,12 +136,18 @@ async function seedThreeLevelContent() {
     },
   ];
 
+  // Place extra 3-level grammar topics after the QBank range (never overwrite existing topics).
   for (const g of grammarTiers) {
-    await GrammarTopic.findOneAndUpdate(
-      { topicId: g.topicId },
-      { $set: g },
-      { upsert: true, returnDocument: 'after' }
-    );
+    const existingByTitle = await GrammarTopic.findOne({ title: g.title }).select('_id topicId').lean();
+    if (existingByTitle) continue;
+
+    const last = await GrammarTopic.findOne({}).sort({ topicId: -1 }).select('topicId').lean();
+    const nextTopicId = Math.max(245, (last && typeof last.topicId === 'number' ? last.topicId : 244) + 1);
+    await GrammarTopic.create({
+      ...g,
+      topicId: nextTopicId,
+      questionCount: Array.isArray(g.questions) ? g.questions.length : 0,
+    });
   }
 
   // =========================================================================

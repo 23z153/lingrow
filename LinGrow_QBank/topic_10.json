@@ -296,7 +296,7 @@
     {
       "questionId": "T010-Q030",
       "questionText": "The art class is ___.",
-      "optionA": "funny",
+      "optionA": "funness",
       "optionB": "funnily",
       "optionC": "funs",
       "optionD": "fun",
@@ -409,7 +409,7 @@
       "optionA": "friendly",
       "optionB": "friend",
       "optionC": "friendliness",
-      "optionD": "friendless",
+      "optionD": "friendship",
       "correctOption": "Option A",
       "explanation": "'friendly' is an adjective because it describes or modifies a noun."
     },

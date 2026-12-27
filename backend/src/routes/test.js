@@ -20,7 +20,7 @@ function shuffle(arr) {
 
 /* -------------------------------------------------------------------------
    GET /api/tests/topics
-   Returns all 243 individual topics grouped by unit so teachers can pick
+   Returns all grammar topics grouped by unit so teachers can pick
    an exact topic from the question bank.
 ------------------------------------------------------------------------- */
 router.get('/topics', requireAuth, requireRole('teacher', 'admin'), async (req, res) => {
