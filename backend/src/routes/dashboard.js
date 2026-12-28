@@ -83,7 +83,7 @@ router.get('/overview', async (req, res) => {
         .lean(),
       WeakWord.find({ userId, stage: 'mastered' }).sort({ updatedAt: -1 }).lean(),
       WeakWordDailyProgress.find({ userId }).select('completedWords').lean(),
-      GrammarProgress.findOne({ user: userId }).lean(),
+      GrammarProgress.findOne({ userId }).lean(),
       GrammarTopic.countDocuments(),
       GrammarAttempt.find({ user: userId }).sort({ createdAt: -1 }).limit(5).populate('topic', 'title').lean(),
       ReadAloudAttempt.find({ user: userId }).sort({ createdAt: -1 }).limit(5).populate('passage', 'title').lean(),

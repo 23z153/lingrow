@@ -151,13 +151,25 @@ async function getOrCreateGrammarProgress(userId) {
     }
   }
 
-  progress = new GrammarProgress({
-    userId,
-    completedTopicIds: Array.from(completedSet),
-    bestScores: scores,
-  });
-  await progress.save();
-  return progress;
+  try {
+    progress = await GrammarProgress.findOneAndUpdate(
+      { userId },
+      {
+        $setOnInsert: {
+          userId,
+          completedTopicIds: Array.from(completedSet),
+          bestScores: scores,
+        },
+      },
+      { upsert: true, returnDocument: 'after', setDefaultsOnInsert: true }
+    );
+    return progress;
+  } catch (err) {
+    if (err && err.code === 11000) {
+      return GrammarProgress.findOne({ userId });
+    }
+    throw err;
+  }
 }
 
 // Number of initial topics unlocked for review (defaults to 1 for sequential progression).

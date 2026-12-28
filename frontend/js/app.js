@@ -664,6 +664,7 @@ function renderTopbar(){
       <span id="theme-toggle-icon" aria-hidden="true"></span>
     </button>
     <button type="button" class="strip-avatar" id="strip-avatar" aria-label="Open profile" title="${esc(S.user.name)}">${initials(S.user.name)}</button>
+    ${S.user.role !== 'student' ? `<button type="button" class="strip-icon-btn" id="strip-logout-btn" aria-label="Sign out" title="Sign out">${lucide('log-out', 18)}</button>` : ''}
   `;
 
   const brandBtn = $('#strip-brand-btn');
@@ -692,6 +693,9 @@ function renderTopbar(){
 
   const avatarBtn = $('#strip-avatar');
   if (avatarBtn) avatarBtn.onclick = () => setView('profile');
+
+  const logoutBtn = $('#strip-logout-btn');
+  if (logoutBtn) logoutBtn.onclick = () => logout();
 
   const resendTrigger = $('#verify-resend-trigger');
   if (resendTrigger) {

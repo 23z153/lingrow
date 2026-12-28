@@ -538,38 +538,337 @@ const SpeechInput = {
   },
 };
 
+const TTS_ACCENT_KEY = 'lingrow_tts_accent';
+const TTS_VOICE_KEY = 'lingrow_tts_voice';
+
+function splitTextIntoSpeechChunks(text, maxLen = 180) {
+  const sentences = String(text || '')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .match(/[^.!?;]+[.!?;]?/g) || [];
+  const chunks = [];
+  let buf = '';
+
+  for (const raw of sentences) {
+    const s = raw.trim();
+    if (!s) continue;
+    if (s.length <= maxLen) {
+      if ((buf + ' ' + s).trim().length <= maxLen) {
+        buf = (buf ? buf + ' ' + s : s).trim();
+      } else {
+        if (buf) chunks.push(buf);
+        buf = s;
+      }
+      continue;
+    }
+    // Sentence exceeds maxLen — break gently at commas/spaces
+    if (buf) {
+      chunks.push(buf);
+      buf = '';
+    }
+    const parts = s.split(/(?<=,)\s+/);
+    for (const part of parts) {
+      if (part.length <= maxLen) {
+        if ((buf + ' ' + part).trim().length <= maxLen) {
+          buf = (buf ? buf + ' ' + part : part).trim();
+        } else {
+          if (buf) chunks.push(buf);
+          buf = part;
+        }
+      } else {
+        const words = part.split(/\s+/);
+        for (const w of words) {
+          if ((buf + ' ' + w).trim().length <= maxLen) {
+            buf = (buf ? buf + ' ' + w : w).trim();
+          } else {
+            if (buf) chunks.push(buf);
+            buf = w;
+          }
+        }
+      }
+    }
+  }
+  if (buf) chunks.push(buf);
+  return chunks;
+}
+
+function scoreTtsVoice(voice, desiredLang) {
+  if (!voice || !voice.lang) return -1;
+  const vLang = voice.lang.toLowerCase();
+  if (!vLang.startsWith('en')) return -1;
+
+  const target = String(desiredLang || 'en-IN').toLowerCase();
+  const name = String(voice.name || '').toLowerCase();
+  let score = 0;
+
+  // Locale match preference (strongly respect explicit accent choice IN / US / GB)
+  if (vLang === target) score += 120;
+  else if (vLang.startsWith(target.slice(0, 2))) score += 20;
+
+  // Slight quality bias toward clear widely available English neural voices
+  if (/\b(natural|neural|online|wavenet|studio)\b/.test(name)) score += 55;
+  if (/google/.test(name)) score += 45;
+  if (/microsoft.*(neerja|prabhat|aria|jenny|guy|sonia|ryan|libby|natasha|ava|andrew)/.test(name)) score += 45;
+  if (/\b(samantha|daniel|karen|moira|tessa|rishi|serena|martha|oliver|allison|ava|zoe|evan)\b/.test(name)) score += 32;
+  if (voice.localService === false) score += 12; // cloud neural voices are usually much cleaner
+
+  // Penalize robotic legacy synthesizers common on Linux
+  if (/\b(espeak|festival|flite|mbrola|compact|klatt|whisper|bad news|bells|boing|bubbles|cellos|deranged|fred|good news|hysterical|junior|organ|pipe|princess|ralph|trinoids|zarvox)\b/.test(name)) {
+    score -= 90;
+  }
+
+  return score;
+}
+
 const SpeechOutput = {
-  supported: 'speechSynthesis' in window,
+  supported: typeof window !== 'undefined' && 'speechSynthesis' in window,
   speaking: false,
-  speak(text, { rate = 0.98, pitch = 1.0, lang = 'en-IN', onEnd } = {}) {
-    if (!this.supported || !text) return;
-    window.speechSynthesis.cancel();
-    const cleanText = text
+  _playId: 0,
+  _voices: [],
+  _voicesHooked: false,
+  _audioEl: null,
+  _keepAliveTimer: null,
+
+  _ensureVoices() {
+    if (!this.supported) return [];
+    try {
+      const list = window.speechSynthesis.getVoices();
+      if (Array.isArray(list) && list.length) this._voices = list;
+      if (!this._voicesHooked && typeof window.speechSynthesis.addEventListener === 'function') {
+        this._voicesHooked = true;
+        window.speechSynthesis.addEventListener('voiceschanged', () => {
+          try {
+            const updated = window.speechSynthesis.getVoices();
+            if (Array.isArray(updated) && updated.length) this._voices = updated;
+          } catch (_) {}
+        });
+      }
+    } catch (_) {}
+    return this._voices;
+  },
+
+  getAccent() {
+    try {
+      const saved = localStorage.getItem(TTS_ACCENT_KEY);
+      if (saved === 'en-IN' || saved === 'en-US' || saved === 'en-GB') return saved;
+    } catch (_) {}
+    return 'en-IN';
+  },
+
+  setAccent(lang) {
+    if (lang !== 'en-IN' && lang !== 'en-US' && lang !== 'en-GB') return;
+    try { localStorage.setItem(TTS_ACCENT_KEY, lang); } catch (_) {}
+  },
+
+  getVoiceName() {
+    try { return localStorage.getItem(TTS_VOICE_KEY) || ''; } catch (_) { return ''; }
+  },
+
+  setVoiceName(name) {
+    try {
+      if (name) localStorage.setItem(TTS_VOICE_KEY, name);
+      else localStorage.removeItem(TTS_VOICE_KEY);
+    } catch (_) {}
+  },
+
+  getAvailableEnglishVoices() {
+    return this._ensureVoices().filter((v) => String(v.lang || '').toLowerCase().startsWith('en'));
+  },
+
+  getBestVoice(lang = 'en-IN') {
+    const voices = this.getAvailableEnglishVoices();
+    if (!voices.length) return null;
+
+    const preferredName = this.getVoiceName();
+    if (preferredName) {
+      const exact = voices.find((v) => v.name === preferredName);
+      if (exact) return exact;
+    }
+
+    let best = null;
+    let bestScore = -Infinity;
+    for (const v of voices) {
+      const sc = scoreTtsVoice(v, lang);
+      if (sc > bestScore) {
+        bestScore = sc;
+        best = v;
+      }
+    }
+    return best;
+  },
+
+  _cleanText(text) {
+    return String(text || '')
       .replace(/```[\s\S]*?```/g, ' Code block. ')
       .replace(/`([^`]+)`/g, '$1')
       .replace(/[*_#~>]/g, '')
       .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
       .replace(/\n+/g, ' ')
       .trim();
-    if (!cleanText) return;
-    const utter = new SpeechSynthesisUtterance(cleanText);
-    utter.rate = rate;
-    utter.pitch = pitch;
-    utter.lang = lang;
-    this.speaking = true;
-    utter.onend = () => {
-      this.speaking = false;
-      if (onEnd) onEnd();
-    };
-    utter.onerror = () => {
-      this.speaking = false;
-      if (onEnd) onEnd();
-    };
-    window.speechSynthesis.speak(utter);
   },
+
+  _clearKeepAlive() {
+    if (this._keepAliveTimer) {
+      clearInterval(this._keepAliveTimer);
+      this._keepAliveTimer = null;
+    }
+  },
+
+  _stopAudioEl() {
+    if (this._audioEl) {
+      try {
+        this._audioEl.pause();
+        this._audioEl.onended = null;
+        this._audioEl.onerror = null;
+        this._audioEl.src = '';
+      } catch (_) {}
+      this._audioEl = null;
+    }
+  },
+
+  _speakWithSynthesis(cleanText, { playId, rate, pitch, lang, onEnd, onError }) {
+    if (!this.supported) {
+      this.speaking = false;
+      if (onError) onError('Speech synthesis not supported.');
+      else if (onEnd) onEnd();
+      return;
+    }
+
+    const chunks = splitTextIntoSpeechChunks(cleanText, 180);
+    if (!chunks.length) {
+      this.speaking = false;
+      if (onEnd) onEnd();
+      return;
+    }
+
+    const voice = this.getBestVoice(lang);
+    let idx = 0;
+    this.speaking = true;
+
+    // Gentle keep-alive prevents Chromium from pausing long utterances mid-stream
+    this._clearKeepAlive();
+    this._keepAliveTimer = setInterval(() => {
+      if (!this.speaking || playId !== this._playId) {
+        this._clearKeepAlive();
+        return;
+      }
+      try {
+        if (window.speechSynthesis.speaking && window.speechSynthesis.paused) {
+          window.speechSynthesis.resume();
+        }
+      } catch (_) {}
+    }, 5000);
+
+    const speakNext = () => {
+      if (playId !== this._playId) return;
+      if (idx >= chunks.length) {
+        this._clearKeepAlive();
+        this.speaking = false;
+        if (onEnd) onEnd();
+        return;
+      }
+      const utter = new SpeechSynthesisUtterance(chunks[idx]);
+      idx += 1;
+      utter.rate = rate;
+      utter.pitch = pitch;
+      utter.lang = voice ? voice.lang : lang;
+      if (voice) utter.voice = voice;
+
+      utter.onend = () => {
+        if (playId !== this._playId) return;
+        speakNext();
+      };
+      utter.onerror = (evt) => {
+        if (playId !== this._playId) return;
+        this._clearKeepAlive();
+        this.speaking = false;
+        // 'interrupted' / 'canceled' happen normally on stop()
+        const code = evt && evt.error;
+        if (code === 'interrupted' || code === 'canceled') {
+          if (onEnd) onEnd();
+          return;
+        }
+        if (onError) onError(code || 'TTS error');
+        else if (onEnd) onEnd();
+      };
+      try {
+        window.speechSynthesis.speak(utter);
+      } catch (err) {
+        this._clearKeepAlive();
+        this.speaking = false;
+        if (onError) onError(err && err.message);
+        else if (onEnd) onEnd();
+      }
+    };
+
+    speakNext();
+  },
+
+  speak(text, { rate = 0.98, pitch = 1.0, lang = null, audioUrl = '', onEnd, onError } = {}) {
+    const cleanText = this._cleanText(text);
+    const hasAudioUrl = typeof audioUrl === 'string' && /^(\/|https?:\/\/)/.test(audioUrl.trim());
+    if (!cleanText && !hasAudioUrl) return;
+
+    this.stop();
+    const playId = ++this._playId;
+    const targetLang = lang || this.getAccent();
+
+    // If a cached neural MP3 audioUrl is present, play it natively for studio-grade quality
+    if (hasAudioUrl && typeof Audio === 'function') {
+      try {
+        const audio = new Audio(audioUrl.trim());
+        audio.playbackRate = Math.max(0.5, Math.min(2.0, Number(rate) || 1.0));
+        if ('preservesPitch' in audio) audio.preservesPitch = true;
+        this._audioEl = audio;
+        this.speaking = true;
+
+        audio.onended = () => {
+          if (playId !== this._playId) return;
+          this._stopAudioEl();
+          this.speaking = false;
+          if (onEnd) onEnd();
+        };
+        audio.onerror = () => {
+          if (playId !== this._playId) return;
+          this._stopAudioEl();
+          if (cleanText) {
+            this._speakWithSynthesis(cleanText, { playId, rate, pitch, lang: targetLang, onEnd, onError });
+          } else {
+            this.speaking = false;
+            if (onError) onError('Audio failed to load.');
+            else if (onEnd) onEnd();
+          }
+        };
+
+        const p = audio.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (playId !== this._playId) return;
+            this._stopAudioEl();
+            if (cleanText) {
+              this._speakWithSynthesis(cleanText, { playId, rate, pitch, lang: targetLang, onEnd, onError });
+            } else {
+              this.speaking = false;
+              if (onEnd) onEnd();
+            }
+          });
+        }
+        return;
+      } catch (_) {
+        this._stopAudioEl();
+      }
+    }
+
+    this._speakWithSynthesis(cleanText, { playId, rate, pitch, lang: targetLang, onEnd, onError });
+  },
+
   stop() {
-    if (!this.supported) return;
-    window.speechSynthesis.cancel();
+    this._playId += 1;
+    this._clearKeepAlive();
+    this._stopAudioEl();
+    if (this.supported) {
+      try { window.speechSynthesis.cancel(); } catch (_) {}
+    }
     this.speaking = false;
   },
 };

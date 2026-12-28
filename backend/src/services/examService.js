@@ -794,32 +794,43 @@ async function gradeAndFinalizeAttempt(exam, attempt, { autoSubmitted = false, n
     return ExamAttempt.findById(existing._id);
   }
 
-  // Update GrammarProgress for any bank topics covered in this exam
+  // Update GrammarProgress for any bank topics covered in this exam (atomic to prevent duplicates)
   if (topicStats.size > 0) {
     try {
-      let gp = await GrammarProgress.findOne({ userId: updated.studentId });
-      if (!gp) {
-        gp = new GrammarProgress({
-          userId: updated.studentId,
-          completedTopicIds: [],
-          bestScores: new Map(),
-        });
-      }
-      const existingCompleted = new Set(
-        (gp.completedTopicIds || []).map((id) => String(id))
-      );
+      const addCompleted = [];
+      const maxScores = {};
       for (const [topicMongoIdStr, st] of topicStats.entries()) {
         const pct = st.total > 0 ? Math.round((st.correct / st.total) * 100) : 0;
-        const prevBest = Number(gp.bestScores?.get(topicMongoIdStr) || 0);
-        if (pct > prevBest) {
-          gp.bestScores.set(topicMongoIdStr, pct);
-        }
-        if (pct >= 60 && !existingCompleted.has(topicMongoIdStr)) {
-          gp.completedTopicIds.push(topicMongoIdStr);
-          existingCompleted.add(topicMongoIdStr);
+        maxScores[`bestScores.${topicMongoIdStr}`] = pct;
+        if (pct >= 60) {
+          addCompleted.push(topicMongoIdStr);
         }
       }
-      await gp.save();
+
+      // Step 1: atomically ensure the single document for this userId exists
+      try {
+        await GrammarProgress.findOneAndUpdate(
+          { userId: updated.studentId },
+          {
+            $setOnInsert: {
+              userId: updated.studentId,
+              completedTopicIds: [],
+              bestScores: {},
+            },
+          },
+          { upsert: true, returnDocument: 'after' }
+        );
+      } catch (insertErr) {
+        if (!insertErr || insertErr.code !== 11000) throw insertErr;
+      }
+
+      // Step 2: atomically merge highest scores and completed topics without overwriting concurrent writes
+      const updateOp = {};
+      if (Object.keys(maxScores).length > 0) updateOp.$max = maxScores;
+      if (addCompleted.length > 0) updateOp.$addToSet = { completedTopicIds: { $each: addCompleted } };
+      if (Object.keys(updateOp).length > 0) {
+        await GrammarProgress.updateOne({ userId: updated.studentId }, updateOp);
+      }
     } catch (err) {
       if (process.env.NODE_ENV !== 'test') {
         console.warn('[exam] GrammarProgress update warning:', err.message);

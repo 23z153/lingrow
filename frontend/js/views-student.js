@@ -3279,17 +3279,18 @@ VIEW_RENDERERS['peer'] = async (mount) => {
 VIEW_RENDERERS['listening'] = async (mount) => {
   const escHtml = (v) => (typeof esc === 'function' ? esc(v) : String(v ?? ''));
   const icon = (name, fallback = '') => (window.ICONS && window.ICONS[name]) ? window.ICONS[name] : fallback;
+  const userBranch = (S.user && (S.user.department || S.user.batch)) ? String(S.user.department || S.user.batch).trim() : '';
   mount.innerHTML = `
     <div class="da-listening">
       <div class="da-listening__hero">
-        <div class="da-listening__eyebrow"><span class="da-listening__eyebrow-dot" aria-hidden="true"></span>Listening Observatory</div>
+        <div class="da-listening__eyebrow"><span class="da-listening__eyebrow-dot" aria-hidden="true"></span>Listening Observatory${userBranch ? ` · ${escHtml(userBranch)}` : ''}</div>
         <div class="da-listening__hero-row">
           <div class="da-listening__hero-copy">
             <h1 class="da-listening__title">Listening Ocean</h1>
             <p class="da-listening__sub">Train your ear for natural spoken English. Play a clip, listen closely, then answer by voice or text.</p>
           </div>
           <div class="da-listening__hero-actions">
-            <button class="ui-btn ui-btn--secondary da-listening__refresh" id="refresh-listening-btn" type="button">${icon('activity','↻')} Show different clips</button>
+            <button class="ui-btn ui-btn--secondary da-listening__refresh" id="refresh-listening-btn" type="button">${icon('activity','↻')} <span class="da-listening__refresh-full">Show different clips</span><span class="da-listening__refresh-short">New clips</span></button>
           </div>
         </div>
         <div class="da-listening__notice" role="note">
@@ -3345,87 +3346,170 @@ VIEW_RENDERERS['listening'] = async (mount) => {
     }
   }
 
-  function renderClip(c, index) {
-    const card = document.createElement('article');
-    card.className = 'da-listening-card';
-    card.innerHTML = `
-      <div class="da-listening-card__top">
-        <div class="da-listening-card__meta">
-          <span class="da-listening-card__index">Clip ${index + 1}</span>
-          <span class="pill ${escHtml(typeof levelColor === 'function' ? levelColor(c.level) : '')} da-listening-card__level">${escHtml(c.level || 'Beginner')}</span>
+  function openClipModal(c, index, onScored) {
+    const existing = document.getElementById('da-listening-modal-overlay');
+    if (existing) existing.remove();
+
+    const prevFocus = document.activeElement;
+    const overlay = document.createElement('div');
+    overlay.id = 'da-listening-modal-overlay';
+    overlay.className = 'da-ls-modal-overlay';
+    overlay.innerHTML = `
+      <div class="da-ls-modal" role="dialog" aria-modal="true" aria-labelledby="da-ls-modal-title" tabindex="-1">
+        <div class="da-ls-modal__head">
+          <div class="da-listening-card__meta">
+            <span class="da-listening-card__index">Clip ${index + 1}</span>
+            <span class="pill ${escHtml(typeof levelColor === 'function' ? levelColor(c.level) : '')} da-listening-card__level">${escHtml(c.level || 'Beginner')}</span>
+            ${c.department ? `<span class="pill da-listening-card__dept">${escHtml(c.department)}</span>` : ''}
+          </div>
+          <button type="button" class="da-ls-modal__close" data-modal-close aria-label="Close clip dialog">&times;</button>
         </div>
-        <div class="da-listening-card__controls">
-          <div class="da-listening-speed" role="group" aria-label="Playback speed">
-            <span class="da-listening-speed__label">Tide</span>
-            <button class="tide-btn da-listening-speed__btn" data-speed="0.75" type="button" aria-pressed="false" title="Slow (0.75x)">0.75x</button>
-            <button class="tide-btn da-listening-speed__btn active" data-speed="1.0" type="button" aria-pressed="true" title="Normal (1.0x)">1.0x</button>
-            <button class="tide-btn da-listening-speed__btn" data-speed="1.25" type="button" aria-pressed="false" title="Fast (1.25x)">1.25x</button>
+
+        <div class="da-ls-modal__body">
+          <h2 class="da-ls-modal__title" id="da-ls-modal-title">${escHtml(c.title || 'Listening clip')}</h2>
+
+          <div class="da-listening-question da-ls-modal__question">
+            <div class="da-listening-question__label">Question</div>
+            <p class="da-listening-question__text">${escHtml(c.question || '')}</p>
           </div>
-          <button class="ui-btn ui-btn--secondary ui-btn--sm da-listening-play" data-play type="button" aria-pressed="false">${icon('play','▶')} <span class="da-listening-play__text">Play audio</span></button>
-          <div class="ocean-waveform da-listening-waveform" data-waveform aria-hidden="true">
-            <span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span>
-          </div>
-        </div>
-      </div>
-      <h3 class="da-listening-card__title">${escHtml(c.title || 'Listening clip')}</h3>
-      <div class="da-listening-question">
-        <div class="da-listening-question__label">Question</div>
-        <p class="da-listening-question__text">${escHtml(c.question || '')}</p>
-      </div>
-      <div class="da-listening-answer">
-        <div class="da-listening-answer__head">
-          <div>
-            <div class="da-listening-answer__label">Your answer</div>
-            <div class="da-listening-answer__hint">Speak your answer, or type it below. Both use the same submission.</div>
-          </div>
-          <div class="da-listening-answer__mode" aria-label="Answer mode">
-            <span class="da-listening-badge" data-answer-mode>Speech or text</span>
-          </div>
-        </div>
-        <div class="da-listening-answer__grid">
-          <div class="da-listening-speech">
-            <button class="rec-btn da-listening-rec" data-rec type="button" aria-label="Record answer" aria-pressed="false">${icon('mic','🎤')}</button>
-            <div class="da-listening-speech__body">
-              <div class="da-listening-status" data-status role="status" aria-live="polite">Play the audio, then record or type your answer.</div>
-              <div class="da-listening-transcript" data-transcript aria-live="polite"></div>
+
+          <div class="da-ls-modal__audio">
+            <button class="ui-btn ui-btn--sm da-listening-play" data-play type="button" aria-pressed="false"><span class="da-listening-play__icon" aria-hidden="true">${icon('play','▶')}</span><span class="da-listening-play__text">Play audio</span></button>
+            <div class="da-listening-speed" role="group" aria-label="Playback speed">
+              <span class="da-listening-speed__label">Tide</span>
+              <button class="tide-btn da-listening-speed__btn" data-speed="0.75" type="button" aria-pressed="false" title="Slow (0.75x)">0.75x</button>
+              <button class="tide-btn da-listening-speed__btn active" data-speed="1.0" type="button" aria-pressed="true" title="Normal (1.0x)">1.0x</button>
+              <button class="tide-btn da-listening-speed__btn" data-speed="1.25" type="button" aria-pressed="false" title="Fast (1.25x)">1.25x</button>
+            </div>
+            <div class="da-listening-speed da-ls-accent" role="group" aria-label="Voice accent">
+              <span class="da-listening-speed__label">Accent</span>
+              <button class="accent-btn da-listening-speed__btn" data-accent="en-IN" type="button" aria-pressed="false" title="Indian English">IN</button>
+              <button class="accent-btn da-listening-speed__btn" data-accent="en-US" type="button" aria-pressed="false" title="American English">US</button>
+              <button class="accent-btn da-listening-speed__btn" data-accent="en-GB" type="button" aria-pressed="false" title="British English">GB</button>
+            </div>
+            <div class="ocean-waveform da-listening-waveform" data-waveform aria-hidden="true">
+              <span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span><span class="ocean-bar"></span>
             </div>
           </div>
-          <div class="da-listening-text">
-            <label class="da-listening-text__label" for="listen-text-${index}">Type your answer (optional)</label>
-            <textarea class="ui-input da-listening-text__input" id="listen-text-${index}" data-text rows="3" aria-label="Type what you heard or your answer to the question" placeholder="Type what you heard or your answer to the question..."></textarea>
-            <div class="da-listening-text__actions">
-              <button class="ui-btn ui-btn--primary ui-btn--sm da-listening-submit" data-submit-text type="button">Submit typed answer</button>
-              <span class="da-listening-text__note">Press submit to send your typed answer.</span>
+
+          <div class="da-ls-mode-tabs" role="tablist" aria-label="Answer method">
+            <button type="button" class="da-ls-mode-tab is-active" data-mode-tab="record" role="tab" aria-selected="true">${icon('mic','🎤')} Record answer</button>
+            <button type="button" class="da-ls-mode-tab" data-mode-tab="type" role="tab" aria-selected="false">${icon('edit','⌨')} Type answer</button>
+          </div>
+
+          <div class="da-ls-mode-pane" data-mode-pane="record">
+            <div class="da-listening-speech">
+              <button class="rec-btn da-listening-rec" data-rec type="button" aria-label="Record answer" aria-pressed="false">${icon('mic','🎤')}</button>
+              <div class="da-listening-speech__body">
+                <div class="da-listening-status" data-status role="status" aria-live="polite">Play the audio, then tap the mic to record your answer.</div>
+                <div class="da-listening-transcript" data-transcript aria-live="polite"></div>
+              </div>
             </div>
           </div>
+
+          <div class="da-ls-mode-pane" data-mode-pane="type" hidden>
+            <div class="da-listening-text">
+              <label class="da-listening-text__label" for="da-ls-modal-text">Your answer</label>
+              <textarea class="ui-input da-listening-text__input" id="da-ls-modal-text" data-text rows="4" enterkeyhint="done" aria-label="Type what you heard or your answer to the question" placeholder="Type what you heard or your answer to the question..."></textarea>
+              <div class="da-listening-text__actions">
+                <button class="ui-btn ui-btn--primary ui-btn--sm da-listening-submit" data-submit-text type="button">Submit answer</button>
+                <span class="da-listening-status da-ls-type-status" data-type-status role="status" aria-live="polite"></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="da-listening-result" data-result aria-live="polite"></div>
         </div>
       </div>
-      <div class="da-listening-result" data-result aria-live="polite"></div>
     `;
 
+    document.body.appendChild(overlay);
+    document.body.style.overflow = 'hidden';
+
     let currentSpeed = 1.0;
+    let currentAccent = (typeof SpeechOutput !== 'undefined' && typeof SpeechOutput.getAccent === 'function')
+      ? SpeechOutput.getAccent()
+      : 'en-IN';
     let isPlaying = false;
     let isSubmitting = false;
     let lastTranscript = '';
-    const tideBtns = card.querySelectorAll('.tide-btn');
-    const waveformEl = card.querySelector('[data-waveform]');
-    const playBtn = card.querySelector('[data-play]');
-    const playText = card.querySelector('.da-listening-play__text');
-    const recBtn = card.querySelector('[data-rec]');
-    const statusEl = card.querySelector('[data-status]');
-    const transcriptEl = card.querySelector('[data-transcript]');
-    const resultEl = card.querySelector('[data-result]');
-    const textInput = card.querySelector('[data-text]');
-    const submitTextBtn = card.querySelector('[data-submit-text]');
+    let closed = false;
 
-    const setStatus = (msg) => { if (statusEl) statusEl.textContent = msg; };
+    const modalEl = overlay.querySelector('.da-ls-modal');
+    const closeBtn = overlay.querySelector('[data-modal-close]');
+    const tideBtns = overlay.querySelectorAll('.tide-btn');
+    const accentBtns = overlay.querySelectorAll('.accent-btn');
+    const waveformEl = overlay.querySelector('[data-waveform]');
+    const playBtn = overlay.querySelector('[data-play]');
+    const playIcon = overlay.querySelector('.da-listening-play__icon');
+    const playText = overlay.querySelector('.da-listening-play__text');
+    const modeTabs = overlay.querySelectorAll('[data-mode-tab]');
+    const modePanes = overlay.querySelectorAll('[data-mode-pane]');
+    const recBtn = overlay.querySelector('[data-rec]');
+    const statusEl = overlay.querySelector('[data-status]');
+    const typeStatusEl = overlay.querySelector('[data-type-status]');
+    const transcriptEl = overlay.querySelector('[data-transcript]');
+    const resultEl = overlay.querySelector('[data-result]');
+    const textInput = overlay.querySelector('[data-text]');
+    const submitTextBtn = overlay.querySelector('[data-submit-text]');
+
+    const setStatus = (msg) => {
+      if (statusEl) statusEl.textContent = msg;
+      if (typeStatusEl) typeStatusEl.textContent = msg;
+    };
     const setWaveform = (on) => { if (waveformEl) waveformEl.style.display = on ? 'inline-flex' : 'none'; };
     const setPlaying = (on) => {
       isPlaying = !!on;
       if (playBtn) { playBtn.setAttribute('aria-pressed', String(isPlaying)); playBtn.disabled = false; }
-      if (playText) playText.textContent = isPlaying ? 'Playing...' : 'Play audio';
+      if (playIcon) playIcon.innerHTML = isPlaying ? '■' : icon('play', '▶');
+      if (playText) playText.textContent = isPlaying ? 'Stop audio' : 'Play audio';
       setWaveform(isPlaying);
     };
+
+    const stopMedia = () => {
+      try { if (typeof SpeechOutput !== 'undefined' && SpeechOutput.stop) SpeechOutput.stop(); } catch (_) {}
+      try { if (typeof SpeechInput !== 'undefined' && SpeechInput.listening) SpeechInput.stop(); } catch (_) {}
+      setPlaying(false);
+    };
+
+    const closeModal = () => {
+      if (closed) return;
+      closed = true;
+      stopMedia();
+      document.removeEventListener('keydown', onKeyDown, true);
+      overlay.remove();
+      document.body.style.overflow = '';
+      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+    };
+
+    const onKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        closeModal();
+      }
+    };
+    document.addEventListener('keydown', onKeyDown, true);
+    if (closeBtn) closeBtn.onclick = closeModal;
+    overlay.addEventListener('click', (e) => {
+      if (e.target === overlay) closeModal();
+    });
+
+    modeTabs.forEach((tab) => {
+      tab.onclick = () => {
+        const target = tab.dataset.modeTab;
+        modeTabs.forEach((t) => {
+          const active = t.dataset.modeTab === target;
+          t.classList.toggle('is-active', active);
+          t.setAttribute('aria-selected', String(active));
+        });
+        modePanes.forEach((pane) => {
+          pane.hidden = pane.dataset.modePane !== target;
+        });
+        if (target === 'type' && textInput) {
+          requestAnimationFrame(() => { if (!closed) textInput.focus({ preventScroll: true }); });
+        }
+      };
+    });
 
     tideBtns.forEach((btn) => {
       btn.onclick = () => {
@@ -3436,14 +3520,44 @@ VIEW_RENDERERS['listening'] = async (mount) => {
       };
     });
 
+    const syncAccentUi = () => {
+      accentBtns.forEach((b) => {
+        const active = b.dataset.accent === currentAccent;
+        b.classList.toggle('active', active);
+        b.setAttribute('aria-pressed', String(active));
+      });
+    };
+    syncAccentUi();
+    accentBtns.forEach((btn) => {
+      btn.onclick = () => {
+        currentAccent = btn.dataset.accent || 'en-IN';
+        if (typeof SpeechOutput !== 'undefined' && typeof SpeechOutput.setAccent === 'function') {
+          SpeechOutput.setAccent(currentAccent);
+        }
+        syncAccentUi();
+        if (isPlaying) {
+          playBtn.onclick();
+          playBtn.onclick();
+        }
+      };
+    });
+
     playBtn.onclick = () => {
-      if (isPlaying) return;
+      if (isPlaying) {
+        try { if (typeof SpeechOutput !== 'undefined' && SpeechOutput.stop) SpeechOutput.stop(); } catch (_) {}
+        setPlaying(false);
+        setStatus('Audio stopped. Play again, record, or type your answer.');
+        return;
+      }
       setPlaying(true);
       setStatus('Listening to the clip...');
       try {
         SpeechOutput.speak(c.script, {
           rate: currentSpeed,
-          onEnd: () => { setPlaying(false); setStatus('Audio finished. Record or type your answer.'); },
+          lang: currentAccent,
+          audioUrl: c.audioUrl || '',
+          onEnd: () => { if (!closed) { setPlaying(false); setStatus('Audio finished. Record or type your answer.'); } },
+          onError: () => { if (!closed) { setPlaying(false); setStatus('Audio could not play on this device.'); } },
         });
       } catch (e) {
         setPlaying(false);
@@ -3454,7 +3568,7 @@ VIEW_RENDERERS['listening'] = async (mount) => {
     async function submitAnswer(transcript, source) {
       const answerTranscript = String(transcript || '').trim();
       if (!answerTranscript) {
-        setStatus(source === 'text' ? 'Type your answer before submitting.' : 'No speech captured — try again, or type your answer.');
+        setStatus(source === 'text' ? 'Type your answer before submitting.' : 'No speech captured — try again, or switch to Type answer.');
         return;
       }
       if (isSubmitting) return;
@@ -3470,19 +3584,24 @@ VIEW_RENDERERS['listening'] = async (mount) => {
         const feedback = attempt && attempt.feedback ? attempt.feedback : 'Answer submitted.';
         const safeScore = score == null ? '—' : Math.max(0, Math.min(100, Math.round(score)));
         const color = typeof scoreColor === 'function' ? scoreColor(safeScore) : 'var(--da-cobalt)';
-        resultEl.innerHTML = `
-          <div class="da-listening-result__card">
-            <div class="da-listening-result__top">
-              <div class="da-listening-result__score" style="color:${color};border-color:${color}">${escHtml(String(safeScore))}<span class="da-listening-result__score-max">/100</span></div>
-              <div class="da-listening-result__label">${source === 'text' ? 'Typed answer scored' : 'Spoken answer scored'}</div>
-            </div>
-            <p class="da-listening-result__feedback">${escHtml(feedback)}</p>
-            <p class="da-listening-result__note">You can try again with a new recording or edited text. Each submission is saved as a new attempt.</p>
-          </div>`;
+        if (typeof onScored === 'function') onScored(safeScore);
+        if (!closed && resultEl) {
+          resultEl.innerHTML = `
+            <div class="da-listening-result__card">
+              <div class="da-listening-result__top">
+                <div class="da-listening-result__score" style="color:${color};border-color:${color}">${escHtml(String(safeScore))}<span class="da-listening-result__score-max">/100</span></div>
+                <div class="da-listening-result__label">${source === 'text' ? 'Typed answer scored' : 'Spoken answer scored'}</div>
+              </div>
+              <p class="da-listening-result__feedback">${escHtml(feedback)}</p>
+              <p class="da-listening-result__note">You can try again with a new recording or edited text. Each submission is saved as a new attempt.</p>
+            </div>`;
+        }
         setStatus('Done — you can try again.');
       } catch (err) {
         const msg = (err && err.message) ? err.message : 'Could not submit your answer.';
-        resultEl.innerHTML = `<div class="da-listening-result__error" role="alert">${escHtml(msg)}</div>`;
+        if (!closed && resultEl) {
+          resultEl.innerHTML = `<div class="da-listening-result__error" role="alert">${escHtml(msg)}</div>`;
+        }
         setStatus('Submission failed. Please try again.');
         if (typeof apiError === 'function') apiError(err);
       } finally {
@@ -3497,7 +3616,8 @@ VIEW_RENDERERS['listening'] = async (mount) => {
       if (isSubmitting) return;
       if (!SpeechInput || !SpeechInput.supported) {
         toast('Speech recognition is not supported in this browser. Type your answer instead.', 'coral');
-        if (textInput) textInput.focus();
+        const typeTab = overlay.querySelector('[data-mode-tab="type"]');
+        if (typeTab) typeTab.click();
         return;
       }
       if (!SpeechInput.listening) {
@@ -3516,9 +3636,10 @@ VIEW_RENDERERS['listening'] = async (mount) => {
             recBtn.classList.remove('on');
             recBtn.setAttribute('aria-pressed', 'false');
             recBtn.setAttribute('aria-label', 'Record answer');
+            if (closed) return;
             const finalText = String(finalTranscript || lastTranscript || (transcriptEl ? transcriptEl.textContent : '') || '').trim();
             if (!finalText) {
-              setStatus('No speech captured — try again, or type your answer.');
+              setStatus('No speech captured — try again, or switch to Type answer.');
               return;
             }
             await submitAnswer(finalText, 'speech');
@@ -3550,6 +3671,37 @@ VIEW_RENDERERS['listening'] = async (mount) => {
       }
       if (transcriptEl) transcriptEl.textContent = typed;
       await submitAnswer(typed, 'text');
+    };
+
+    if (modalEl) modalEl.focus();
+  }
+
+  function renderClip(c, index) {
+    const card = document.createElement('button');
+    card.type = 'button';
+    card.className = 'da-listening-card da-listening-card--compact';
+    card.innerHTML = `
+      <div class="da-listening-card__top">
+        <div class="da-listening-card__meta">
+          <span class="da-listening-card__index">Clip ${index + 1}</span>
+          <span class="pill ${escHtml(typeof levelColor === 'function' ? levelColor(c.level) : '')} da-listening-card__level">${escHtml(c.level || 'Beginner')}</span>
+          ${c.department ? `<span class="pill da-listening-card__dept">${escHtml(c.department)}</span>` : ''}
+          <span class="da-listening-card__score" data-card-score hidden></span>
+        </div>
+        <span class="da-listening-card__open" aria-hidden="true">Open ${icon('chevron-right','›')}</span>
+      </div>
+      <h3 class="da-listening-card__title">${escHtml(c.title || 'Listening clip')}</h3>
+      <p class="da-listening-card__question-preview">${escHtml(c.question || '')}</p>
+    `;
+
+    card.onclick = () => {
+      openClipModal(c, index, (safeScore) => {
+        const scoreBadge = card.querySelector('[data-card-score]');
+        if (scoreBadge) {
+          scoreBadge.textContent = `Scored ${safeScore}/100`;
+          scoreBadge.hidden = false;
+        }
+      });
     };
 
     list.appendChild(card);

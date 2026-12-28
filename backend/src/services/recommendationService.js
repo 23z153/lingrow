@@ -18,10 +18,12 @@ const { serializePassageSummaryForFeed, ensurePassagesWithLock } = require('./re
 async function computeAdaptiveTier(user, preloadedAttempts = null) {
   let completedGrammarCount = 0;
   try {
-    completedGrammarCount = await GrammarProgress.countDocuments({
-      user: user._id,
-      completed: true,
-    });
+    const gp = await GrammarProgress.findOne({ userId: user._id })
+      .select('completedTopicIds')
+      .lean();
+    completedGrammarCount = Array.isArray(gp?.completedTopicIds)
+      ? gp.completedTopicIds.length
+      : 0;
   } catch (_err) {
     completedGrammarCount = 0;
   }

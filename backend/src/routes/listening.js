@@ -7,7 +7,22 @@ const { scoreListening } = require('../services/llmService');
 const { awardXP } = require('../services/progressService');
 const { canUserAccessLevel, recordActivityCompletion } = require('../services/progressionEngine');
 
-// GET /api/listening/clips — Returns general listening comprehension audio clips
+// Normalize User.department / User.batch / query values to canonical ListeningClip.department codes.
+function normalizeListeningDepartment(raw) {
+  const s = String(raw || '').trim().toUpperCase();
+  if (!s) return null;
+  if (s === 'GENERAL') return 'General';
+  if (/\bCSE\b|COMPUTER\s*SCIENCE|^CS(\b|-)/.test(s)) return 'CSE';
+  if (/\bECE\b|ELECTRONICS\s*(AND|&)?\s*COMM/.test(s)) return 'ECE';
+  if (/\bEEE\b|ELECTRICAL/.test(s)) return 'EEE';
+  if (/\bMECH(ANICAL)?\b|^ME(\b|-)/.test(s)) return 'MECH';
+  if (/\bCIVIL\b|^CE(\b|-)/.test(s)) return 'CIVIL';
+  if (/\bIT\b|INFORMATION\s*TECH/.test(s)) return 'IT';
+  if (/\bMBA\b|MANAGEMENT|BUSINESS/.test(s)) return 'MBA';
+  return s;
+}
+
+// GET /api/listening/clips — Returns branch-relevant listening comprehension audio clips
 router.get('/clips', requireAuth, requireMinXP(0, 'Listening Comprehension'), async (req, res) => {
   try {
     const unlocked = req.user.getUnlockedLevels ? req.user.getUnlockedLevels() : ['Beginner'];
@@ -24,24 +39,52 @@ router.get('/clips', requireAuth, requireMinXP(0, 'Listening Comprehension'), as
       });
     }
 
-    // Query active general clips
-    let clips = await ListeningClip.aggregate([
-      { $match: { active: { $ne: false }, level: targetLevel } },
-      { $sample: { size: 5 } },
-    ]);
+    const SAMPLE_SIZE = 5;
+    // Students are scoped to their own branch (normalizing e.g. Mechanical -> MECH, Civil -> CIVIL).
+    // Staff may pass ?department=... to preview any branch.
+    const rawDept = req.user.role === 'student'
+      ? (req.user.department || req.user.batch || '')
+      : (req.query.department || req.user.department || '');
+    const targetDept = normalizeListeningDepartment(rawDept) || 'General';
+    const deptRegex = new RegExp(`^${targetDept.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i');
 
-    if (!clips.length) {
-      clips = await ListeningClip.aggregate([
-        { $match: { active: { $ne: false } } },
-        { $sample: { size: 5 } },
+    const picked = [];
+    const seenIds = [];
+
+    const appendMatches = async (match, limit) => {
+      if (limit <= 0) return;
+      const filter = seenIds.length
+        ? { ...match, _id: { $nin: seenIds } }
+        : match;
+      const batch = await ListeningClip.aggregate([
+        { $match: filter },
+        { $sample: { size: limit } },
       ]);
+      for (const doc of batch) {
+        picked.push(doc);
+        seenIds.push(doc._id);
+      }
+    };
+
+    // 1. Exact branch + target level
+    await appendMatches({ active: { $ne: false }, department: deptRegex, level: targetLevel }, SAMPLE_SIZE);
+
+    // 2. Top up with General clips at target level (never mix in unrelated branches)
+    if (picked.length < SAMPLE_SIZE && targetDept !== 'General') {
+      await appendMatches({ active: { $ne: false }, department: /^General$/i, level: targetLevel }, SAMPLE_SIZE - picked.length);
     }
 
-    if (!clips.length) {
-      clips = await ListeningClip.find().limit(5);
+    // 3. If still empty at target level, try same branch across unlocked levels
+    if (picked.length === 0) {
+      await appendMatches({ active: { $ne: false }, department: deptRegex, level: { $in: unlocked } }, SAMPLE_SIZE);
     }
 
-    res.json(clips);
+    // 4. Final branch-safe fallback: General clips across unlocked levels
+    if (picked.length === 0 && targetDept !== 'General') {
+      await appendMatches({ active: { $ne: false }, department: /^General$/i, level: { $in: unlocked } }, SAMPLE_SIZE);
+    }
+
+    res.json(picked);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }
