@@ -23,11 +23,74 @@ const lessonVisualSchema = new mongoose.Schema(
     type: {
       type: String,
       required: true,
-      enum: ['sentenceAnatomy', 'timeline', 'positionScene', 'comparison', 'decisionFlow', 'buildingBlocks'],
+      enum: [
+        'sentenceAnatomy',
+        'timeline',
+        'positionScene',
+        'comparison',
+        'decisionFlow',
+        'buildingBlocks',
+        'categoryTree',
+        'linkingArrows',
+        'comparisonLadder',
+        'replacementMap',
+      ],
     },
     data: { type: mongoose.Schema.Types.Mixed, required: true },
     alt: { type: String, required: true, trim: true },
     caption: { type: String, default: '', trim: true },
+  },
+  { _id: false }
+);
+
+const lessonStructureSchema = new mongoose.Schema(
+  {
+    pattern: { type: String, required: true, trim: true },
+    explanation: { type: String, required: true, trim: true },
+    visual: { type: lessonVisualSchema, default: undefined },
+  },
+  { _id: false }
+);
+
+const lessonTypeItemSchema = new mongoose.Schema(
+  {
+    name: { type: String, required: true, trim: true },
+    meaning: { type: String, required: true, trim: true },
+    note: { type: String, default: '', trim: true },
+    pattern: { type: String, default: '', trim: true },
+    visual: { type: lessonVisualSchema, default: undefined },
+    examples: [{ type: String, trim: true }],
+  },
+  { _id: false }
+);
+
+const lessonWorkedExampleSchema = new mongoose.Schema(
+  {
+    sentence: { type: String, required: true, trim: true },
+    question: { type: String, default: '', trim: true },
+    steps: [{ type: String, trim: true }],
+    answer: { type: String, required: true, trim: true },
+    explanation: { type: String, default: '', trim: true },
+    difficulty: { type: Number, enum: [1, 2, 3], default: 1 },
+  },
+  { _id: false }
+);
+
+const lessonCompareSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true, trim: true },
+    withConcept: { type: String, default: '', trim: true },
+    explanation: { type: String, default: '', trim: true },
+    columns: [{ type: String, trim: true }],
+    rows: { type: [mongoose.Schema.Types.Mixed], default: [] },
+  },
+  { _id: false }
+);
+
+const lessonFaqSchema = new mongoose.Schema(
+  {
+    question: { type: String, required: true, trim: true },
+    answer: { type: String, required: true, trim: true },
   },
   { _id: false }
 );
@@ -53,6 +116,11 @@ const lessonMistakeSchema = new mongoose.Schema(
 const lessonQuickCheckSchema = new mongoose.Schema(
   {
     prompt: { type: String, required: true, trim: true },
+    afterSection: {
+      type: String,
+      enum: ['structure', 'types', 'workedExamples', 'compare', 'examples', ''],
+      default: '',
+    },
     options: {
       type: [{ type: String, required: true, trim: true }],
       validate: {
@@ -74,6 +142,13 @@ const lessonSchema = new mongoose.Schema(
     hook: { type: String, default: '', trim: true },
     outcomes: [{ type: String, trim: true }],
     definition: { type: String, default: '', trim: true },
+    // v2 GFG-style tutorial fields (all optional so v1 lessons keep loading)
+    structure: { type: lessonStructureSchema, default: undefined },
+    types: { type: [lessonTypeItemSchema], default: undefined },
+    workedExamples: { type: [lessonWorkedExampleSchema], default: undefined },
+    compare: { type: lessonCompareSchema, default: undefined },
+    faq: { type: [lessonFaqSchema], default: undefined },
+    // Existing v1 fields (kept for full backward compatibility)
     rules: [lessonRuleSchema],
     visuals: [lessonVisualSchema],
     examples: [lessonExampleSchema],

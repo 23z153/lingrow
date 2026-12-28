@@ -369,6 +369,17 @@ router.get('/grammar-topics/:id/lesson', async (req, res) => {
       ? validateLesson(lessonObj, { questions: topic.questions || [] })
       : { valid: false, errors: ['No lesson exists for this topic yet.'], warnings: [] };
 
+    const topicsNav = allMeta
+      .filter((t) => typeof t.topicId === 'number' && t.topicId >= 1 && t.topicId <= 10)
+      .map((t) => ({
+        _id: t._id,
+        topicId: t.topicId,
+        title: t.title,
+        level: t.level,
+        isCompleted: false,
+        isLocked: false,
+      }));
+
     res.json({
       _id: topic._id,
       topicId: topic.topicId,
@@ -384,6 +395,7 @@ router.get('/grammar-topics/:id/lesson', async (req, res) => {
       validation,
       prevTopic: prev ? { _id: prev._id, topicId: prev.topicId, title: prev.title, level: prev.level, isLocked: false } : null,
       nextTopic: next ? { _id: next._id, topicId: next.topicId, title: next.title, level: next.level, isLocked: false } : null,
+      topicsNav,
     });
   } catch (err) {
     res.status(500).json({ error: err.message });

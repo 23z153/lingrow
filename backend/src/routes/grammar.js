@@ -13,13 +13,18 @@ const LESSON_SECTION_ORDER = {
   hook: 1,
   outcomes: 2,
   definition: 3,
+  structure: 4,
   visuals: 4,
+  types: 5,
   rules: 5,
+  workedExamples: 6,
   examples: 6,
   mistakes: 7,
-  memoryTrick: 8,
+  compare: 8,
+  memoryTrick: 9,
   summary: 9,
-  test: 10,
+  faq: 10,
+  test: 11,
 };
 
 function sanitizeLessonProgress(doc) {
@@ -155,9 +160,15 @@ async function getOrCreateGrammarProgress(userId) {
   return progress;
 }
 
+// Number of initial topics unlocked for review (defaults to 1 for sequential progression).
+function getUnlockedInitialCount() {
+  const n = parseInt(process.env.GRAMMAR_UNLOCK_FIRST_N, 10);
+  return Number.isInteger(n) && n >= 1 ? n : 1;
+}
+
 /**
  * Checks if a topic is unlocked for a given user progress and sorted topic list.
- * Topic 1 (index 0) is always unlocked.
+ * Topic 1 (index 0) is always unlocked (or first N when GRAMMAR_UNLOCK_FIRST_N is set).
  * Topic N is unlocked if Topic N-1 is in completedTopicIds.
  */
 function checkTopicUnlocked(targetTopicId, allSortedTopics, completedSet) {
@@ -168,7 +179,7 @@ function checkTopicUnlocked(targetTopicId, allSortedTopics, completedSet) {
     index = allSortedTopics.findIndex((t) => t.topicId === num);
   }
   if (index === -1) return false;
-  if (index === 0) return true; // First topic is always unlocked
+  if (index < getUnlockedInitialCount()) return true; // First N topics unlocked
 
   const prevTopic = allSortedTopics[index - 1];
   const prevIdStr = toIdString(prevTopic._id);
@@ -211,7 +222,7 @@ router.get('/', requireAuth, async (req, res) => {
     const result = topics.map((t, idx) => {
       const tid = toIdString(t._id);
       const isCompleted = completedSet.has(tid);
-      const isUnlocked = idx === 0 || completedSet.has(toIdString(topics[idx - 1]._id));
+      const isUnlocked = idx < getUnlockedInitialCount() || completedSet.has(toIdString(topics[idx - 1]._id));
       const hasBestScoreKey = progress.bestScores.has
         ? progress.bestScores.has(tid)
         : Object.prototype.hasOwnProperty.call(progress.bestScores || {}, tid);
@@ -325,6 +336,16 @@ router.get('/:id', requireAuth, async (req, res) => {
     obj.nextTopic = next
       ? { _id: next._id, topicId: next.topicId, title: next.title, level: next.level, isLocked: !checkTopicUnlocked(next._id, allTopics, completedSet) }
       : null;
+    obj.topicsNav = allTopics
+      .filter((t) => typeof t.topicId === 'number' && t.topicId >= 1 && t.topicId <= 10)
+      .map((t) => ({
+        _id: t._id,
+        topicId: t.topicId,
+        title: t.title,
+        level: t.level,
+        isCompleted: completedSet.has(toIdString(t._id)),
+        isLocked: !checkTopicUnlocked(t._id, allTopics, completedSet) || (req.user.role === 'student' && !canUserAccessLevel(req.user, t.level)),
+      }));
 
     res.json(obj);
   } catch (err) {
@@ -360,14 +381,20 @@ router.post('/:id/lesson-progress', requireAuth, async (req, res) => {
     const publishedLesson = getPublishedLesson(topic);
     const { section, quickCheck, skippedToTest } = req.body || {};
 
-    let lp = await GrammarLessonProgress.findOne({ user: req.user._id, topic: topic._id });
-    if (!lp) {
-      lp = new GrammarLessonProgress({
-        user: req.user._id,
-        topic: topic._id,
-        lessonVersion: publishedLesson ? (publishedLesson.version || 1) : null,
-      });
-    } else if (publishedLesson && !lp.lessonVersion) {
+    // Atomic upsert prevents E11000 duplicate-key races when IntersectionObserver
+    // reports multiple sections simultaneously on a student's first visit.
+    let lp = await GrammarLessonProgress.findOneAndUpdate(
+      { user: req.user._id, topic: topic._id },
+      {
+        $setOnInsert: {
+          user: req.user._id,
+          topic: topic._id,
+          lessonVersion: publishedLesson ? (publishedLesson.version || 1) : null,
+        },
+      },
+      { upsert: true, returnDocument: 'after' }
+    );
+    if (publishedLesson && !lp.lessonVersion) {
       lp.lessonVersion = publishedLesson.version || 1;
     }
 

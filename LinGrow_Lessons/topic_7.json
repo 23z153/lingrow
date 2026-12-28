@@ -3,20 +3,22 @@
   "title": "Nouns",
   "lesson": {
     "status": "draft",
-    "version": 1,
-    "readingMinutes": 4,
+    "version": 2,
+    "readingMinutes": 5,
     "hook": "Look around you right now: chair, cup, window, phone, music, happiness. Every single name you just thought of is a noun! Nouns are the building blocks of almost every sentence — they name the people, places, things, and ideas we talk about.",
     "outcomes": [
       "Recognise nouns inside any sentence (people, places, things, and ideas).",
-      "Choose a noun (not a verb, adjective, or adverb) to fill a noun slot after \"the\", \"a\", \"my\", or \"many\".",
+      "Choose a noun (not a verb, adjective, or adverb) after words like \"the\", \"a\", \"my\", or \"many\".",
       "Tell whether a noun acts as the subject (doer) or object (receiver) in a simple sentence."
     ],
     "definition": "A noun is a naming word. It names a person (doctor, Aunt Meera), a place (market, park), a thing (spoon, lantern), or an idea (courage, silence). Common nouns name general things (\"city\"), while proper nouns name specific ones and start with a capital letter (\"Tokyo\").",
-    "visuals": [
-      {
+    "structure": {
+      "pattern": "(a / an / the / my / many) + (Adjective) + [NOUN]",
+      "explanation": "Determiners like \"a\", \"an\", \"the\", \"my\", \"your\", \"many\", and \"some\" point forward to a noun. In a basic statement, a noun before the verb is usually the subject and a noun after an action verb is usually the object.",
+      "visual": {
         "type": "sentenceAnatomy",
         "alt": "Sentence anatomy showing The baker as Subject Noun, kneads as Verb, and soft dough as Object Noun.",
-        "caption": "Nouns often sit in two key spots: Subject (before the verb) and Object (after the verb).",
+        "caption": "Nouns sit in two key spots: Subject (before the verb) and Object (after the verb).",
         "data": {
           "status": "complete",
           "parts": [
@@ -24,13 +26,15 @@
             { "text": "kneads", "role": "verb", "label": "Verb", "tag": "action" },
             { "text": "soft dough.", "role": "object", "label": "Noun", "tag": "object" }
           ],
-          "note": "\"The\" and \"soft\" describe the nouns, but \"baker\" and \"dough\" are the nouns.",
+          "note": "\"The\" and \"soft\" introduce/describe the nouns, while \"baker\" and \"dough\" are the nouns.",
           "legend": [
             { "role": "subject", "label": "Subject noun = does the action" },
             { "role": "object", "label": "Object noun = receives the action" }
           ]
         }
-      },
+      }
+    },
+    "visuals": [
       {
         "type": "comparison",
         "alt": "Table showing the four categories of nouns with everyday examples.",
@@ -46,54 +50,76 @@
         }
       }
     ],
-    "rules": [
+    "types": [
       {
-        "title": "Rule 1: Use the \"a / the / my\" signal test",
-        "explanation": "Words like \"a\", \"an\", \"the\", \"my\", \"your\", \"many\", and \"some\" usually introduce a noun. Look straight after them (or after any describing adjective).",
-        "pattern": "a / the / my / many + (Adjective) + [NOUN]"
+        "name": "1. Common & proper nouns",
+        "meaning": "Common nouns name general people, places, or things (lowercase). Proper nouns name one specific person, city, day, or brand and always begin with a capital letter.",
+        "pattern": "common (city, chef)  vs.  Proper (Jaipur, Chef Patel)",
+        "examples": [
+          "The ferry sails to the harbour every morning.",
+          "Chef Patel opened a bakery in Jaipur.",
+          "We meet at Green Park on Sunday."
+        ]
       },
       {
-        "title": "Rule 2: Do not confuse nouns with action words or describing words",
-        "explanation": "A verb tells an action (\"cook\"), an adjective describes (\"spicy\"), and an adverb tells how (\"quickly\"). A noun names the thing itself (\"curry\", \"pot\", \"waiter\").",
-        "pattern": "cook (verb) vs. chef (noun)   |   bright (adjective) vs. lamp (noun)"
+        "name": "2. Concrete & abstract nouns (ideas)",
+        "meaning": "Concrete nouns name things you can see, touch, hear, smell, or taste (\"lantern\", \"soup\"). Abstract nouns name ideas, qualities, or feelings you cannot touch (\"patience\", \"courage\").",
+        "pattern": "Touch it -> Concrete   |   Think/feel it -> Abstract",
+        "examples": [
+          "The sparrow landed on the wooden fence.",
+          "Honesty earns lasting trust.",
+          "Chef Patel showed great patience during the rush."
+        ]
       },
       {
-        "title": "Rule 3: Spot the noun's role by its position",
-        "explanation": "In a basic statement, a noun BEFORE the verb is usually the subject. A noun AFTER an action verb is usually the object.",
-        "pattern": "[Subject Noun] + Verb + [Object Noun]"
+        "name": "3. Subject noun vs. object noun",
+        "meaning": "A noun BEFORE the main verb usually acts as the subject (who does the action). A noun AFTER an action verb usually acts as the object (what receives the action).",
+        "pattern": "[Subject Noun] + Action Verb + [Object Noun]",
+        "examples": [
+          "Many tourists visit the old lighthouse.",
+          "The gardener watered the roses.",
+          "My cousin bought a new camera."
+        ]
       }
     ],
-    "examples": [
+    "workedExamples": [
       {
         "sentence": "The sparrow landed on the fence.",
-        "explanation": "\"sparrow\" (animal/thing) and \"fence\" (thing) are nouns. \"landed\" is the verb.",
+        "question": "Which words are the nouns?",
+        "steps": [
+          "Check each word for a signal like \"the\": \"The sparrow\" and \"the fence\".",
+          "Confirm both name things (an animal and an object).",
+          "Exclude \"landed\" — that is the action verb."
+        ],
+        "answer": "Nouns: \"sparrow\" and \"fence\".",
         "difficulty": 1
       },
       {
         "sentence": "Many tourists visit the old lighthouse.",
-        "explanation": "\"tourists\" follows \"Many\" (subject noun), and \"lighthouse\" follows \"the old\" (object noun).",
+        "question": "What role does each noun play here?",
+        "steps": [
+          "Spot the nouns after \"Many\" and \"the old\": \"tourists\" and \"lighthouse\".",
+          "Check position around the verb \"visit\": \"tourists\" is before (doer -> subject).",
+          "\"lighthouse\" is after (receiver -> object)."
+        ],
+        "answer": "\"tourists\" = subject noun | \"lighthouse\" = object noun.",
         "difficulty": 2
       },
       {
         "sentence": "Chef Patel showed great patience during the rush.",
-        "explanation": "\"Chef Patel\" is a proper noun (subject), \"patience\" is an idea noun (object), and \"rush\" is a noun after \"the\".",
+        "question": "Is \"patience\" a noun even though I cannot touch it?",
+        "steps": [
+          "Look at the word before it: \"great\" (an adjective describing a noun).",
+          "Ask what \"patience\" names: an idea/quality — that is an abstract noun.",
+          "\"Chef Patel\" is a proper noun, and \"rush\" is a noun after \"the\"."
+        ],
+        "answer": "Nouns: \"Chef Patel\" (proper), \"patience\" (abstract), and \"rush\" (common).",
         "difficulty": 3
-      }
-    ],
-    "mistakes": [
-      {
-        "wrong": "Picking a describing word (like \"wooden\") or pronoun (like \"she\") as a noun.",
-        "right": "Pick the naming word (like \"chair\" or \"bridge\").",
-        "why": "\"wooden\" describes what the chair is made of (adjective); \"she\" replaces a noun (pronoun)."
-      },
-      {
-        "wrong": "Using a verb where a noun slot is needed (e.g., \"A good cookery\" or \"The teach smiled.\").",
-        "right": "Use the noun: \"The chef smiled.\"",
-        "why": "Right after \"The\", English expects a noun (person/thing), not an action verb."
       }
     ],
     "quickChecks": [
       {
+        "afterSection": "structure",
         "prompt": "Which word is the noun in: \"They walked past the quiet fountain.\"?",
         "options": [
           "They",
@@ -105,6 +131,7 @@
         "why": "\"fountain\" names a thing. \"They\" is a pronoun, \"walked\" is a verb, and \"quiet\" is an adjective."
       },
       {
+        "afterSection": "types",
         "prompt": "Choose the noun to fill the blank: \"My cousin bought a new ___.\"",
         "options": [
           "quickly",
@@ -113,9 +140,10 @@
           "take"
         ],
         "answer": 1,
-        "why": "After \"a new\", we need a noun naming a thing: \"camera\"."
+        "why": "After \"a new\", English expects a noun naming a thing: \"camera\"."
       },
       {
+        "afterSection": "workedExamples",
         "prompt": "In \"The gardener watered the ROSES\", what is the role of ROSES?",
         "options": [
           "Subject",
@@ -124,15 +152,59 @@
           "Adjective"
         ],
         "answer": 2,
-        "why": "\"ROSES\" comes after the action verb \"watered\" and receives the action, so it is the object."
+        "why": "\"ROSES\" sits after the action verb \"watered\" and receives the action, so it is the object."
       }
     ],
-    "memoryTrick": "P-P-T-I + \"The ___\" Test: Person, Place, Thing, or Idea — and if it fits after \"the\" or \"my\", it is almost certainly a noun.",
+    "mistakes": [
+      {
+        "wrong": "Picking a describing word (like \"wooden\") or pronoun (like \"she\") as a noun.",
+        "right": "Pick the naming word (like \"chair\" or \"bridge\").",
+        "why": "\"wooden\" describes what the chair is made of (adjective); \"she\" replaces a noun (pronoun)."
+      },
+      {
+        "wrong": "Putting a verb directly inside a noun slot (\"The teach smiled.\").",
+        "right": "Use the noun: \"The chef smiled.\"",
+        "why": "Right after \"The\", English expects a naming word (noun), not an action verb."
+      },
+      {
+        "wrong": "Writing a proper noun without a capital letter (\"we visited jaipur\").",
+        "right": "We visited Jaipur.",
+        "why": "Specific names of cities, people, days, and months always start with a capital letter."
+      }
+    ],
+    "compare": {
+      "title": "Noun vs. Pronoun vs. Verb vs. Adjective",
+      "withConcept": "Other core parts of speech",
+      "explanation": "Use this quick check so you never confuse a naming word with an action or describing word.",
+      "columns": ["Part of speech", "What it does", "Examples"],
+      "rows": [
+        ["Noun", "Names a person, place, thing, or idea", "chef, market, lantern, courage"],
+        ["Pronoun", "Replaces a noun to avoid repeating it", "he, she, it, they"],
+        ["Verb", "Shows an action or state", "cook, run, seem, is"],
+        ["Adjective", "Describes a noun", "spicy, wooden, quiet"]
+      ]
+    },
+    "memoryTrick": "P–P–T–I + \"The ___\" Test: Person, Place, Thing, or Idea — and if it fits after \"the\" or \"my\", it is almost certainly a noun.",
     "summary": [
       "Nouns name people, places, things, or ideas.",
-      "Proper nouns name specific people or places and start with a capital letter.",
-      "Determiners like 'a', 'the', 'my', and 'many' point to a noun coming next.",
-      "Before the verb = usually the subject; after an action verb = usually the object."
+      "Proper nouns name specific people, places, or days and start with a capital letter.",
+      "Words like \"a\", \"an\", \"the\", \"my\", and \"many\" signal a noun coming next.",
+      "Before the verb = usually subject noun; after an action verb = usually object noun.",
+      "Abstract nouns (honesty, patience, luck) are nouns even though you cannot touch them."
+    ],
+    "faq": [
+      {
+        "question": "Are animals considered nouns?",
+        "answer": "Yes. Words like \"sparrow\", \"horse\", and \"dolphin\" are concrete common nouns."
+      },
+      {
+        "question": "Can a word like \"cook\" be both a noun and a verb?",
+        "answer": "Yes! Check its job: in \"She cooks dinner.\", it is a verb. In \"The cook smiled.\", it comes after \"The\" and names a person, so it is a noun."
+      },
+      {
+        "question": "Is \"happiness\" a noun even though I cannot see it?",
+        "answer": "Yes. Feelings and ideas (happiness, honesty, luck) are abstract nouns."
+      }
     ]
   }
 }

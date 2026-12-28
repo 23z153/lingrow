@@ -3,19 +3,21 @@
   "title": "Word order",
   "lesson": {
     "status": "draft",
-    "version": 1,
-    "readingMinutes": 5,
-    "hook": "Compare \"The dog chased the cat\" with \"The cat chased the dog.\" Exact same words — completely opposite story! Because English has very few word endings, word order does the heavy lifting to tell who did what, how often, and whether you are making a statement or asking a question.",
+    "version": 2,
+    "readingMinutes": 6,
+    "hook": "Compare \"The dog chased the cat\" with \"The cat chased the dog.\" Exact same words — completely opposite story! Because English has very few word endings, word order tells who did what, how often it happens, and whether you are making a statement or asking a question.",
     "outcomes": [
       "Build clear English statements using Subject + Verb + Object (+ Place/Time) order.",
-      "Place adjectives, frequency adverbs, and manner adverbs in their natural positions.",
+      "Place adjectives, frequency adverbs, and manner adverbs in their natural spots.",
       "Form yes/no and wh-questions by putting the helping verb or \"be\" before the subject."
     ],
-    "definition": "Word order is the sequence in which words appear in a sentence. In standard English statements, the subject comes first, the verb second, and the object or extra details follow (SVO). Adjectives go right before the noun they describe. Adverbs move based on their type. Questions flip the helping verb (or \"be\") in front of the subject.",
-    "visuals": [
-      {
+    "definition": "Word order is the sequence in which words appear in a sentence. Standard English statements move left to right: Subject + Verb + Object (+ Place / Time). Adjectives sit directly before the noun they describe. Adverbs move based on their type. Questions flip the helping verb (or \"be\") in front of the subject.",
+    "structure": {
+      "pattern": "Subject + Verb + Object + Place + Time   |   (Wh-) + Helper / Be + Subject + Base Verb?",
+      "explanation": "Keep statements steady in S–V–O order so the reader knows the doer immediately. Only flip the order (helper before subject) when turning a statement into a question.",
+      "visual": {
         "type": "buildingBlocks",
-        "alt": "Sentence building blocks showing Subject The baker, Verb kneads, Object the dough, Place in the kitchen, and Time every dawn.",
+        "alt": "Sentence building blocks showing Subject The baker, Verb kneads, Object the dough, and Time every dawn.",
         "caption": "Basic English statement order stays steady from left to right.",
         "data": {
           "blocks": [
@@ -26,22 +28,9 @@
           ],
           "result": "The baker kneads the dough every dawn."
         }
-      },
-      {
-        "type": "comparison",
-        "alt": "Table showing exact placement rules for adjectives, frequency adverbs, manner adverbs, and questions with examples.",
-        "caption": "Keep this placement map handy whenever you build or check a sentence.",
-        "data": {
-          "columns": ["Part", "Normal position", "Natural example"],
-          "rows": [
-            ["Statement (SVO)", "Subject + Verb + Object", "Riya paints landscapes."],
-            ["Adjective", "Directly BEFORE the noun", "She bought a warm jacket."],
-            ["Frequency adverb (always, often, never, rarely, usually)", "BEFORE main verb, AFTER 'be'", "We often walk home. / He is never late."],
-            ["Manner adverb (well, quickly, slowly, quietly)", "After verb + object (never between them!)", "He speaks French well."],
-            ["Yes/No & Wh-question", "(Wh-word) + helping verb / 'be' + Subject + base verb", "Where do you live? / Does he cook?"]
-          ]
-        }
-      },
+      }
+    },
+    "visuals": [
       {
         "type": "buildingBlocks",
         "alt": "Question building blocks showing Wh-word What time plus Helper does plus Subject the ferry plus Base verb leave.",
@@ -57,69 +46,86 @@
         }
       }
     ],
-    "rules": [
+    "types": [
       {
-        "title": "Rule 1: Keep statements in S → V → O order",
-        "explanation": "Put the doer (subject) before the action (verb), and the receiver (object) after the verb. Place and time details come at the end.",
-        "pattern": "Subject + Verb + Object + Place + Time"
+        "name": "1. Statement order (SVO)",
+        "meaning": "The doer comes first, the action second, the receiver third, and place or time details at the end. Place comes before time when both appear.",
+        "pattern": "Subject + Verb + Object + Place + Time",
+        "examples": [
+          "The tailor mends torn coats.",
+          "Riya paints landscapes in her studio.",
+          "We drink ginger tea every evening."
+        ]
       },
       {
-        "title": "Rule 2: Place adjectives before the noun",
-        "explanation": "An adjective (a describing word like \"bright\", \"heavy\", \"new\") goes right before the noun it describes, not after it.",
-        "pattern": "a/an + Adjective + Noun (e.g., 'a quiet lane')"
+        "name": "2. Adjectives before nouns",
+        "meaning": "A describing adjective goes directly BEFORE the noun it modifies, never after it (unless it follows a linking verb like \"is\").",
+        "pattern": "a/an/the + Adjective + Noun",
+        "examples": [
+          "She bought a warm jacket.",
+          "They walked down a quiet lane.",
+          "I carried a heavy basket."
+        ]
       },
       {
-        "title": "Rule 3: Place adverbs by type",
-        "explanation": "Frequency adverbs (always, usually, often, rarely, never) sit before a main verb but after \"be\" (am/is/are). Manner adverbs (well, quickly, quietly) go after the verb and object — never split a verb from its object.",
-        "pattern": "Subject + always/often + Verb   |   Subject + is/are + never   |   Verb + Object + well"
+        "name": "3. Frequency & manner adverbs",
+        "meaning": "Frequency adverbs (always, usually, often, rarely, never) sit BEFORE main verbs but AFTER \"be\". Manner adverbs (well, quickly, quietly) go AFTER the verb and object — never split a verb from its object.",
+        "pattern": "S + often + Verb  |  S + is + never  |  Verb + Object + well",
+        "examples": [
+          "We often walk home together.",
+          "We are usually ready by sunrise.",
+          "The chef sliced the tomatoes quickly."
+        ]
       },
       {
-        "title": "Rule 4: Put the helper or \"be\" before the subject in questions",
-        "explanation": "Flip \"be\", \"can\", or \"do/does/did\" in front of the subject. After \"does\" or \"did\", always use the base form of the main verb (no -s, no -ed).",
-        "pattern": "(Wh-word) + Be / Do / Does / Did / Can + Subject + Base Verb?"
+        "name": "4. Question order (inversion)",
+        "meaning": "Yes/no and wh-questions place \"be\", \"can\", or \"do/does/did\" before the subject. After \"does\" or \"did\", keep the main verb in base form (no -s, no -ed).",
+        "pattern": "(Wh-word) + Be / Do / Does / Did / Can + Subject + Base Verb?",
+        "examples": [
+          "Where do they bake bread?",
+          "Does your sister play tennis?",
+          "Why does the train stop at the small bridge?"
+        ]
       }
     ],
-    "examples": [
+    "workedExamples": [
       {
         "sentence": "The tailor mends torn coats.",
-        "explanation": "Straight SVO order: Subject (\"The tailor\") + Verb (\"mends\") + Object (\"torn coats\"). Adjective \"torn\" sits before \"coats\".",
+        "question": "How do I verify statement and adjective word order?",
+        "steps": [
+          "Check S–V–O: Subject (\"The tailor\") -> Verb (\"mends\") -> Object (\"torn coats\").",
+          "Check the adjective: \"torn\" sits directly before the noun \"coats\".",
+          "Everything flows left to right without extra shuffling."
+        ],
+        "answer": "Correct SVO order with adjective before the noun.",
         "difficulty": 1
       },
       {
         "sentence": "We are usually ready by sunrise.",
-        "explanation": "With \"be\" (\"are\"), the frequency adverb \"usually\" comes right AFTER \"are\".",
-        "difficulty": 2
-      },
-      {
-        "sentence": "The chef sliced the tomatoes quickly.",
-        "explanation": "The manner adverb \"quickly\" stays AFTER the object \"the tomatoes\" — never between \"sliced\" and \"the tomatoes\".",
+        "question": "Where does a frequency adverb go when the verb is \"be\"?",
+        "steps": [
+          "Identify the main verb: \"are\" (a form of \"be\").",
+          "Frequency adverbs go AFTER \"be\" (unlike action verbs, where they go before).",
+          "Place \"usually\" right after \"are\": \"We are usually ready...\"."
+        ],
+        "answer": "\"usually\" sits right AFTER \"are\".",
         "difficulty": 2
       },
       {
         "sentence": "Why does the train stop at the small bridge?",
-        "explanation": "Wh-word (\"Why\") + helper (\"does\") + subject (\"the train\") + base verb (\"stop\", not \"stops\").",
+        "question": "How do I check the order of a wh-question?",
+        "steps": [
+          "Start with the wh-word: \"Why\".",
+          "Put the helper BEFORE the subject: \"does\" + \"the train\".",
+          "Keep the main verb in base form after \"does\": \"stop\" (never \"stops\")."
+        ],
+        "answer": "Wh-word + helper (\"does\") + subject (\"the train\") + base verb (\"stop\").",
         "difficulty": 3
-      }
-    ],
-    "mistakes": [
-      {
-        "wrong": "He speaks well Hindi.",
-        "right": "He speaks Hindi well.",
-        "why": "Do not put a manner adverb (\"well\") between the verb (\"speaks\") and its direct object (\"Hindi\")."
-      },
-      {
-        "wrong": "Where the station is?",
-        "right": "Where is the station?",
-        "why": "In questions, the verb \"is\" must come BEFORE the subject (\"the station\")."
-      },
-      {
-        "wrong": "Did he fixed the bicycle?",
-        "right": "Did he fix the bicycle?",
-        "why": "Because \"Did\" already shows past tense, the main verb returns to its base form (\"fix\")."
       }
     ],
     "quickChecks": [
       {
+        "afterSection": "structure",
         "prompt": "Which sentence has correct English word order?",
         "options": [
           "They bought a jacket blue.",
@@ -131,6 +137,7 @@
         "why": "Statements follow Subject + Verb + Object, and the adjective \"blue\" goes directly before the noun \"jacket\"."
       },
       {
+        "afterSection": "types",
         "prompt": "Where should \"never\" go in \"My uncle is late\"?",
         "options": [
           "My uncle never is late.",
@@ -142,6 +149,7 @@
         "why": "Frequency adverbs go AFTER \"be\" verbs (am/is/are/was/were)."
       },
       {
+        "afterSection": "workedExamples",
         "prompt": "Which question uses the right word order?",
         "options": [
           "Does your sister plays tennis?",
@@ -153,12 +161,57 @@
         "why": "Helper \"Does\" comes before the subject \"your sister\", and the main verb stays in base form (\"play\")."
       }
     ],
-    "memoryTrick": "S-V-O for facts, Adj-before-Noun, Freq-after-BE (before other verbs), and Flip-for-Questions (helper before subject!).",
+    "mistakes": [
+      {
+        "wrong": "He speaks well Hindi.",
+        "right": "He speaks Hindi well.",
+        "why": "Never split a verb (\"speaks\") from its direct object (\"Hindi\") with a manner adverb."
+      },
+      {
+        "wrong": "Where the station is?",
+        "right": "Where is the station?",
+        "why": "In questions, the verb \"is\" must come BEFORE the subject (\"the station\")."
+      },
+      {
+        "wrong": "Did he fixed the bicycle?",
+        "right": "Did he fix the bicycle?",
+        "why": "Because \"Did\" already shows past tense, the main verb returns to base form (\"fix\")."
+      }
+    ],
+    "compare": {
+      "title": "Word Order Map: Statements, Adverbs & Questions",
+      "withConcept": "Placement rules side by side",
+      "explanation": "Keep this table handy whenever you build or edit an English sentence.",
+      "columns": ["Part", "Normal position", "Natural example"],
+      "rows": [
+        ["Statement (SVO)", "Subject + Verb + Object", "Riya paints landscapes."],
+        ["Adjective", "Directly BEFORE the noun", "She bought a warm jacket."],
+        ["Frequency adverb", "BEFORE main verb / AFTER 'be'", "We often walk. / He is never late."],
+        ["Manner adverb", "AFTER verb + object", "He speaks Hindi well."],
+        ["Question", "(Wh-) + Helper / 'be' + Subject + Base verb", "Where do they bake bread?"]
+      ]
+    },
+    "memoryTrick": "S–V–O for facts, Adj-before-Noun, Freq-after-BE (before action verbs), and Flip-for-Questions (helper before subject!).",
     "summary": [
-      "Basic statements follow Subject + Verb + Object + Place/Time.",
-      "Adjectives go directly before the noun.",
-      "Frequency adverbs go after 'be' and before main verbs; manner adverbs do not split a verb from its object.",
-      "Questions put 'be', 'do/does/did', or modals before the subject — and keep the main verb in base form after 'does/did'."
+      "Basic statements follow Subject + Verb + Object + Place + Time.",
+      "Adjectives go directly before the noun they describe.",
+      "Frequency adverbs go after \"be\" and before other verbs.",
+      "Manner adverbs (well, quickly) go after verb + object — never between them.",
+      "Questions place \"be\", \"do/does/did\", or modals before the subject, with base verb after \"does/did\"."
+    ],
+    "faq": [
+      {
+        "question": "If a sentence has both place and time, which comes first?",
+        "answer": "Place normally comes before time: \"We met at the café yesterday.\" (not \"yesterday at the café\")."
+      },
+      {
+        "question": "Why does \"Does he cook?\" drop the -s on \"cook\"?",
+        "answer": "\"Does\" already carries the third-person singular -s ending, so the main verb goes back to its base form."
+      },
+      {
+        "question": "Can I put \"sometimes\" or \"usually\" at the start of a sentence?",
+        "answer": "Yes, for emphasis (\"Sometimes we walk home.\"), but the safest standard spot is before the main verb or after \"be\"."
+      }
     ]
   }
 }

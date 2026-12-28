@@ -7292,10 +7292,8 @@ function renderGrammarView(mount, topics, progress) {
 
   const PAGE_SIZE = 10;
   let filterStatus = 'all';
-  let filterLevel = 'all';
   let searchQuery = '';
   let currentPage = mount._grammarPage || 1;
-  const levels = [...new Set(topics.map((t) => t.level).filter(Boolean))];
   const userLevel = grammarUserLevel();
 
   mount.innerHTML = `
@@ -7333,11 +7331,6 @@ function renderGrammarView(mount, topics, progress) {
             <input type="search" id="grammar-search-input" class="ui-input" placeholder="Search by topic, rule, or category">
           </div>
           <div class="grammar-filters">
-            <label class="sr-only" for="grammar-level-filter">Filter by level</label>
-            <select id="grammar-level-filter" class="ui-input ui-select">
-              <option value="all">All levels</option>
-              ${levels.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}
-            </select>
             <div class="grove-seg" id="grammar-status-btn-group" role="group" aria-label="Filter by status">
               <button type="button" class="grammar-status-btn" data-status="all" aria-pressed="true">All</button>
               <button type="button" class="grammar-status-btn" data-status="unlocked" aria-pressed="false">Unlocked</button>
@@ -7360,7 +7353,6 @@ function renderGrammarView(mount, topics, progress) {
     return topics.filter(t => {
       if (filterStatus === 'unlocked' && t.isLocked) return false;
       if (filterStatus === 'completed' && !(t.isCompleted || t.completed)) return false;
-      if (filterLevel !== 'all' && t.level !== filterLevel) return false;
       if (searchQuery) {
         const q = searchQuery.toLowerCase();
         const titleMatch = (t.title || '').toLowerCase().includes(q);
@@ -7415,12 +7407,9 @@ function renderGrammarView(mount, topics, progress) {
       if (clear) clear.onclick = () => {
         searchQuery = '';
         filterStatus = 'all';
-        filterLevel = 'all';
         currentPage = 1;
         const input = mount.querySelector('#grammar-search-input');
         if (input) input.value = '';
-        const level = mount.querySelector('#grammar-level-filter');
-        if (level) level.value = 'all';
         mount.querySelectorAll('.grammar-status-btn').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.status === 'all')));
         renderGridCards();
       };
@@ -7539,16 +7528,6 @@ function renderGrammarView(mount, topics, progress) {
       currentPage = 1;
       renderGridCards();
     });
-  }
-
-  // Level filter
-  const levelFilter = mount.querySelector('#grammar-level-filter');
-  if (levelFilter) {
-    levelFilter.onchange = () => {
-      filterLevel = levelFilter.value;
-      currentPage = 1;
-      renderGridCards();
-    };
   }
 
   // Status filter buttons
@@ -7749,7 +7728,7 @@ async function openGrammarQuiz(topicId, mount, topics) {
 }
 
 /* Shared renderer used by BOTH the student lesson page and admin draft preview. */
-window.renderGrammarLessonPage = function renderGrammarLessonPage(container, topic, opts = {}) {
+﻿window.renderGrammarLessonPage = function renderGrammarLessonPage(container, topic, opts = {}) {
   const isAdminPreview = Boolean(opts.isAdminPreview);
   const lesson = topic && topic.lesson;
   if (!container || !lesson) return;
@@ -7763,27 +7742,43 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
   const scoreLabel = hasAttempted
     ? `Best ${esc(String(topic.bestScore != null ? topic.bestScore : 0))}%`
     : 'Not attempted';
-  const readingMins = lesson.readingMinutes || 4;
-  const visuals = Array.isArray(lesson.visuals) ? lesson.visuals : [];
-  const examples = Array.isArray(lesson.examples) ? lesson.examples : [];
-  const quickChecks = Array.isArray(lesson.quickChecks) ? lesson.quickChecks : [];
-  const rules = Array.isArray(lesson.rules) ? lesson.rules : [];
-  const mistakes = Array.isArray(lesson.mistakes) ? lesson.mistakes : [];
-  const outcomes = Array.isArray(lesson.outcomes) ? lesson.outcomes : [];
-  const summary = Array.isArray(lesson.summary) ? lesson.summary : [];
-  const diffLabels = { 1: 'Easy', 2: 'Medium', 3: 'Harder' };
+  const readingMins = lesson.readingMinutes || 5;
+  const embedUrl = topic.videoUrl ? formatVideoEmbedUrl(topic.videoUrl) : '';
 
+  const outcomes = Array.isArray(lesson.outcomes) ? lesson.outcomes : [];
+  const structure = lesson.structure || null;
+  const types = Array.isArray(lesson.types) ? lesson.types : [];
+  const workedExamples = Array.isArray(lesson.workedExamples) ? lesson.workedExamples : [];
+  const visuals = Array.isArray(lesson.visuals) ? lesson.visuals : [];
+  const rules = Array.isArray(lesson.rules) ? lesson.rules : [];
+  const examples = Array.isArray(lesson.examples) ? lesson.examples : [];
+  const mistakes = Array.isArray(lesson.mistakes) ? lesson.mistakes : [];
+  const compare = lesson.compare || null;
+  const summary = Array.isArray(lesson.summary) ? lesson.summary : [];
+  const faq = Array.isArray(lesson.faq) ? lesson.faq : [];
+  const quickChecks = Array.isArray(lesson.quickChecks) ? lesson.quickChecks : [];
+
+  const isV2 = Boolean(structure || types.length || workedExamples.length || compare || faq.length);
+  const renderVis = (v) => (
+    window.GrammarVisuals && typeof window.GrammarVisuals.render === 'function'
+      ? window.GrammarVisuals.render(v)
+      : ''
+  );
+
+  // Build ordered section list for TOC & progress tracking
   const sections = [
-    { id: 'hook', label: 'Real-life hook' },
-    { id: 'outcomes', label: 'What you will learn' },
-    { id: 'definition', label: 'What is it?' },
-    visuals.length ? { id: 'visuals', label: 'Visual diagram' } : null,
-    rules.length ? { id: 'rules', label: 'The rule' } : null,
-    (examples.length || quickChecks.length) ? { id: 'examples', label: 'Examples & quick check' } : null,
+    { id: 'hook', label: 'Introduction' },
+    outcomes.length ? { id: 'outcomes', label: 'What you will learn' } : null,
+    { id: 'definition', label: 'Definition' },
+    (structure || (!isV2 && visuals.length)) ? { id: isV2 ? 'structure' : 'visuals', label: isV2 ? 'Structure' : 'Visual diagram' } : null,
+    types.length ? { id: 'types', label: 'Types' } : null,
+    (!isV2 && rules.length) ? { id: 'rules', label: 'The rule' } : null,
+    (workedExamples.length || (!isV2 && examples.length)) ? { id: workedExamples.length ? 'workedExamples' : 'examples', label: workedExamples.length ? 'Worked examples' : 'Examples' } : null,
     mistakes.length ? { id: 'mistakes', label: 'Common mistakes' } : null,
-    lesson.memoryTrick ? { id: 'memoryTrick', label: 'Memory trick' } : null,
-    summary.length ? { id: 'summary', label: '30-second summary' } : null,
-    { id: 'test', label: 'Ready for the test?' },
+    compare ? { id: 'compare', label: 'Compare' } : null,
+    (summary.length || lesson.memoryTrick) ? { id: 'summary', label: 'Summary & trick' } : null,
+    faq.length ? { id: 'faq', label: 'FAQ' } : null,
+    { id: 'test', label: 'Test' },
   ].filter(Boolean);
 
   const visitedSet = new Set(Array.isArray(lp.sectionsVisited) ? lp.sectionsVisited : []);
@@ -7795,18 +7790,12 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     ? Math.min(100, Math.round((Math.max(visitedSet.size, maxSectionIdx + 1) / sections.length) * 100))
     : Math.round((1 / sections.length) * 100);
 
+  // Quick checks placed inline after their target major part
   const qcStateMap = new Map((Array.isArray(lp.quickChecks) ? lp.quickChecks : []).map((q) => [q.index, q]));
-
-  const visualHtml = visuals.map((v) => (
-    window.GrammarVisuals && typeof window.GrammarVisuals.render === 'function'
-      ? window.GrammarVisuals.render(v)
-      : ''
-  )).join('');
-
-  const quickChecksHtml = quickChecks.map((qc, qi) => {
+  const renderSingleQuickCheck = (qc, qi) => {
     const prev = qcStateMap.get(qi);
     const feedbackNote = prev
-      ? `<div class="gl-qc__feedback ${prev.everCorrect ? 'is-right' : 'is-try'}" role="status">${prev.everCorrect ? '✓ You got this one earlier — feel free to practise again.' : 'Previous try: not yet. Give it another go.'}</div>`
+      ? `<div class="gl-qc__feedback ${prev.everCorrect ? 'is-right' : 'is-try'}" role="status">${prev.everCorrect ? '✓ You got this one earlier — feel free to try again.' : 'Previous try: not yet. Give it another go.'}</div>`
       : `<div class="gl-qc__feedback-slot"></div>`;
     return `
       <div class="gl-qc" data-qc-index="${qi}">
@@ -7822,7 +7811,22 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
         </div>
         ${feedbackNote}
       </div>`;
-  }).join('');
+  };
+
+  const qcBySection = {};
+  const fallbackQcs = [];
+  quickChecks.forEach((qc, qi) => {
+    const slot = qc && qc.afterSection;
+    if (isV2 && slot && sections.some((s) => s.id === slot)) {
+      qcBySection[slot] = qcBySection[slot] || [];
+      qcBySection[slot].push(renderSingleQuickCheck(qc, qi));
+    } else {
+      fallbackQcs.push(renderSingleQuickCheck(qc, qi));
+    }
+  });
+  const qcsFor = (sid) => (qcBySection[sid] ? qcBySection[sid].join('') : '');
+
+  const isDesktop = typeof window !== 'undefined' && window.innerWidth >= 1025;
 
   const prevTopic = topic.prevTopic || null;
   const nextTopic = topic.nextTopic || null;
@@ -7845,9 +7849,9 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
 
   const resumeHtml = (!isAdminPreview && lp.maxSectionReached && sectionIdxById[lp.maxSectionReached] > 0 && lp.maxSectionReached !== 'test')
     ? `
-      <div class="gl-resume-banner">
-        <span>Continue where you left off: ${esc((sections.find((s) => s.id === lp.maxSectionReached) || {}).label || lp.maxSectionReached)}</span>
-        <button type="button" class="ui-btn ui-btn--sm ui-btn--secondary" id="gl-resume-btn">Jump there</button>
+      <div class="gl-resume-line">
+        <span>Continue where you left off: <strong>${esc((sections.find((s) => s.id === lp.maxSectionReached) || {}).label || lp.maxSectionReached)}</strong></span>
+        <button type="button" id="gl-resume-btn">Jump there</button>
       </div>`
     : '';
 
@@ -7855,169 +7859,227 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     <li><a href="#gl-sec-${s.id}" data-toc-link="${s.id}" class="${i === 0 ? 'is-active' : ''}">${esc(s.label)}</a></li>
   `).join('');
 
-  const neighborsHtml = (prevTopic || nextTopic) ? `
-    <div class="gl-outline-neighbors">
-      ${prevTopic ? `
-        <button type="button" class="gl-neighbor-btn" data-nav-topic="${prevTopic._id}" ${prevTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>
-          <span class="gl-neighbor-btn__dir">&larr; Previous</span>
-          <span class="gl-neighbor-btn__title">${esc(prevTopic.title)}</span>
-        </button>` : ''}
-      ${nextTopic ? `
-        <button type="button" class="gl-neighbor-btn" data-nav-topic="${nextTopic._id}" ${nextTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>
-          <span class="gl-neighbor-btn__dir">Next &rarr;${nextTopic.isLocked && !isAdminPreview ? ' (Locked)' : ''}</span>
-          <span class="gl-neighbor-btn__title">${esc(nextTopic.title)}</span>
-        </button>` : ''}
-    </div>` : '';
+  const unitLabel = topic.unit ? topic.unit.replace(/^UNIT\s+\d+\s*[—-]\s*/i, '') : (topic.category || 'Grammar');
+  const diffLabels = { 1: 'Easy', 2: 'Medium', 3: 'Harder' };
 
-  const isDesktopOutline = typeof window !== 'undefined' && window.innerWidth >= 1025;
+  // Build section HTML blocks in exact brief order
+  const structureHtml = structure ? `
+    <section class="gl-section" id="gl-sec-structure" data-gl-section="structure">
+      <h2 class="gl-section__title">Structure</h2>
+      <p class="gl-prose">${esc(structure.explanation)}</p>
+      <code class="gl-pattern-bar">${esc(structure.pattern)}</code>
+      ${structure.visual ? renderVis(structure.visual) : ''}
+      ${visuals.map(renderVis).join('')}
+      ${qcsFor('structure')}
+    </section>` : (visuals.length ? `
+    <section class="gl-section" id="gl-sec-visuals" data-gl-section="visuals">
+      <h2 class="gl-section__title">Visual diagram</h2>
+      ${visuals.map(renderVis).join('')}
+    </section>` : '');
+
+  const typesHtml = types.length ? `
+    <section class="gl-section" id="gl-sec-types" data-gl-section="types">
+      <h2 class="gl-section__title">Types</h2>
+      ${types.map((t) => `
+        <div class="gl-type-block">
+          <div class="gl-type-block__head">
+            <h3 class="gl-type-block__name">${esc(t.name)}</h3>
+            ${t.pattern ? `<span class="gl-type-block__pattern">${esc(t.pattern)}</span>` : ''}
+          </div>
+          <p class="gl-prose">${esc(t.meaning)}</p>
+          ${t.note ? `<p class="gl-type-block__note">${esc(t.note)}</p>` : ''}
+          ${t.visual ? renderVis(t.visual) : ''}
+          <ul class="gl-type-examples">
+            ${(t.examples || []).map((ex) => `<li>${esc(ex)}</li>`).join('')}
+          </ul>
+        </div>`).join('')}
+      ${qcsFor('types')}
+    </section>` : '';
+
+  const rulesLegacyHtml = (!isV2 && rules.length) ? `
+    <section class="gl-section" id="gl-sec-rules" data-gl-section="rules">
+      <h2 class="gl-section__title">The rule, broken into parts</h2>
+      ${rules.map((r) => `
+        <div class="gl-type-block">
+          <h3 class="gl-subhead">${esc(r.title)}</h3>
+          <p class="gl-prose">${esc(r.explanation)}</p>
+          ${r.pattern ? `<code class="gl-pattern-bar">${esc(r.pattern)}</code>` : ''}
+        </div>`).join('')}
+    </section>` : '';
+
+  const workedHtml = workedExamples.length ? `
+    <section class="gl-section" id="gl-sec-workedExamples" data-gl-section="workedExamples">
+      <h2 class="gl-section__title">Worked examples</h2>
+      ${workedExamples.map((we) => `
+        <div class="gl-worked-item">
+          <div class="gl-worked-item__sentence">${esc(we.sentence)}</div>
+          <p class="gl-worked-item__q">${esc(we.question || 'How do I find it?')}</p>
+          <ol class="gl-worked-steps">
+            ${(we.steps || []).map((st) => `<li>${esc(st)}</li>`).join('')}
+          </ol>
+          <div class="gl-worked-answer">&rarr; ${esc(we.answer)}</div>
+        </div>`).join('')}
+      ${qcsFor('workedExamples')}
+    </section>` : (examples.length ? `
+    <section class="gl-section" id="gl-sec-examples" data-gl-section="examples">
+      <h2 class="gl-section__title">Examples (easy to harder)</h2>
+      ${examples.map((ex) => `
+        <div class="gl-worked-item">
+          <div class="gl-worked-item__q">${esc(diffLabels[ex.difficulty] || 'Example')}</div>
+          <div class="gl-worked-item__sentence">${esc(ex.sentence)}</div>
+          <p class="gl-prose">${esc(ex.explanation)}</p>
+        </div>`).join('')}
+      ${fallbackQcs.join('')}
+    </section>` : '');
+
+  const mistakesHtml = mistakes.length ? `
+    <section class="gl-section" id="gl-sec-mistakes" data-gl-section="mistakes">
+      <h2 class="gl-section__title">Common mistakes</h2>
+      <div class="gl-table-wrap">
+        <table class="gl-table">
+          <thead>
+            <tr>
+              <th scope="col">✗ Wrong</th>
+              <th scope="col">✓ Right</th>
+              <th scope="col">Why</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${mistakes.map((m) => `
+              <tr>
+                <td class="gl-cell-wrong">${esc(m.wrong)}</td>
+                <td class="gl-cell-right">${esc(m.right)}</td>
+                <td>${esc(m.why)}</td>
+              </tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+    </section>` : '';
+
+  const compareHtml = compare ? `
+    <section class="gl-section" id="gl-sec-compare" data-gl-section="compare">
+      <h2 class="gl-section__title">${esc(compare.title)}</h2>
+      ${compare.explanation ? `<p class="gl-prose">${esc(compare.explanation)}</p>` : ''}
+      <div class="gl-table-wrap">
+        <table class="gl-table">
+          <thead>
+            <tr>${(compare.columns || []).map((c) => `<th scope="col">${esc(c)}</th>`).join('')}</tr>
+          </thead>
+          <tbody>
+            ${(compare.rows || []).map((row) => `
+              <tr>${(Array.isArray(row) ? row : []).map((cell, ci) => (ci === 0 ? `<th scope="row">${esc(cell)}</th>` : `<td>${esc(cell)}</td>`)).join('')}</tr>`).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${qcsFor('compare')}
+    </section>` : '';
+
+  const summaryHtml = (summary.length || lesson.memoryTrick) ? `
+    <section class="gl-section" id="gl-sec-summary" data-gl-section="summary">
+      <h2 class="gl-section__title">Summary</h2>
+      ${summary.length ? `<ul class="gl-summary">${summary.map((s) => `<li>${esc(s)}</li>`).join('')}</ul>` : ''}
+      ${lesson.memoryTrick ? `<div class="gl-memory"><strong>Memory trick:</strong> ${esc(lesson.memoryTrick)}</div>` : ''}
+    </section>` : '';
+
+  const faqHtml = faq.length ? `
+    <section class="gl-section" id="gl-sec-faq" data-gl-section="faq">
+      <h2 class="gl-section__title">FAQ</h2>
+      <div class="gl-faq-list">
+        ${faq.map((item) => `
+          <details class="gl-faq-item">
+            <summary>${esc(item.question)}</summary>
+            <p>${esc(item.answer)}</p>
+          </details>`).join('')}
+      </div>
+    </section>` : '';
 
   container.innerHTML = `
     <div class="gl-page da-grammar" id="gl-page-root">
       ${adminBarHtml}
 
-      <div class="gl-topbar">
-        <button type="button" class="practice-back" id="gl-back-btn">${lucide('chevron-right', 16)}<span>${isAdminPreview ? 'Back to library' : 'Back to topics'}</span></button>
-        <button type="button" class="ui-btn ui-btn--secondary ui-btn--sm gl-skip-btn" id="gl-skip-to-test-btn">Skip to test (${testQuestionCount} Qs)</button>
-      </div>
-
-      <header class="gl-header">
-        <p class="gl-header__eyebrow">Grammar Castle &middot; Topic #${esc(String(topic.topicId || ''))}</p>
-        <h1 class="gl-header__title">${esc(topic.title)}</h1>
-        <div class="gl-header__meta">
-          <span class="gl-pill">${esc(topic.level || 'Beginner')}</span>
-          <span class="gl-pill">${esc(topic.category || 'Grammar')}</span>
-          <span class="gl-pill">${lucide('clock', 13)} ${esc(String(readingMins))} min read</span>
-          ${!isAdminPreview ? `<span class="gl-pill">${lucide(hasAttempted ? 'check' : 'circle', 13)} ${scoreLabel}</span>` : ''}
-        </div>
-        <div class="gl-header__progress">
-          <div class="gl-header__progress-row">
-            <span>Lesson progress</span>
-            <span id="gl-progress-pct">${initialPct}%</span>
-          </div>
-          <div class="ui-progress" role="progressbar" aria-label="Lesson section progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${initialPct}" id="gl-progress-bar-wrap">
-            <div class="ui-progress__fill" id="gl-progress-fill" style="--pct: ${initialPct}"></div>
-          </div>
-        </div>
-        ${resumeHtml}
-      </header>
-
-      <div class="gl-layout">
+      <div class="gl-shell">
         <article class="gl-article" aria-label="Grammar lesson">
+          <nav class="gl-breadcrumb" aria-label="Breadcrumb">
+            <button type="button" id="gl-back-btn">${isAdminPreview ? 'Admin Library' : 'Grammar Castle'}</button>
+            <span aria-hidden="true">/</span>
+            <span>${esc(unitLabel)}</span>
+            <span aria-hidden="true">/</span>
+            <span>${esc(topic.title)}</span>
+          </nav>
+
+          <header class="gl-header">
+            <h1 class="gl-header__title">${esc(topic.title)}</h1>
+            <div class="gl-header__meta">
+              <span class="gl-pill">${esc(topic.level || 'Beginner')}</span>
+              <span class="gl-meta-item">${lucide('clock', 14)} ${esc(String(readingMins))} min read</span>
+              ${!isAdminPreview ? `<span class="gl-meta-item">${scoreLabel}</span>` : ''}
+              <button type="button" class="gl-skip-link" id="gl-skip-to-test-btn">Skip to test (${testQuestionCount} Qs)</button>
+            </div>
+            <div class="gl-header__progress">
+              <div class="gl-header__progress-row">
+                <span>Reading progress</span>
+                <span id="gl-progress-pct">${initialPct}%</span>
+              </div>
+              <div class="ui-progress" role="progressbar" aria-label="Lesson reading progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${initialPct}" id="gl-progress-bar-wrap">
+                <div class="ui-progress__fill" id="gl-progress-fill" style="--pct: ${initialPct}"></div>
+              </div>
+            </div>
+            ${resumeHtml}
+          </header>
+
+          ${embedUrl ? `<div class="gl-video"><iframe src="${embedUrl}" title="${esc(topic.title)}" allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowfullscreen loading="lazy"></iframe></div>` : ''}
+
           <section class="gl-section" id="gl-sec-hook" data-gl-section="hook">
-            <span class="gl-section__kicker">1 · Real-life situation</span>
-            <div class="gl-hook">${esc(lesson.hook)}</div>
+            <h2 class="gl-section__title">Introduction</h2>
+            <p class="gl-prose">${esc(lesson.hook)}</p>
           </section>
 
+          ${outcomes.length ? `
           <section class="gl-section" id="gl-sec-outcomes" data-gl-section="outcomes">
-            <span class="gl-section__kicker">2 · Goals</span>
-            <h2 class="gl-section__title">You will be able to…</h2>
+            <h2 class="gl-section__title">What you will learn</h2>
             <ul class="gl-outcomes">
               ${outcomes.map((o) => `<li>${lucide('check', 16)}<span>${esc(o)}</span></li>`).join('')}
             </ul>
-          </section>
+          </section>` : ''}
 
           <section class="gl-section" id="gl-sec-definition" data-gl-section="definition">
-            <span class="gl-section__kicker">3 · Learn</span>
-            <h2 class="gl-section__title">What is it?</h2>
-            <p class="gl-prose">${esc(lesson.definition)}</p>
+            <h2 class="gl-section__title">Definition</h2>
+            <div class="gl-def-box"><p>${esc(lesson.definition)}</p></div>
           </section>
 
-          ${visuals.length ? `
-          <section class="gl-section" id="gl-sec-visuals" data-gl-section="visuals">
-            <span class="gl-section__kicker">4 · See</span>
-            <h2 class="gl-section__title">Visual diagram</h2>
-            ${visualHtml}
-          </section>` : ''}
-
-          ${rules.length ? `
-          <section class="gl-section" id="gl-sec-rules" data-gl-section="rules">
-            <span class="gl-section__kicker">5 · Rule</span>
-            <h2 class="gl-section__title">The rule, broken into parts</h2>
-            <div class="gl-rules">
-              ${rules.map((r) => `
-                <div class="gl-rule-box">
-                  <h3 class="gl-rule-box__title">${esc(r.title)}</h3>
-                  <p class="gl-rule-box__text">${esc(r.explanation)}</p>
-                  ${r.pattern ? `<code class="gl-pattern">${esc(r.pattern)}</code>` : ''}
-                </div>`).join('')}
-            </div>
-          </section>` : ''}
-
-          ${(examples.length || quickChecks.length) ? `
-          <section class="gl-section" id="gl-sec-examples" data-gl-section="examples">
-            <span class="gl-section__kicker">6 · Practise</span>
-            <h2 class="gl-section__title">Examples (easy to harder)</h2>
-            <div class="gl-examples">
-              ${examples.map((ex) => `
-                <div class="gl-example">
-                  <div class="gl-example__head">
-                    <span class="gl-diff">${esc(diffLabels[ex.difficulty] || 'Example')}</span>
-                  </div>
-                  <div class="gl-example__sentence">${esc(ex.sentence)}</div>
-                  <div class="gl-example__why">${esc(ex.explanation)}</div>
-                </div>`).join('')}
-            </div>
-            ${quickChecks.length ? `<div class="gl-quick-checks">${quickChecksHtml}</div>` : ''}
-          </section>` : ''}
-
-          ${mistakes.length ? `
-          <section class="gl-section" id="gl-sec-mistakes" data-gl-section="mistakes">
-            <span class="gl-section__kicker">7 · Watch out</span>
-            <h2 class="gl-section__title">Common mistakes</h2>
-            <div class="gl-mistakes">
-              ${mistakes.map((m) => `
-                <div class="gl-mistake">
-                  <div class="gl-mistake__pair">
-                    <div class="gl-mistake__wrong"><span class="gl-mistake__tag">✗ Wrong</span>${esc(m.wrong)}</div>
-                    <div class="gl-mistake__right"><span class="gl-mistake__tag">✓ Right</span>${esc(m.right)}</div>
-                  </div>
-                  <p class="gl-mistake__why">${esc(m.why)}</p>
-                </div>`).join('')}
-            </div>
-          </section>` : ''}
-
-          ${lesson.memoryTrick ? `
-          <section class="gl-section" id="gl-sec-memoryTrick" data-gl-section="memoryTrick">
-            <span class="gl-section__kicker">8 · Remember</span>
-            <h2 class="gl-section__title">Memory trick</h2>
-            <div class="gl-memory">${esc(lesson.memoryTrick)}</div>
-          </section>` : ''}
-
-          ${summary.length ? `
-          <section class="gl-section" id="gl-sec-summary" data-gl-section="summary">
-            <span class="gl-section__kicker">Recap</span>
-            <h2 class="gl-section__title">30-second summary</h2>
-            <ul class="gl-summary">
-              ${summary.map((item) => `<li>${esc(item)}</li>`).join('')}
-            </ul>
-          </section>` : ''}
+          ${structureHtml}
+          ${typesHtml}
+          ${rulesLegacyHtml}
+          ${workedHtml}
+          ${mistakesHtml}
+          ${compareHtml}
+          ${summaryHtml}
+          ${faqHtml}
 
           <section class="gl-section" id="gl-sec-test" data-gl-section="test">
-            <span class="gl-section__kicker">9 · Test</span>
             <h2 class="gl-section__title">Ready for the test?</h2>
             <div class="gl-cta">
-              <p class="gl-prose">${isAdminPreview ? 'Preview mode shows how the lesson flows into the 10-question test. Publish this lesson to release it to students.' : `You will get ${testQuestionCount} random questions from the ${qBankCount}-question pool. Score 50% or higher to unlock the next topic.`}</p>
+              <p class="gl-prose">${isAdminPreview ? 'Preview mode shows the test section placement. Publish this lesson to release it to students.' : `Answer ${testQuestionCount} random questions from the ${qBankCount}-question pool. Score 50% or higher to unlock the next topic.`}</p>
               <button type="button" class="ui-btn ui-btn--block" id="btn-start-test-10q" ${isAdminPreview ? 'disabled' : ''}>
                 ${lucide('target', 18)} ${isAdminPreview ? `Student test button (${testQuestionCount} questions)` : `Start ${testQuestionCount}-question test`}
               </button>
-              <p class="gl-cta__hint">No timer, no lives. Each question gives instant feedback when checked, and a checked answer locks in.</p>
+              <p class="gl-cta__hint">No timer, no lives. Checked answers give instant explanations and lock in.</p>
             </div>
             <div id="test-runner-area"></div>
           </section>
 
           <div class="gl-nav-foot">
-            ${prevTopic ? `<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-nav-topic="${prevTopic._id}" ${prevTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>&larr; ${esc(prevTopic.title)}</button>` : '<span></span>'}
-            ${nextTopic ? `<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-nav-topic="${nextTopic._id}" ${nextTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>${esc(nextTopic.title)} &rarr;</button>` : '<span></span>'}
+            ${prevTopic ? `<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-nav-topic="${prevTopic._id}" ${prevTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>&larr; Previous: ${esc(prevTopic.title)}</button>` : '<span></span>'}
+            ${nextTopic ? `<button type="button" class="ui-btn ui-btn--secondary ui-btn--sm" data-nav-topic="${nextTopic._id}" ${nextTopic.isLocked && !isAdminPreview ? 'disabled' : ''}>Next: ${esc(nextTopic.title)} &rarr;</button>` : '<span></span>'}
           </div>
         </article>
 
-        <aside class="gl-outline-rail" aria-label="Lesson outline">
-          <div class="gl-outline-card">
-            <details class="gl-outline-details" ${isDesktopOutline ? 'open' : ''}>
-              <summary>On this page <span aria-hidden="true">${lucide('chevron-right', 15)}</span></summary>
+        <aside class="gl-outline-rail" aria-label="On this page">
+          <div class="gl-rail-panel">
+            <details class="gl-rail-details" ${isDesktop ? 'open' : ''}>
+              <summary>On this page <span aria-hidden="true">${lucide('chevron-right', 14)}</span></summary>
               <ol class="gl-toc">${outlineListHtml}</ol>
             </details>
-            ${neighborsHtml}
           </div>
         </aside>
       </div>
@@ -8030,7 +8092,7 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
   const adminBackBtn = container.querySelector('#gl-admin-back-btn');
   if (adminBackBtn && typeof opts.onBack === 'function') adminBackBtn.onclick = opts.onBack;
 
-  // Wire admin publish toggle
+  // Admin publish/unpublish toggle
   const pubBtn = container.querySelector('#gl-admin-toggle-publish');
   if (pubBtn && isAdminPreview) {
     pubBtn.onclick = async () => {
@@ -8054,7 +8116,7 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     };
   }
 
-  // Track section visits & update progress bar
+  // Reading progress bar & telemetry
   const updateProgressUI = (pct) => {
     const pctEl = container.querySelector('#gl-progress-pct');
     const fillEl = container.querySelector('#gl-progress-fill');
@@ -8084,7 +8146,6 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     });
   };
 
-  // Sticky TOC links smooth scroll
   container.querySelectorAll('[data-toc-link]').forEach((a) => {
     a.addEventListener('click', (e) => {
       e.preventDefault();
@@ -8095,15 +8156,13 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
         setActiveToc(sid);
         recordSection(sid);
       }
-      // On mobile, collapse <details> after picking a section
       if (window.innerWidth < 1025) {
-        const det = container.querySelector('.gl-outline-details');
+        const det = container.querySelector('.gl-outline-rail .gl-rail-details');
         if (det) det.removeAttribute('open');
       }
     });
   });
 
-  // IntersectionObserver for live outline highlight + progress tracking
   if (typeof IntersectionObserver !== 'undefined') {
     const io = new IntersectionObserver((entries) => {
       for (const entry of entries) {
@@ -8119,7 +8178,6 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     container.querySelectorAll('[data-gl-section]').forEach((sec) => io.observe(sec));
   }
 
-  // Resume button
   const resumeBtn = container.querySelector('#gl-resume-btn');
   if (resumeBtn && lp.maxSectionReached) {
     resumeBtn.onclick = () => {
@@ -8128,7 +8186,7 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     };
   }
 
-  // Quick checks (instant explanation, unlimited retries, never shaming)
+  // Inline quick checks (ungraded, instant reason, unlimited retries)
   container.querySelectorAll('[data-qc-index]').forEach((box) => {
     const qi = Number(box.getAttribute('data-qc-index'));
     const qc = quickChecks[qi];
@@ -8140,20 +8198,20 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
 
         let isCorrect = oi === qc.answer;
         let why = qc.why || '';
+        const secEl = box.closest('[data-gl-section]');
+        const secId = secEl ? secEl.getAttribute('data-gl-section') : 'examples';
 
         if (!isAdminPreview) {
           try {
             const resp = await Api.saveGrammarLessonProgress(topic._id, {
-              section: 'examples',
+              section: secId,
               quickCheck: { index: qi, selectedOption: oi },
             });
             if (resp && resp.quickCheckResult) {
               isCorrect = Boolean(resp.quickCheckResult.isCorrect);
               why = resp.quickCheckResult.why || why;
             }
-          } catch (_) {
-            // Keep instant local feedback if telemetry call fails transiently.
-          }
+          } catch (_) {}
         }
 
         btn.classList.add(isCorrect ? 'is-right' : 'is-try');
@@ -8169,12 +8227,11 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
         fb.className = `gl-qc__feedback ${isCorrect ? 'is-right' : 'is-try'}`;
         fb.textContent = isCorrect
           ? `✓ Spot on! ${why}`
-          : `Not yet — try another option. Hint: ${why}`;
+          : `Not yet — try again. Hint: ${why}`;
       };
     });
   });
 
-  // Skip to test button (autonomy)
   const skipBtn = container.querySelector('#gl-skip-to-test-btn');
   if (skipBtn) {
     skipBtn.onclick = () => {
@@ -8186,7 +8243,6 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     };
   }
 
-  // Start 10-question test (student mode)
   const startBtn = container.querySelector('#btn-start-test-10q');
   if (startBtn && !isAdminPreview) {
     startBtn.onclick = async () => {
@@ -8206,7 +8262,6 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     };
   }
 
-  // Prev / Next topic navigation
   container.querySelectorAll('[data-nav-topic]').forEach((btn) => {
     btn.onclick = () => {
       const targetId = btn.getAttribute('data-nav-topic');
@@ -8216,6 +8271,7 @@ window.renderGrammarLessonPage = function renderGrammarLessonPage(container, top
     };
   });
 };
+
 
 function render10QuestionTest(testData, runnerArea, mount, topics) {
   const { topicId, title, questions } = testData;

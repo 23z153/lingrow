@@ -3,20 +3,22 @@
   "title": "Adjectives",
   "lesson": {
     "status": "draft",
-    "version": 1,
-    "readingMinutes": 4,
+    "version": 2,
+    "readingMinutes": 5,
     "hook": "Compare \"I bought a coat\" with \"I bought a warm, waterproof coat.\" Adjectives turn plain naming words into vivid pictures — telling size, colour, feeling, quality, or age so your listener sees exactly what you mean.",
     "outcomes": [
-      "Spot and choose adjectives instead of adverbs (-ly words) or nouns to describe things and people.",
-      "Place adjectives in the two key spots: right before a noun, or after a linking verb like \"be\".",
-      "Avoid common traps such as \"friendly\" (an adjective that ends in -ly) and \"good\" vs. \"well\"."
+      "Choose adjectives instead of adverbs (-ly words) or nouns to describe things and people.",
+      "Place adjectives in their two key spots: right before a noun, or after a linking verb like \"be\".",
+      "Avoid common traps such as \"friendly\" (an adjective ending in -ly), plural \"-s\", and \"good\" vs. \"well\"."
     ],
-    "definition": "An adjective is a describing word that modifies (gives more information about) a noun or pronoun. It answers questions like \"What kind?\" (quiet, modern, heavy), \"Which colour?\" (red, green), or \"How many/extra?\" (extra). Unlike adverbs, adjectives describe nouns — NOT actions.",
-    "visuals": [
-      {
+    "definition": "An adjective is a describing word that modifies (gives more information about) a noun or pronoun. It answers \"What kind?\" (quiet, modern, heavy), \"Which colour?\" (red, green), or \"How is it?\" (fresh, warm). Unlike adverbs, adjectives describe nouns — NOT actions.",
+    "structure": {
+      "pattern": "a/an/the + [Adjective] + Noun   |   Subject (Noun) + be / seem / feel + [Adjective]",
+      "explanation": "English adjectives live in two reliable spots: directly before a noun, or right after a linking verb like \"is\", \"are\", \"was\", or \"were\". They never take a plural \"-s\" even when the noun is plural.",
+      "visual": {
         "type": "sentenceAnatomy",
-        "alt": "Sentence anatomy comparing two adjective positions: before a noun (a quiet harbour) and after a linking verb (The harbour is quiet).",
-        "caption": "Adjectives live in two reliable spots: before a noun, or after \"be\" (is/are/was/were).",
+        "alt": "Sentence anatomy showing a as Article, quiet as Adjective, and harbour as Noun.",
+        "caption": "Spot 1: before a noun (a quiet harbour). Spot 2: after \"be\" (The harbour is quiet).",
         "data": {
           "status": "complete",
           "parts": [
@@ -24,19 +26,21 @@
             { "text": "quiet", "role": "complement", "label": "Adjective", "tag": "describes" },
             { "text": "harbour", "role": "subject", "label": "Noun", "tag": "place" }
           ],
-          "note": "Spot 2 (after 'be'): The harbour is quiet. Both spots use the adjective \"quiet\" — never \"quietly\".",
+          "note": "Both spots use the plain adjective \"quiet\" — never \"quietly\" or \"quiets\".",
           "legend": [
             { "role": "complement", "label": "Adjective = describes a noun" },
             { "role": "subject", "label": "Noun = person, place, or thing" }
           ]
         }
-      },
+      }
+    },
+    "visuals": [
       {
         "type": "comparison",
         "alt": "Table contrasting adjective forms against their matching noun and adverb forms.",
-        "caption": "Watch out for the word-family trap: only the ADJECTIVE column describes a noun.",
+        "caption": "Word-family trap: only the ADJECTIVE column describes a noun.",
         "data": {
-          "columns": ["Adjective (use for nouns)", "Noun (names a thing/quality)", "Adverb (describes a verb)"],
+          "columns": ["Adjective (use for nouns)", "Noun (names a quality)", "Adverb (describes a verb)"],
           "rows": [
             ["quiet", "quietness", "quietly"],
             ["heavy", "heaviness", "heavily"],
@@ -47,48 +51,110 @@
         }
       }
     ],
-    "rules": [
+    "types": [
       {
-        "title": "Rule 1: Put adjectives before a noun OR after \"be\"",
-        "explanation": "Use an adjective right before the noun it describes (\"a narrow road\", \"fresh milk\"), or after a linking verb like am/is/are/was/were (\"The road is narrow.\").",
-        "pattern": "a/an/the + [Adjective] + Noun   |   Noun + is/are/was/were + [Adjective]"
+        "name": "1. Before a noun (attributive)",
+        "meaning": "Sits directly before the noun it describes, usually after \"a\", \"an\", \"the\", or a possessive word like \"my\".",
+        "pattern": "a/an/the + Adjective + Noun",
+        "examples": [
+          "She packed a heavy suitcase.",
+          "They live in a quiet village near the hills.",
+          "We bought extra chairs for the porch."
+        ]
       },
       {
-        "title": "Rule 2: Do not add -ly when describing a noun",
-        "explanation": "Words ending in -ly are usually adverbs (\"slowly\", \"loudly\", \"carefully\") that describe HOW an action happens. To describe a person, place, or thing, choose the plain adjective (\"slow\", \"loud\", \"careful\").",
-        "pattern": "a loud bell (adjective)   vs.   rings loudly (adverb)"
+        "name": "2. After a linking verb (predicative)",
+        "meaning": "Follows \"am, is, are, was, were\" (or verbs like seem, feel, look, taste) to describe the subject noun.",
+        "pattern": "Noun + is / are / was / were + Adjective",
+        "examples": [
+          "The morning air was cool and fresh.",
+          "The soup is hot today.",
+          "The wooden bench feels sturdy."
+        ]
       },
       {
-        "title": "Rule 3: Never pluralise adjectives",
-        "explanation": "In English, adjectives stay the same for singular and plural nouns — say \"clean shirts\" and \"big windows\", never \"cleans shirts\" or \"bigs windows\".",
-        "pattern": "one red cup  /  five red cups (NO -s on adjective!)"
-      },
-      {
-        "title": "Rule 4: Watch out for special words: friendly, good, interesting, fun",
-        "explanation": "\"friendly\" looks like an adverb because of -ly, but it IS an adjective (\"a friendly neighbour\"). Use \"good\" for nouns (\"a good helper\") and \"well\" for actions (\"cooks well\"). Use \"interesting\" for things that create interest (\"an interesting film\").",
-        "pattern": "a friendly host  |  a good friend  |  an interesting story  |  a fun game"
+        "name": "3. Tricky adjectives (friendly, good, interesting)",
+        "meaning": "\"friendly\" ends in -ly but IS an adjective. Use \"good\" to describe nouns and \"well\" for actions. Use \"-ing\" adjectives (\"interesting\") for things that create a feeling.",
+        "note": "Adjectives never change for plural nouns: say \"clean shirts\" and \"big windows\", never \"cleans shirts\".",
+        "pattern": "a friendly host | a good cook | an interesting podcast",
+        "examples": [
+          "Our new neighbours are friendly people.",
+          "My aunt is a very good cook.",
+          "We listened to an interesting podcast on the bus."
+        ]
       }
     ],
-    "examples": [
+    "workedExamples": [
       {
-        "sentence": "She packed a heavy suitcase.",
-        "explanation": "\"heavy\" sits before the noun \"suitcase\" to describe it (not \"heavily\" or \"heaviness\").",
+        "sentence": "She packed a ___ suitcase. (heavy / heavily / heaviness)",
+        "question": "How do I pick the adjective from a word family?",
+        "steps": [
+          "Look at what follows the blank: \"suitcase\" (a noun).",
+          "Eliminate the adverb (\"heavily\") and the noun (\"heaviness\").",
+          "Choose the plain adjective: \"heavy\"."
+        ],
+        "answer": "\"heavy\" -> \"She packed a heavy suitcase.\"",
         "difficulty": 1
       },
       {
-        "sentence": "The morning air was cool and fresh.",
-        "explanation": "After \"was\", both \"cool\" and \"fresh\" describe the noun \"air\".",
-        "difficulty": 1
-      },
-      {
-        "sentence": "We listened to an interesting podcast on the bus.",
-        "explanation": "\"interesting\" describes the thing (\"podcast\").",
+        "sentence": "My aunt is a very ___ cook. (good / well / goodness)",
+        "question": "Should I use \"good\" or \"well\"?",
+        "steps": [
+          "Check what the word modifies: \"cook\" (a noun naming a person).",
+          "\"well\" usually describes HOW someone acts (\"She cooks well.\").",
+          "Nouns take the adjective \"good\"."
+        ],
+        "answer": "\"good\" -> \"My aunt is a very good cook.\"",
         "difficulty": 2
       },
       {
-        "sentence": "Our new neighbours are remarkably friendly people.",
-        "explanation": "\"friendly\" ends in -ly but is still an adjective describing \"people\".",
+        "sentence": "Our new neighbours are remarkably ___ people. (friend / friendly / friendliness)",
+        "question": "Why is \"friendly\" right even though it ends in -ly?",
+        "steps": [
+          "Notice the word describes the noun \"people\" (not a verb).",
+          "\"friend\" and \"friendliness\" are nouns, not describing words.",
+          "\"friendly\" is one of a few adjectives that naturally end in -ly."
+        ],
+        "answer": "\"friendly\" -> \"Our new neighbours are remarkably friendly people.\"",
         "difficulty": 3
+      }
+    ],
+    "quickChecks": [
+      {
+        "afterSection": "structure",
+        "prompt": "Choose the right word: \"They live in a ___ village near the hills.\"",
+        "options": [
+          "quietly",
+          "quiet",
+          "quietness",
+          "quiets"
+        ],
+        "answer": 1,
+        "why": "Before the noun \"village\", use the adjective \"quiet\" — no -ly, no -ness, no -s."
+      },
+      {
+        "afterSection": "types",
+        "prompt": "Choose the right word: \"My aunt is a very ___ cook.\"",
+        "options": [
+          "well",
+          "goodness",
+          "good",
+          "goods"
+        ],
+        "answer": 2,
+        "why": "Before the noun \"cook\", use the adjective \"good\" (not \"well\")."
+      },
+      {
+        "afterSection": "workedExamples",
+        "prompt": "Choose the right word: \"The new postman is always ___.\"",
+        "options": [
+          "friend",
+          "friendliness",
+          "friendship",
+          "friendly"
+        ],
+        "answer": 3,
+        "why": "\"friendly\" is an adjective (even though it ends in -ly) that describes \"the new postman\"."
       }
     ],
     "mistakes": [
@@ -105,50 +171,42 @@
       {
         "wrong": "We bought extras chairs for the porch.",
         "right": "We bought extra chairs for the porch.",
-        "why": "Adjectives in English never take a plural \"-s\", even before plural nouns like \"chairs\"."
+        "why": "Adjectives never take a plural \"-s\", even before plural nouns like \"chairs\"."
       }
     ],
-    "quickChecks": [
-      {
-        "prompt": "Choose the right word: \"They live in a ___ village near the hills.\"",
-        "options": [
-          "quietly",
-          "quiet",
-          "quietness",
-          "quiets"
-        ],
-        "answer": 1,
-        "why": "Before the noun \"village\", use the adjective \"quiet\" — no -ly, no -ness, no -s."
-      },
-      {
-        "prompt": "Choose the right word: \"My aunt is a very ___ cook.\"",
-        "options": [
-          "well",
-          "goodness",
-          "good",
-          "goods"
-        ],
-        "answer": 2,
-        "why": "Before the noun \"cook\", use the adjective \"good\" (not \"well\")."
-      },
-      {
-        "prompt": "Choose the right word: \"The new postman is always ___.\"",
-        "options": [
-          "friend",
-          "friendliness",
-          "friendship",
-          "friendly"
-        ],
-        "answer": 3,
-        "why": "\"friendly\" is an adjective (even though it ends in -ly) that describes \"the new postman\"."
-      }
-    ],
-    "memoryTrick": "Noun Check: If it answers \"What kind of [noun]?\", use the clean adjective — NO -s, NO -ness, and usually NO -ly (except friendly!).",
+    "compare": {
+      "title": "Adjective vs. Adverb (Quick Decision Table)",
+      "withConcept": "Describing nouns vs. describing actions",
+      "explanation": "Ask ONE question: does the word describe a THING/PERSON (adjective) or HOW an action happens (adverb)?",
+      "columns": ["Question", "Use", "Example"],
+      "rows": [
+        ["What kind of noun is it?", "Adjective", "a quiet harbour / a good driver"],
+        ["How is the noun (after 'be')?", "Adjective", "The harbour is quiet. / The soup is hot."],
+        ["How does someone do an action?", "Adverb", "She speaks quietly. / He drives well."],
+        ["Plural noun before it?", "Adjective (NO -s)", "five clean cups (not cleans)"]
+      ]
+    },
+    "memoryTrick": "Noun Check: if it answers \"What kind of [noun]?\", use the clean adjective — NO -s, NO -ness, and usually NO -ly (except friendly!).",
     "summary": [
       "Adjectives describe nouns or pronouns (what kind, colour, size, feeling).",
-      "They sit directly before a noun or after a linking verb ('be').",
-      "Adjectives never take a plural '-s' and do not swap for '-ness' nouns or '-ly' adverbs.",
-      "Watch out for 'good' (noun) vs. 'well' (action) and 'friendly' (an adjective ending in -ly)."
+      "They sit directly before a noun or after a linking verb (\"be\", seem, feel).",
+      "Adjectives never take a plural \"-s\" in English.",
+      "Do not swap adjectives for \"-ness\" nouns or \"-ly\" adverbs.",
+      "Remember \"good\" (for nouns) vs. \"well\" (for actions) and \"friendly\" (adjective ending in -ly)."
+    ],
+    "faq": [
+      {
+        "question": "Are there other adjectives besides \"friendly\" that end in -ly?",
+        "answer": "Yes — common ones include \"lovely\", \"silly\", \"lonely\", and \"daily\". They all describe nouns."
+      },
+      {
+        "question": "Can a sentence have two adjectives before one noun?",
+        "answer": "Yes! For example, \"a warm, waterproof coat\" or \"a small red lantern\"."
+      },
+      {
+        "question": "When do I use \"well\" as an adjective?",
+        "answer": "Only when talking about health (\"I feel well today.\"). For skill or quality, use \"good\" (\"a good helper\")."
+      }
     ]
   }
 }

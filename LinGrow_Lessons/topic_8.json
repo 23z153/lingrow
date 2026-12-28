@@ -3,34 +3,19 @@
   "title": "Pronouns",
   "lesson": {
     "status": "draft",
-    "version": 1,
-    "readingMinutes": 5,
+    "version": 2,
+    "readingMinutes": 6,
     "hook": "Read this aloud: \"Mira bought Mira's raincoat because Mira wanted Mira to stay dry.\" Sounds clumsy, right? Pronouns rescue us from repeating the same noun over and over: \"Mira bought her raincoat because she wanted to stay dry.\"",
     "outcomes": [
       "Pick the right subject pronoun (I, you, he, she, it, we, they) to match a singular or plural noun.",
-      "Switch to object pronouns (me, you, him, her, it, us, them) when the pronoun receives the action.",
+      "Switch to object pronouns (me, you, him, her, it, us, them) after verbs or prepositions.",
       "Use possessive pronouns (mine, yours, hers, his, ours, theirs) and \"one\" accurately to avoid repetition."
     ],
-    "definition": "A pronoun is a short word that takes the place of a noun so we do not repeat it. The noun it replaces is called its antecedent (for example, in \"The train stopped. It was full.\", \"It\" replaces \"The train\"). Pronouns change shape depending on number (one vs. many), gender, and role (subject, object, or owner).",
-    "visuals": [
-      {
-        "type": "comparison",
-        "alt": "Complete reference table mapping nouns to subject pronouns, object pronouns, and possessive determiners/pronouns.",
-        "caption": "Match the row (who/what) and then match the column (its job in the sentence).",
-        "data": {
-          "columns": ["Who / What", "Subject (doer)", "Object (receiver)", "Possessive (stands alone)"],
-          "rows": [
-            ["Speaker", "I", "me", "mine"],
-            ["Listener", "you", "you", "yours"],
-            ["One man/boy", "he", "him", "his"],
-            ["One woman/girl", "she", "her", "hers"],
-            ["One thing / place / animal", "it", "it", "—"],
-            ["Speaker + others (e.g., Sam and I)", "we", "us", "ours"],
-            ["Two or more people or things", "they", "them", "theirs"]
-          ]
-        }
-      },
-      {
+    "definition": "A pronoun is a short word that takes the place of a noun so we do not repeat it. The noun it replaces is called its antecedent (for example, in \"The train stopped. It was full.\", \"It\" replaces \"The train\"). Pronouns change shape depending on number (one vs. many) and job (subject, object, or owner).",
+    "structure": {
+      "pattern": "Check 1: One or Many?  ->  Check 2: Doer (subject), Receiver (object), or Owner (possessive)?",
+      "explanation": "Find the noun you are replacing first. Match singular nouns to he/she/it and plural nouns to they/them. Then pick the column matching its job before the verb (subject), after a verb/preposition (object), or standing alone to show ownership.",
+      "visual": {
         "type": "decisionFlow",
         "alt": "Flowchart helping students pick the right pronoun by checking number first, then role in the sentence.",
         "caption": "Two quick questions pick the right pronoun every single time.",
@@ -53,44 +38,130 @@
           ]
         }
       }
-    ],
-    "rules": [
+    },
+    "visuals": [
       {
-        "title": "Rule 1: Match singular vs. plural carefully",
-        "explanation": "One thing or place takes \"it\" (singular). Two or more things — like \"my shoes\" or \"the mangoes\" — ALWAYS take \"they\" or \"them\" (plural).",
-        "pattern": "one thing -> it   |   many things -> they / them"
-      },
-      {
-        "title": "Rule 2: \"Someone + and I\" becomes \"we\" (subject) or \"us\" (object)",
-        "explanation": "When you include yourself in a group, replace the group with \"we\" before the verb and \"us\" after the verb or preposition.",
-        "pattern": "Tariq and I -> WE (subject) / US (object)"
-      },
-      {
-        "title": "Rule 3: Use possessive pronouns alone (no noun after them)",
-        "explanation": "Say \"Can I borrow your pen?\" (determiner + noun), OR \"Can I borrow yours?\" (possessive pronoun standing alone). Same for \"another one\" when replacing a singular countable noun.",
-        "pattern": "your + noun = yours   |   another + singular noun = another one"
+        "type": "comparison",
+        "alt": "Reference table mapping nouns to subject pronouns, object pronouns, and standalone possessive pronouns.",
+        "caption": "Match the row (who or what) and then the column (its job in the sentence).",
+        "data": {
+          "columns": ["Who / What", "Subject (doer)", "Object (receiver)", "Possessive (alone)"],
+          "rows": [
+            ["Speaker", "I", "me", "mine"],
+            ["Listener", "you", "you", "yours"],
+            ["One man/boy", "he", "him", "his"],
+            ["One woman/girl", "she", "her", "hers"],
+            ["One thing / place / animal", "it", "it", "—"],
+            ["Speaker + others (Sam and I)", "we", "us", "ours"],
+            ["Two or more people or things", "they", "them", "theirs"]
+          ]
+        }
       }
     ],
-    "examples": [
+    "types": [
       {
-        "sentence": "The kettle is boiling. Please turn it off.",
-        "explanation": "\"The kettle\" is one thing receiving the action \"turn off\", so we use \"it\".",
+        "name": "1. Subject pronouns",
+        "meaning": "Sit BEFORE the verb and do the action: I, you, he, she, it, we, they. Any group including \"and I\" becomes \"we\".",
+        "pattern": "I / You / He / She / It / We / They + Verb",
+        "examples": [
+          "My brother lives by the sea. He sails often.",
+          "The mangoes are ripe. They taste sweet.",
+          "Sam and I baked bread. We shared it warm."
+        ]
+      },
+      {
+        "name": "2. Object pronouns",
+        "meaning": "Sit AFTER an action verb or preposition (to, for, with, at) and receive the action: me, you, him, her, it, us, them.",
+        "pattern": "Verb / Preposition + me / you / him / her / it / us / them",
+        "examples": [
+          "The kettle is boiling. Please turn it off.",
+          "My gloves are wet. I will hang them near the stove.",
+          "Ben and I fixed the leak, so the landlord thanked us."
+        ]
+      },
+      {
+        "name": "3. Possessive pronouns & \"one\"",
+        "meaning": "Possessive pronouns (mine, yours, his, hers, ours, theirs) stand ALONE without a noun after them. After \"another\" or an adjective, use \"one\" to replace a singular countable noun.",
+        "note": "Compare \"your pen\" (determiner + noun) with \"yours\" (stands alone). Never say \"yours pen\" or \"another it\".",
+        "pattern": "your + noun = yours   |   another + singular noun = another one",
+        "examples": [
+          "Maya forgot her scarf. May she borrow yours?",
+          "These boots are mine, not theirs.",
+          "This spoon is bent. Please hand me another one."
+        ]
+      }
+    ],
+    "workedExamples": [
+      {
+        "sentence": "The parcel arrived damaged. We returned ___ to the seller.",
+        "question": "Which pronoun replaces \"The parcel\"?",
+        "steps": [
+          "Count the noun: \"The parcel\" is one thing (singular).",
+          "Check the job: after the action verb \"returned\" (object).",
+          "Look up singular thing + object -> \"it\"."
+        ],
+        "answer": "\"it\" -> \"We returned it to the seller.\"",
         "difficulty": 1
       },
       {
-        "sentence": "The parcel arrived damaged. We returned it to the seller.",
-        "explanation": "\"it\" replaces the singular thing \"The parcel\" right after the verb \"returned\".",
-        "difficulty": 1
-      },
-      {
-        "sentence": "My gloves are wet. I will hang them near the stove.",
-        "explanation": "\"My gloves\" is plural, and it receives the action \"hang\", so we choose \"them\" (not \"it\" or \"they\").",
+        "sentence": "My gloves are wet. I will hang ___ near the stove.",
+        "question": "Should I pick \"it\", \"they\", or \"them\"?",
+        "steps": [
+          "Count the noun: \"gloves\" is plural (two items).",
+          "Check the job: receives the action \"hang\" (object position).",
+          "Look up plural + object -> \"them\"."
+        ],
+        "answer": "\"them\" -> \"I will hang them near the stove.\"",
         "difficulty": 2
       },
       {
-        "sentence": "Ben and I fixed the leak, so the landlord thanked us.",
-        "explanation": "\"Ben and I\" includes \"I\", and it receives the action \"thanked\" — so the object pronoun is \"us\" (not \"we\" or \"them\").",
+        "sentence": "Ben and I fixed the leak, so the landlord thanked ___.",
+        "question": "Why is \"us\" right instead of \"we\" or \"them\"?",
+        "steps": [
+          "Check who is in the group: \"Ben and I\" includes the speaker (\"I\"), so it is first-person plural (we/us), NOT they/them.",
+          "Check the job: sits after the action verb \"thanked\" (object position).",
+          "Choose the object form: \"us\"."
+        ],
+        "answer": "\"us\" -> \"the landlord thanked us.\"",
         "difficulty": 3
+      }
+    ],
+    "quickChecks": [
+      {
+        "afterSection": "structure",
+        "prompt": "My brother lives by the sea. ___ sails every weekend.",
+        "options": [
+          "It",
+          "They",
+          "He",
+          "We"
+        ],
+        "answer": 2,
+        "why": "\"My brother\" is one male person doing the action (subject), so choose \"He\"."
+      },
+      {
+        "afterSection": "types",
+        "prompt": "The dishes are clean. Please put ___ in the cupboard.",
+        "options": [
+          "it",
+          "them",
+          "they",
+          "their"
+        ],
+        "answer": 1,
+        "why": "\"The dishes\" is plural and receives the action \"put\", so use the object pronoun \"them\"."
+      },
+      {
+        "afterSection": "workedExamples",
+        "prompt": "Maya forgot her scarf. May she borrow ___?",
+        "options": [
+          "your",
+          "you",
+          "yourself",
+          "yours"
+        ],
+        "answer": 3,
+        "why": "No noun follows the blank, so use the standalone possessive pronoun \"yours\"."
       }
     ],
     "mistakes": [
@@ -110,48 +181,41 @@
         "why": "After \"another\", use \"one\" to replace a singular countable noun — never \"it\"."
       }
     ],
-    "quickChecks": [
-      {
-        "prompt": "My brother lives by the sea. ___ sails every weekend.",
-        "options": [
-          "It",
-          "They",
-          "He",
-          "We"
-        ],
-        "answer": 2,
-        "why": "\"My brother\" is one male person doing the action (subject), so choose \"He\"."
-      },
-      {
-        "prompt": "The dishes are clean. Please put ___ in the cupboard.",
-        "options": [
-          "it",
-          "them",
-          "they",
-          "their"
-        ],
-        "answer": 1,
-        "why": "\"The dishes\" is plural and receives the action \"put\", so use the object pronoun \"them\"."
-      },
-      {
-        "prompt": "Maya forgot her scarf. May she borrow ___?",
-        "options": [
-          "your",
-          "you",
-          "yourself",
-          "yours"
-        ],
-        "answer": 3,
-        "why": "No noun follows the blank, so use the standalone possessive pronoun \"yours\"."
-      }
-    ],
+    "compare": {
+      "title": "Possessive Determiner (before noun) vs. Possessive Pronoun (alone)",
+      "withConcept": "my/your/their vs. mine/yours/theirs",
+      "explanation": "If a noun follows right after, use the middle column. If the word stands alone at the end of the clause, use the right column.",
+      "columns": ["Owner", "Before a noun (determiner)", "Stands alone (pronoun)"],
+      "rows": [
+        ["I", "my bag", "It is mine."],
+        ["you", "your coat", "It is yours."],
+        ["he", "his hat", "It is his."],
+        ["she", "her scarf", "It is hers."],
+        ["we", "our table", "It is ours."],
+        ["they", "their keys", "They are theirs."]
+      ]
+    },
     "memoryTrick": "Check TWO things: (1) One or Many? (2) Doer (I/he/she/we/they) or Receiver (me/him/her/us/them)?",
     "summary": [
-      "Pronouns replace nouns to avoid repetition.",
+      "Pronouns replace nouns to avoid clumsy repetition.",
       "Match singular nouns to he/she/it and plural nouns to they/them.",
       "Use subject pronouns before the verb and object pronouns after verbs or prepositions.",
       "Any group with \"and I\" becomes \"we\" (subject) or \"us\" (object).",
-      "Use possessive pronouns (mine, yours, hers, theirs) without a noun after them."
+      "Possessive pronouns (mine, yours, hers, theirs) stand alone without a noun after them."
+    ],
+    "faq": [
+      {
+        "question": "Why is it \"This is hers\" without an apostrophe?",
+        "answer": "Possessive pronouns (yours, his, hers, ours, theirs) never take an apostrophe. \"It's\" always means \"it is\"."
+      },
+      {
+        "question": "Should I use \"it\" or \"they\" for plural things like \"shoes\" or \"books\"?",
+        "answer": "Always use \"they\" (subject) or \"them\" (object) for plural things — \"it\" is strictly singular."
+      },
+      {
+        "question": "When do I use \"one\" instead of \"it\"?",
+        "answer": "Use \"it\" for the exact same item (\"I found my pen. Take it.\"). Use \"one\" for another item of the same kind (\"I lost my pen. I need a new one.\")."
+      }
     ]
   }
 }

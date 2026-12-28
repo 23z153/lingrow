@@ -183,6 +183,87 @@
       </div>`;
   }
 
+  function renderCategoryTree(data) {
+    const root = escText(data && data.root ? data.root : '');
+    const branches = Array.isArray(data && data.branches) ? data.branches : [];
+    const branchesHtml = branches.map((b) => {
+      const items = Array.isArray(b.items) ? b.items : [];
+      return `
+        <div class="gl-tree__branch">
+          <div class="gl-tree__node">${escText(b.label)}</div>
+          ${b.note ? `<div class="gl-tree__note">${escText(b.note)}</div>` : ''}
+          ${items.length ? `<ul class="gl-tree__leaves">${items.map((it) => `<li>${escText(it)}</li>`).join('')}</ul>` : ''}
+        </div>`;
+    }).join('');
+    return `
+      <div class="gl-vis-tree">
+        <div class="gl-tree__root">${root}</div>
+        <div class="gl-tree__stem" aria-hidden="true"></div>
+        <div class="gl-tree__branches">${branchesHtml}</div>
+      </div>`;
+  }
+
+  function renderLinkingArrows(data) {
+    const pairs = Array.isArray(data && data.pairs) ? data.pairs : [];
+    const rowsHtml = pairs.map((p) => `
+      <div class="gl-link__row">
+        <span class="gl-link__box gl-role--${safeRoleKey(p.leftRole || 'subject')}">
+          <span class="gl-link__tag">${escText(p.leftLabel || 'Subject')}</span>
+          <span class="gl-link__text">${escText(p.left)}</span>
+        </span>
+        <span class="gl-link__arrow" aria-hidden="true">
+          <span class="gl-link__verb">${escText(p.connector || '=')}</span>
+          <span class="gl-link__sym">&harr;</span>
+        </span>
+        <span class="gl-link__box gl-role--${safeRoleKey(p.rightRole || 'complement')}">
+          <span class="gl-link__tag">${escText(p.rightLabel || 'Complement')}</span>
+          <span class="gl-link__text">${escText(p.right)}</span>
+        </span>
+        ${p.note ? `<span class="gl-link__note">${escText(p.note)}</span>` : ''}
+      </div>`).join('');
+    return `<div class="gl-vis-linking">${rowsHtml}</div>`;
+  }
+
+  function renderComparisonLadder(data) {
+    const items = Array.isArray(data && data.items) ? data.items : [];
+    const rowsHtml = items.map((it) => `
+      <div class="gl-ladder__row">
+        <div class="gl-ladder__step gl-ladder__step--1">
+          <span class="gl-ladder__deg">Base (1)</span>
+          <span class="gl-ladder__word">${escText(it.base)}</span>
+        </div>
+        <span class="gl-ladder__sep" aria-hidden="true">&rarr;</span>
+        <div class="gl-ladder__step gl-ladder__step--2">
+          <span class="gl-ladder__deg">Comparative (2)</span>
+          <span class="gl-ladder__word">${escText(it.comparative)}</span>
+        </div>
+        <span class="gl-ladder__sep" aria-hidden="true">&rarr;</span>
+        <div class="gl-ladder__step gl-ladder__step--3">
+          <span class="gl-ladder__deg">Superlative (3+)</span>
+          <span class="gl-ladder__word">${escText(it.superlative)}</span>
+        </div>
+      </div>`).join('');
+    return `<div class="gl-vis-ladder">${rowsHtml}</div>`;
+  }
+
+  function renderReplacementMap(data) {
+    const pairs = Array.isArray(data && data.pairs) ? data.pairs : [];
+    const rowsHtml = pairs.map((p) => `
+      <div class="gl-rep__row">
+        <span class="gl-rep__from">
+          <span class="gl-rep__tag">Noun</span>
+          <span>${escText(p.from)}</span>
+        </span>
+        <span class="gl-rep__arrow" aria-hidden="true">&rarr;</span>
+        <span class="gl-rep__to">
+          <span class="gl-rep__tag">${escText(p.role || 'Pronoun')}</span>
+          <span>${escText(p.to)}</span>
+        </span>
+        ${p.example ? `<span class="gl-rep__ex">${escText(p.example)}</span>` : ''}
+      </div>`).join('');
+    return `<div class="gl-vis-replace">${rowsHtml}</div>`;
+  }
+
   function renderVisual(visual) {
     if (!visual || typeof visual !== 'object') return '';
     const alt = escText(visual.alt || 'Grammar diagram');
@@ -206,6 +287,18 @@
         break;
       case 'buildingBlocks':
         inner = renderBuildingBlocks(visual.data);
+        break;
+      case 'categoryTree':
+        inner = renderCategoryTree(visual.data);
+        break;
+      case 'linkingArrows':
+        inner = renderLinkingArrows(visual.data);
+        break;
+      case 'comparisonLadder':
+        inner = renderComparisonLadder(visual.data);
+        break;
+      case 'replacementMap':
+        inner = renderReplacementMap(visual.data);
         break;
       default:
         return '';

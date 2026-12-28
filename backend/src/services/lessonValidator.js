@@ -7,6 +7,19 @@ const VALID_VISUAL_TYPES = new Set([
   'comparison',
   'decisionFlow',
   'buildingBlocks',
+  'categoryTree',
+  'linkingArrows',
+  'comparisonLadder',
+  'replacementMap',
+]);
+
+const VALID_AFTER_SECTIONS = new Set([
+  '',
+  'structure',
+  'types',
+  'workedExamples',
+  'compare',
+  'examples',
 ]);
 
 const PLACEHOLDER_PATTERNS = [
@@ -43,8 +56,7 @@ function collectStrings(obj, prefix = '', out = []) {
   return out;
 }
 
-function validateVisualData(visual, idx, errors) {
-  const prefix = `visuals[${idx}]`;
+function validateVisualData(visual, prefix, errors) {
   if (!visual || typeof visual !== 'object') {
     errors.push(`${prefix} must be an object`);
     return;
@@ -98,6 +110,26 @@ function validateVisualData(visual, idx, errors) {
         errors.push(`${prefix}.data.blocks must have at least 2 blocks`);
       }
       break;
+    case 'categoryTree':
+      if (!String(d.root || '').trim() || !Array.isArray(d.branches) || d.branches.length < 2) {
+        errors.push(`${prefix}.data requires root and branches (>=2)`);
+      }
+      break;
+    case 'linkingArrows':
+      if (!Array.isArray(d.pairs) || d.pairs.length < 1) {
+        errors.push(`${prefix}.data.pairs must have at least 1 linking pair`);
+      }
+      break;
+    case 'comparisonLadder':
+      if (!Array.isArray(d.items) || d.items.length < 1) {
+        errors.push(`${prefix}.data.items must have at least 1 ladder item`);
+      }
+      break;
+    case 'replacementMap':
+      if (!Array.isArray(d.pairs) || d.pairs.length < 1) {
+        errors.push(`${prefix}.data.pairs must have at least 1 replacement pair`);
+      }
+      break;
     default:
       break;
   }
@@ -112,7 +144,6 @@ function findCopiedTestSentences(lesson, questions = []) {
 
   for (const q of questions || []) {
     const qNorm = normalizeText(q.question || q.questionText || '');
-    // Extract quoted sentences from prompts like: Identify the subject: "The professor teaches."
     const quoted = String(q.question || q.questionText || '').match(/["“]([^"”]{12,})["”]/g) || [];
     for (const seg of quoted) {
       const n = normalizeText(seg);
@@ -134,6 +165,10 @@ function findCopiedTestSentences(lesson, questions = []) {
 
   const candidateFields = [];
   (lesson.examples || []).forEach((ex, i) => candidateFields.push({ path: `examples[${i}].sentence`, text: ex.sentence }));
+  (lesson.workedExamples || []).forEach((we, i) => candidateFields.push({ path: `workedExamples[${i}].sentence`, text: we.sentence }));
+  (lesson.types || []).forEach((t, ti) => {
+    (t.examples || []).forEach((ex, ei) => candidateFields.push({ path: `types[${ti}].examples[${ei}]`, text: ex }));
+  });
   (lesson.mistakes || []).forEach((m, i) => {
     candidateFields.push({ path: `mistakes[${i}].wrong`, text: m.wrong });
     candidateFields.push({ path: `mistakes[${i}].right`, text: m.right });
@@ -157,7 +192,8 @@ function findCopiedTestSentences(lesson, questions = []) {
 
 /**
  * Validates a GrammarTopic.lesson object.
- * Returns { valid: boolean, errors: string[], warnings: string[] }.
+ * Backward compatible: v1 lessons validate cleanly without v2 fields.
+ * v2 lessons (`version >= 2` or providing v2 fields) validate the new sections too.
  */
 function validateLesson(lesson, { questions = [], strictPublish = false } = {}) {
   const errors = [];
@@ -167,6 +203,7 @@ function validateLesson(lesson, { questions = [], strictPublish = false } = {}) 
     return { valid: false, errors: ['lesson must be an object'], warnings };
   }
 
+  const isV2 = Number(lesson.version || 1) >= 2;
   const status = lesson.status || 'draft';
   if (!['draft', 'published'].includes(status)) {
     errors.push(`status must be "draft" or "published", got "${status}"`);
@@ -179,6 +216,8 @@ function validateLesson(lesson, { questions = [], strictPublish = false } = {}) 
   const readingMinutes = Number(lesson.readingMinutes);
   if (!Number.isFinite(readingMinutes) || readingMinutes < 1 || readingMinutes > 30) {
     errors.push('readingMinutes must be a number between 1 and 30');
+  } else if (isV2 && readingMinutes > 8) {
+    warnings.push(`readingMinutes (${readingMinutes}) exceeds target of 8 minutes`);
   }
 
   if (!String(lesson.hook || '').trim()) errors.push('hook is required');
@@ -191,9 +230,59 @@ function validateLesson(lesson, { questions = [], strictPublish = false } = {}) 
     errors.push('outcomes cannot contain empty strings');
   }
 
-  if (!Array.isArray(lesson.rules) || lesson.rules.length < 1) {
-    errors.push('rules must contain at least 1 rule');
-  } else {
+  // Visuals: count visuals from top-level `visuals`, `structure.visual`, and `types[].visual`
+  const allVisuals = [];
+  if (Array.isArray(lesson.visuals)) {
+    lesson.visuals.forEach((v, i) => {
+      validateVisualData(v, `visuals[${i}]`, errors);
+      allVisuals.push(v);
+    });
+  }
+  if (lesson.structure && typeof lesson.structure === 'object') {
+    if (!String(lesson.structure.pattern || '').trim() || !String(lesson.structure.explanation || '').trim()) {
+      errors.push('structure requires non-empty pattern and explanation');
+    }
+    if (lesson.structure.visual) {
+      validateVisualData(lesson.structure.visual, 'structure.visual', errors);
+      allVisuals.push(lesson.structure.visual);
+    }
+  } else if (isV2) {
+    errors.push('v2 lesson requires structure object');
+  }
+
+  if (Array.isArray(lesson.types)) {
+    if (isV2 && lesson.types.length < 2) errors.push('v2 lesson types must contain at least 2 items');
+    lesson.types.forEach((t, i) => {
+      if (!t || !String(t.name || '').trim() || !String(t.meaning || '').trim()) {
+        errors.push(`types[${i}] requires non-empty name and meaning`);
+      }
+      if (!Array.isArray(t.examples) || t.examples.length < 3) {
+        errors.push(`types[${i}].examples must contain at least 3 examples`);
+      } else if (t.examples.some((ex) => !String(ex || '').trim())) {
+        errors.push(`types[${i}].examples cannot contain empty strings`);
+      }
+      if (t.visual) {
+        validateVisualData(t.visual, `types[${i}].visual`, errors);
+        allVisuals.push(t.visual);
+      }
+    });
+  } else if (isV2) {
+    errors.push('v2 lesson requires types array');
+  }
+
+  if (isV2 && allVisuals.length < 2) {
+    errors.push('v2 lesson requires at least 2 visuals across visuals/structure/types');
+  } else if (!isV2 && (!Array.isArray(lesson.visuals) || lesson.visuals.length < 1)) {
+    errors.push('visuals must contain at least 1 visual diagram');
+  }
+
+  // Rules (required on v1; optional on v2 since structure + types teach the pattern)
+  if (!isV2) {
+    if (!Array.isArray(lesson.rules) || lesson.rules.length < 1) {
+      errors.push('rules must contain at least 1 rule');
+    }
+  }
+  if (Array.isArray(lesson.rules)) {
     lesson.rules.forEach((r, i) => {
       if (!r || !String(r.title || '').trim() || !String(r.explanation || '').trim()) {
         errors.push(`rules[${i}] requires non-empty title and explanation`);
@@ -201,15 +290,32 @@ function validateLesson(lesson, { questions = [], strictPublish = false } = {}) 
     });
   }
 
-  if (!Array.isArray(lesson.visuals) || lesson.visuals.length < 1) {
-    errors.push('visuals must contain at least 1 visual diagram');
-  } else {
-    lesson.visuals.forEach((v, i) => validateVisualData(v, i, errors));
+  // Worked examples (v2) vs plain examples (v1)
+  if (Array.isArray(lesson.workedExamples)) {
+    if (isV2 && lesson.workedExamples.length < 2) {
+      errors.push('v2 lesson workedExamples must contain at least 2 step-by-step examples');
+    }
+    lesson.workedExamples.forEach((we, i) => {
+      if (!we || !String(we.sentence || '').trim() || !String(we.answer || '').trim()) {
+        errors.push(`workedExamples[${i}] requires non-empty sentence and answer`);
+      }
+      if (!Array.isArray(we.steps) || we.steps.length < 2) {
+        errors.push(`workedExamples[${i}].steps must contain at least 2 reasoning steps`);
+      }
+      if (we.difficulty !== undefined && ![1, 2, 3].includes(Number(we.difficulty))) {
+        errors.push(`workedExamples[${i}].difficulty must be 1, 2, or 3`);
+      }
+    });
+  } else if (isV2) {
+    errors.push('v2 lesson requires workedExamples array');
   }
 
-  if (!Array.isArray(lesson.examples) || lesson.examples.length < 3) {
-    errors.push('examples must contain at least 3 worked examples');
-  } else {
+  if (!isV2) {
+    if (!Array.isArray(lesson.examples) || lesson.examples.length < 3) {
+      errors.push('examples must contain at least 3 worked examples');
+    }
+  }
+  if (Array.isArray(lesson.examples)) {
     let prevDiff = 0;
     lesson.examples.forEach((ex, i) => {
       if (!ex || !String(ex.sentence || '').trim() || !String(ex.explanation || '').trim()) {
@@ -225,6 +331,7 @@ function validateLesson(lesson, { questions = [], strictPublish = false } = {}) 
     });
   }
 
+  // Mistakes table
   if (!Array.isArray(lesson.mistakes) || lesson.mistakes.length < 2) {
     errors.push('mistakes must contain at least 2 wrong → right pairs');
   } else {
@@ -235,12 +342,43 @@ function validateLesson(lesson, { questions = [], strictPublish = false } = {}) 
     });
   }
 
+  // Compare section (required on v2)
+  if (lesson.compare && typeof lesson.compare === 'object') {
+    if (!String(lesson.compare.title || '').trim()) errors.push('compare.title is required');
+    if (!Array.isArray(lesson.compare.columns) || lesson.compare.columns.length < 2) {
+      errors.push('compare.columns must have at least 2 columns');
+    }
+    if (!Array.isArray(lesson.compare.rows) || lesson.compare.rows.length < 1) {
+      errors.push('compare.rows must have at least 1 row');
+    }
+  } else if (isV2) {
+    errors.push('v2 lesson requires compare object');
+  }
+
+  // FAQ section (required on v2: exactly 3 short questions)
+  if (Array.isArray(lesson.faq)) {
+    if (isV2 && lesson.faq.length !== 3) {
+      errors.push(`v2 lesson faq must contain exactly 3 items (got ${lesson.faq.length})`);
+    }
+    lesson.faq.forEach((item, i) => {
+      if (!item || !String(item.question || '').trim() || !String(item.answer || '').trim()) {
+        errors.push(`faq[${i}] requires non-empty question and answer`);
+      }
+    });
+  } else if (isV2) {
+    errors.push('v2 lesson requires faq array (3 short questions)');
+  }
+
+  // Quick checks (2–4 ungraded checks; optional afterSection placement)
   if (!Array.isArray(lesson.quickChecks) || lesson.quickChecks.length < 2 || lesson.quickChecks.length > 4) {
     errors.push('quickChecks must contain 2–4 ungraded checks');
   } else {
     lesson.quickChecks.forEach((qc, i) => {
       if (!qc || !String(qc.prompt || '').trim() || !String(qc.why || '').trim()) {
         errors.push(`quickChecks[${i}] requires non-empty prompt and why`);
+      }
+      if (qc.afterSection !== undefined && !VALID_AFTER_SECTIONS.has(String(qc.afterSection || ''))) {
+        errors.push(`quickChecks[${i}].afterSection "${qc.afterSection}" is invalid`);
       }
       if (!Array.isArray(qc.options) || qc.options.length < 2 || qc.options.length > 5) {
         errors.push(`quickChecks[${i}].options must have 2–5 choices`);
@@ -284,11 +422,6 @@ function validateLesson(lesson, { questions = [], strictPublish = false } = {}) 
   return { valid: errors.length === 0, errors, warnings };
 }
 
-/**
- * Finds questions inside a topic's question bank that contain duplicate options.
- * Supports both exact (case-sensitive) and case-insensitive checks.
- * Never mutates questions — report-only.
- */
 function findDuplicateOptionQuestions(questions = [], { caseSensitive = true } = {}) {
   const findings = [];
   for (const q of questions || []) {
@@ -312,6 +445,7 @@ function findDuplicateOptionQuestions(questions = [], { caseSensitive = true } =
 
 module.exports = {
   VALID_VISUAL_TYPES,
+  VALID_AFTER_SECTIONS,
   validateLesson,
   findCopiedTestSentences,
   findDuplicateOptionQuestions,

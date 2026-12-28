@@ -3,20 +3,22 @@
   "title": "What is a sentence?",
   "lesson": {
     "status": "draft",
-    "version": 1,
-    "readingMinutes": 4,
-    "hook": "Imagine a friend texts you: \"Because I missed the bus.\" You wait for the next message, because you still do not know what happened. Did they arrive late? Did they walk? That half-idea is not a complete sentence yet. Knowing what makes a sentence complete helps every text, email, and answer you write make sense right away.",
+    "version": 2,
+    "readingMinutes": 6,
+    "hook": "Imagine a friend texts you: \"Because I missed the train.\" You wait for the next message, because you still do not know what happened. Did they arrive late? Did they walk home? A clear sentence delivers one full idea so your reader never has to guess the rest.",
     "outcomes": [
-      "Tell the difference between a word, a phrase, a sentence, and a paragraph.",
-      "Spot incomplete sentences (fragments) and fix them by adding the missing part.",
-      "Write clear sentences with standard English word order, a capital letter, and end punctuation."
+      "Tell a complete sentence apart from a phrase or a fragment.",
+      "Recognise all four sentence types, including commands with an implied \"you\".",
+      "Check word order, starting capital letters, and end punctuation."
     ],
-    "definition": "A sentence is a group of words that expresses one complete thought. Every complete sentence needs two main parts: a subject (who or what the sentence is about) and a verb (the action or state of being). Together, they tell a reader a full idea so nothing feels missing. A group of words without both parts — or one that leaves you asking \"and then what?\" — is a fragment, not a complete sentence.",
-    "visuals": [
-      {
+    "definition": "A sentence is a group of words that expresses one complete thought. It needs a subject (who or what the sentence is about) and a verb (the action or state of being). In writing, it begins with a capital letter and ends with a full stop (.), a question mark (?), or an exclamation mark (!).",
+    "structure": {
+      "pattern": "Capital letter + Subject + Verb (+ Object / Place / Time) + (. ? !)",
+      "explanation": "Normal English statements move left to right: doer first, action second, and extra details after. If either the subject or the verb is missing — or a word like \"because\" or \"when\" leaves the idea unfinished — you have a fragment, not a sentence.",
+      "visual": {
         "type": "sentenceAnatomy",
-        "alt": "Sentence anatomy diagram showing My sister as the Subject, bakes as the Verb, warm bread as the Object, and every Sunday as the Time phrase, forming a complete sentence.",
-        "caption": "Every part has a clear job. Together, they express one complete thought.",
+        "alt": "Sentence anatomy showing My sister as Subject, bakes as Verb, warm bread as Object, and every Sunday as Time, forming a complete sentence.",
+        "caption": "Every part has a clear job; together they make one complete thought.",
         "data": {
           "status": "complete",
           "parts": [
@@ -25,119 +27,138 @@
             { "text": "warm bread", "role": "object", "label": "Object", "tag": "what" },
             { "text": "every Sunday.", "role": "time", "label": "Time", "tag": "when" }
           ],
-          "note": "Start with a capital letter (M) and finish with a full stop (.).",
+          "note": "Starts with capital M and closes with a full stop (.).",
           "legend": [
             { "role": "subject", "label": "Subject = who or what" },
             { "role": "verb", "label": "Verb = action or state" },
             { "role": "object", "label": "Object = receives action" },
-            { "role": "time", "label": "Time = when it happens" }
+            { "role": "time", "label": "Time = when" }
           ]
         }
-      },
-      {
-        "type": "buildingBlocks",
-        "alt": "Sentence building blocks showing the normal English word order: Subject, then Verb, then Object or extra detail, producing The cat chases a butterfly.",
-        "caption": "English follows a steady left-to-right order in normal statements.",
-        "data": {
-          "blocks": [
-            { "role": "subject", "label": "1. Subject", "example": "The cat" },
-            { "role": "verb", "label": "2. Verb", "example": "chases" },
-            { "role": "object", "label": "3. Object / Detail", "example": "a butterfly." }
-          ],
-          "result": "The cat chases a butterfly."
-        }
-      },
+      }
+    },
+    "visuals": [
       {
         "type": "comparison",
-        "alt": "Comparison table contrasting word, phrase, fragment, sentence, and paragraph with definitions and examples.",
-        "caption": "Use this quick ladder to check what kind of word group you are reading.",
+        "alt": "Complete sentence versus fragment table showing a missing subject, a missing verb, and an unfinished dependent clause next to complete fixes.",
+        "caption": "A fragment fails the \"complete thought\" test in one of three ways.",
         "data": {
-          "columns": ["Unit", "What it is", "Example"],
+          "columns": ["Word group", "Status", "Why"],
           "rows": [
-            ["Word", "One single unit of meaning", "bakery"],
-            ["Phrase", "A small group of words with no complete subject + verb", "near the corner park"],
-            ["Fragment", "An incomplete idea that feels cut off", "When the rain stopped."],
-            ["Sentence", "Subject + verb + one complete thought", "The bakery opens early."],
-            ["Paragraph", "Several sentences about one main topic", "The bakery opens early. Fresh smells fill the street. Neighbours stop by for tea."]
+            ["Walked down the quiet lane.", "✗ Fragment", "Missing a subject (who walked?)."],
+            ["The red kite in the sky.", "✗ Fragment", "Missing a verb (what did it do?)."],
+            ["Because the rain stopped.", "✗ Fragment", "Has subject + verb, but 'because' leaves the thought unfinished."],
+            ["The bakery opens early.", "✓ Complete sentence", "Has subject, verb, full thought, capital letter, and full stop."]
           ]
         }
       }
     ],
-    "rules": [
+    "types": [
       {
-        "title": "Rule 1: Include a subject and a verb",
-        "explanation": "A sentence must name who or what (the subject) and tell what happens or what something is (the verb). Missing either one creates a fragment.",
-        "pattern": "Subject + Verb (+ complete idea)"
+        "name": "1. Declarative (statement)",
+        "meaning": "Shares a fact, opinion, or piece of information.",
+        "pattern": "Subject + Verb ... .",
+        "examples": [
+          "Birds sing at dawn.",
+          "My uncle repairs old bicycles.",
+          "The night train leaves at midnight."
+        ]
       },
       {
-        "title": "Rule 2: Express a complete thought",
-        "explanation": "Words like \"because\", \"when\", \"although\", and \"if\" introduce a dependent clause (a part that needs another clause to finish its meaning). Even if it has a subject and a verb, it is a fragment on its own.",
-        "pattern": "Because/When + clause -> needs a main sentence attached"
+        "name": "2. Interrogative (question)",
+        "meaning": "Asks for information. Most questions place the helping verb or \"be\" before the subject.",
+        "pattern": "(Wh-word) + Helper / be + Subject ... ?",
+        "examples": [
+          "Is the corner shop open?",
+          "Do you drink green tea?",
+          "Where did Maya put the keys?"
+        ]
       },
       {
-        "title": "Rule 3: Put words in standard English order",
-        "explanation": "In a basic statement, put the subject first, the verb second, and the object or extra details (place, time) after the verb.",
-        "pattern": "Subject -> Verb -> Object -> Place / Time"
+        "name": "3. Imperative (command or request)",
+        "meaning": "Tells or asks someone to do something. It often looks like it has no subject — but the subject is the implied \"you\".",
+        "note": "In \"Sit down.\", the speaker is talking directly to you, so it means \"(You) sit down.\" Because \"you\" is understood, a command still meets the full Subject + Verb rule.",
+        "pattern": "(You) + Base Verb ... . / !",
+        "examples": [
+          "Sit down. (means: You sit down.)",
+          "Close the kitchen window.",
+          "Please pass the salt."
+        ]
       },
       {
-        "title": "Rule 4: Capitalise the start and punctuate the end",
-        "explanation": "Begin every written sentence with a capital letter. Close a statement with a full stop (.), a question with a question mark (?), or a strong feeling with an exclamation mark (!).",
-        "pattern": "Capital letter ... end mark (. ? !)"
+        "name": "4. Exclamatory (strong feeling)",
+        "meaning": "Expresses surprise, joy, or another strong emotion and ends with an exclamation mark.",
+        "pattern": "Subject + Verb ... !  |  What / How ... !",
+        "examples": [
+          "That mango is so sweet!",
+          "We finally caught the ferry!",
+          "What a calm evening this is!"
+        ]
       }
     ],
-    "examples": [
+    "workedExamples": [
       {
-        "sentence": "Birds sing.",
-        "explanation": "Shortest complete sentence: \"Birds\" is the subject, \"sing\" is the verb, and the idea is complete.",
+        "sentence": "Under the wooden bench.",
+        "question": "How do I find out if this is a complete sentence?",
+        "steps": [
+          "Look for a verb (action or state word). There is none.",
+          "Look for a subject doing an action. \"the wooden bench\" just follows \"Under\" to tell a place.",
+          "Check meaning: you do not know what is under the bench."
+        ],
+        "answer": "Fragment (actually a prepositional phrase) — no subject + verb pair.",
         "difficulty": 1
-      },
-      {
-        "sentence": "My uncle repairs old bicycles.",
-        "explanation": "Follows Subject (\"My uncle\") + Verb (\"repairs\") + Object (\"old bicycles\"), starts with a capital M, and ends with a full stop.",
-        "difficulty": 1
-      },
-      {
-        "sentence": "The night train leaves the station at midnight.",
-        "explanation": "Adds a place (\"the station\") and a time (\"at midnight\") after the verb while keeping normal left-to-right word order.",
-        "difficulty": 2
       },
       {
         "sentence": "Because the road was flooded, we took the upper bridge.",
-        "explanation": "\"Because the road was flooded\" cannot stand alone, so we attach the complete main clause \"we took the upper bridge\" to finish the thought.",
+        "question": "How do I check a sentence that starts with \"because\"?",
+        "steps": [
+          "Read the first part alone: \"Because the road was flooded\" — leaves you asking \"so what happened?\"",
+          "Read the second part: \"we took the upper bridge\" — subject \"we\", verb \"took\", complete thought.",
+          "Together, the comma joins the unfinished part to the complete main clause."
+        ],
+        "answer": "Complete sentence — the main clause finishes the thought.",
+        "difficulty": 2
+      },
+      {
+        "sentence": "Shut the door.",
+        "question": "Does this short command count as a sentence?",
+        "steps": [
+          "Find the verb: \"Shut\" (base action verb).",
+          "Ask who should shut the door: the listener — implied \"you\".",
+          "Rewrite with the hidden subject: \"(You) shut the door.\" Complete thought, capital letter, full stop."
+        ],
+        "answer": "Complete sentence (imperative) with implied subject \"you\".",
         "difficulty": 3
-      }
-    ],
-    "mistakes": [
-      {
-        "wrong": "Because the shop closed early.",
-        "right": "Because the shop closed early, we bought fruit at the market.",
-        "why": "Starting with \"Because\" turns the idea into a fragment. Finish the sentence by saying what happened as a result."
-      },
-      {
-        "wrong": "My cousin tea every morning drinks.",
-        "right": "My cousin drinks tea every morning.",
-        "why": "In English, the verb (\"drinks\") sits right after the subject (\"My cousin\"), not at the end of the sentence."
-      },
-      {
-        "wrong": "the bakery sells fresh rolls",
-        "right": "The bakery sells fresh rolls.",
-        "why": "A written sentence needs both a capital letter at the beginning (\"The\") and an end punctuation mark (\".\")."
       }
     ],
     "quickChecks": [
       {
-        "prompt": "Which of these is a complete sentence?",
+        "afterSection": "structure",
+        "prompt": "Which group of words is a complete sentence?",
         "options": [
-          "Under the wooden bench.",
-          "When the bus arrived.",
+          "Near the green gate.",
+          "When the kettle boiled.",
           "The soup smells delicious.",
-          "Walked down the quiet lane."
+          "Walked home before dark."
         ],
         "answer": 2,
-        "why": "\"The soup smells delicious.\" has a subject (\"The soup\"), a verb (\"smells\"), a complete thought, a capital letter, and a full stop."
+        "why": "\"The soup smells delicious.\" has a subject (\"The soup\"), a verb (\"smells\"), a full thought, a capital letter, and a full stop."
       },
       {
-        "prompt": "What is this group of words: \"the blue notebook on the chair\"?",
+        "afterSection": "types",
+        "prompt": "In the command \"Wait outside.\", what is the subject?",
+        "options": [
+          "outside",
+          "Wait",
+          "The implied \"you\"",
+          "There is no subject at all"
+        ],
+        "answer": 2,
+        "why": "Imperative sentences leave out the word \"you\", because the speaker is talking directly to the listener: \"(You) wait outside.\""
+      },
+      {
+        "afterSection": "workedExamples",
+        "prompt": "What is \"the blue notebook on the chair\"?",
         "options": [
           "A word",
           "A phrase",
@@ -145,27 +166,60 @@
           "A paragraph"
         ],
         "answer": 1,
-        "why": "It is more than one word, but there is no verb expressing an action or state, so it is a phrase."
-      },
-      {
-        "prompt": "Which sentence has standard English word order and correct punctuation?",
-        "options": [
-          "The chef slices fresh onions.",
-          "the chef slices fresh onions.",
-          "The chef fresh onions slices.",
-          "Slices the chef fresh onions"
-        ],
-        "answer": 0,
-        "why": "It follows Subject + Verb + Object order, starts with a capital \"T\", and ends with a full stop."
+        "why": "It contains several words, but there is no verb showing an action or state, so it is a phrase."
       }
     ],
-    "memoryTrick": "Think S–V–C + Cap & Dot: Subject + Verb + Complete idea, starting with a Capital letter and ending with a Dot (or ? / !).",
+    "mistakes": [
+      {
+        "wrong": "Because the shop closed early.",
+        "right": "Because the shop closed early, we bought fruit at the market.",
+        "why": "A dependent clause starting with \"because\" cannot stand alone; attach a complete main clause."
+      },
+      {
+        "wrong": "My cousin tea every morning drinks.",
+        "right": "My cousin drinks tea every morning.",
+        "why": "Keep standard English order: Subject + Verb + Object + Time."
+      },
+      {
+        "wrong": "the bakery sells fresh rolls",
+        "right": "The bakery sells fresh rolls.",
+        "why": "Written sentences need both a starting capital letter and end punctuation."
+      }
+    ],
+    "compare": {
+      "title": "Sentence vs. Phrase vs. Clause vs. Paragraph",
+      "withConcept": "Phrase, dependent clause, and paragraph",
+      "explanation": "Students often mix up a sentence with a phrase (no verb) or a dependent clause (has a verb but feels cut off). Check this ladder to keep them separate.",
+      "columns": ["Unit", "Has Subject + Verb?", "Stands alone?", "Example"],
+      "rows": [
+        ["Word", "No", "No (just one label)", "bakery"],
+        ["Phrase", "No", "No", "near the corner park"],
+        ["Dependent clause", "Yes", "No (needs main clause)", "When the rain stopped"],
+        ["Sentence", "Yes (or implied 'you')", "Yes", "The chef slices fresh onions."],
+        ["Paragraph", "Several sentences", "Group about one topic", "The chef slices onions. Garlic sizzles in oil. Dinner is ready soon."]
+      ]
+    },
+    "memoryTrick": "S–V–C + Cap & Dot: Subject (or implied \"you\") + Verb + Complete idea, starting with a Capital letter and ending with . , ? , or ! .",
     "summary": [
-      "A complete sentence has a subject, a verb, and one full thought.",
-      "A phrase has no subject + verb pair; a fragment feels cut off (often starting with \"when\" or \"because\").",
-      "A paragraph groups several related sentences together.",
-      "Basic English word order is Subject -> Verb -> Object -> Place/Time.",
-      "Always start with a capital letter and finish with . , ? , or ! ."
+      "A sentence needs a subject, a verb, and one full thought.",
+      "Commands like \"Sit down.\" are complete sentences because \"you\" is implied.",
+      "Fragments are missing a subject, missing a verb, or start with a joining word like \"because\" without a main clause.",
+      "The four sentence types are declarative (.), interrogative (?), imperative (./!), and exclamatory (!).",
+      "Statements follow Subject + Verb + Object + Place/Time, with a capital start and end punctuation."
+    ],
+    "faq": [
+      {
+        "question": "Can a one-word command like \"Stop!\" be a complete sentence?",
+        "answer": "Yes. \"Stop!\" means \"(You) stop!\", so it has both the implied subject \"you\" and the verb \"stop\"."
+      },
+      {
+        "question": "Why isn't \"When I arrived.\" a sentence if it has a subject and a verb?",
+        "answer": "\"When\" turns it into a dependent clause that leaves the reader waiting for the main event. Add a main clause — \"When I arrived, dinner was warm.\" — to finish the thought."
+      },
+      {
+        "question": "Can a short two-word line like \"Rain fell.\" be a complete sentence?",
+        "answer": "Yes, as long as it has a subject (\"Rain\"), a verb (\"fell\"), and makes sense on its own."
+      }
     ]
   }
 }

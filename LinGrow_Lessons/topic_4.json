@@ -3,20 +3,22 @@
   "title": "Object",
   "lesson": {
     "status": "draft",
-    "version": 1,
-    "readingMinutes": 5,
-    "hook": "Compare \"Maya cooked.\" with \"Maya cooked noodles for her brother.\" Now we know both what she cooked and who received it. Learning how objects work helps you build richer sentences and pick the right pronouns (\"me\", \"him\", \"them\" instead of \"I\", \"he\", \"they\").",
+    "version": 2,
+    "readingMinutes": 6,
+    "hook": "Compare \"Maya cooked.\" with \"Maya cooked noodles for her brother.\" Now you know both what she cooked and who received it. Learning how objects work helps you build richer sentences and pick the right pronouns (\"me\", \"him\", \"them\" instead of \"I\", \"he\", \"they\").",
     "outcomes": [
       "Identify a direct object by asking \"verb + what?\" or \"verb + whom?\".",
       "Tell an indirect object apart from a direct object in sentences with two objects.",
-      "Choose object pronouns (me, you, him, her, it, us, them) accurately."
+      "Choose object pronouns (me, you, him, her, it, us, them) accurately after action verbs."
     ],
     "definition": "An object is a noun or pronoun that receives the action of a verb. A direct object receives the action directly (answers \"what?\" or \"whom?\"). An indirect object tells who receives the direct object (answers \"to whom?\" or \"for whom?\") and sits right BEFORE the direct object when there is no preposition like \"to\" or \"for\".",
-    "visuals": [
-      {
+    "structure": {
+      "pattern": "Subject + Action Verb + [Indirect Object: to/for whom] + [Direct Object: what/whom]",
+      "explanation": "Find the action verb first. Ask \"verb + what?\" to locate the direct object. If a person or group appears right between the verb and the direct object (with no \"to\" or \"for\"), that noun is the indirect object.",
+      "visual": {
         "type": "sentenceAnatomy",
         "alt": "Sentence anatomy showing Maya as Subject, handed as Verb, her friend as Indirect Object, and an umbrella as Direct Object.",
-        "caption": "When both objects appear without \"to/for\", the person (indirect object) comes first and the thing (direct object) comes second.",
+        "caption": "Without \"to\" or \"for\", the person (indirect object) comes before the thing (direct object).",
         "data": {
           "status": "complete",
           "parts": [
@@ -25,7 +27,7 @@
             { "text": "her friend", "role": "complement", "label": "Indirect Object", "tag": "to whom" },
             { "text": "an umbrella.", "role": "object", "label": "Direct Object", "tag": "what" }
           ],
-          "note": "Test it: handed what? -> \"an umbrella\" (direct). To whom? -> \"her friend\" (indirect).",
+          "note": "Handed what? -> \"an umbrella\" (direct). To whom? -> \"her friend\" (indirect).",
           "legend": [
             { "role": "subject", "label": "Subject = does the action" },
             { "role": "verb", "label": "Verb = action" },
@@ -33,10 +35,12 @@
             { "role": "object", "label": "Direct Object = receives the action" }
           ]
         }
-      },
+      }
+    },
+    "visuals": [
       {
         "type": "decisionFlow",
-        "alt": "Decision flowchart for finding Direct Object and Indirect Object after a verb.",
+        "alt": "Decision flowchart for finding Direct Object and Indirect Object after an action verb.",
         "caption": "Use this two-step test on every sentence with an action verb.",
         "data": {
           "steps": [
@@ -51,91 +55,84 @@
               "question": "Ask: TO WHOM or FOR WHOM did the subject give/do it?",
               "branches": [
                 { "when": "Noun sits BEFORE direct object", "result": "That is the Indirect Object", "example": "baked [me] a cake -> me", "tone": "good" },
-                { "when": "Comes AFTER 'to' or 'for'", "result": "Object of preposition (still keeps the DO clear)", "example": "gave a book to [Sam] -> DO is 'a book'", "tone": "warn" }
+                { "when": "Comes AFTER 'to' or 'for'", "result": "Prepositional phrase (DO stays clear)", "example": "gave a book to [Sam] -> DO is 'a book'", "tone": "warn" }
               ]
             }
           ]
         }
-      },
-      {
-        "type": "comparison",
-        "alt": "Table contrasting subject pronouns (I, you, he, she, it, we, they) with object pronouns (me, you, him, her, it, us, them).",
-        "caption": "Always use object pronouns when the pronoun receives the action.",
-        "data": {
-          "columns": ["Subject pronoun (doer)", "Object pronoun (receiver)", "Example with object pronoun"],
-          "rows": [
-            ["I", "me", "He called me."],
-            ["we", "us", "The guide helped us."],
-            ["he", "him", "She thanked him."],
-            ["she", "her", "We met her."],
-            ["they", "them", "The chef served them."]
-          ]
-        }
       }
     ],
-    "rules": [
+    "types": [
       {
-        "title": "Rule 1: Direct object answers \"what?\" or \"whom?\"",
-        "explanation": "Find the action verb and ask \"verb + what?\" The noun or pronoun that answers directly is the direct object.",
-        "pattern": "Subject + Verb + [Direct Object]"
+        "name": "1. Direct object",
+        "meaning": "The noun or pronoun that receives the action directly. Find it by asking \"verb + what?\" or \"verb + whom?\".",
+        "pattern": "Subject + Verb + [Direct Object]",
+        "examples": [
+          "Tariq washes the bowls.",
+          "The gardener trimmed the tall hedge.",
+          "Our neighbours greeted the new chef."
+        ]
       },
       {
-        "title": "Rule 2: Indirect object comes before the direct object",
-        "explanation": "Verbs of giving, sending, showing, buying, and teaching often take two objects. The receiver (usually a person or group) comes first as the indirect object, followed by the thing as the direct object.",
-        "pattern": "Subject + Verb + [Indirect Object] + [Direct Object]"
+        "name": "2. Indirect object",
+        "meaning": "The person or group who receives the direct object. Verbs like give, hand, send, show, buy, and teach often take an indirect object right before the direct object.",
+        "note": "If \"to\" or \"for\" appears (\"sent a postcard to her cousin\"), \"her cousin\" becomes the object of the preposition instead of an indirect object.",
+        "pattern": "Subject + Verb + [Indirect Object] + [Direct Object]",
+        "examples": [
+          "Neha sent her cousin a postcard.",
+          "The captain gave the crew a break.",
+          "Dad bought me warm boots."
+        ]
       },
       {
-        "title": "Rule 3: Do not confuse place phrases with objects",
-        "explanation": "A phrase like \"in the kitchen\" or \"to the market\" tells WHERE, not WHAT receives the action.",
-        "pattern": "Verb + [Direct Object] + [in/at/to + place]"
-      },
-      {
-        "title": "Rule 4: Use object pronouns after action verbs",
-        "explanation": "After an action verb, switch subject pronouns to object forms: me, you, him, her, it, us, them.",
-        "pattern": "Subject + Verb + me / us / him / her / them"
+        "name": "3. Object pronoun",
+        "meaning": "A short pronoun used instead of a noun when it receives the action after a verb (or after a preposition). Always switch from subject form to object form: me, you, him, her, it, us, them.",
+        "pattern": "Subject + Verb + me / you / him / her / it / us / them",
+        "examples": [
+          "The shopkeeper thanked us.",
+          "The rain soaked them on the walk.",
+          "I spotted him near the harbour."
+        ]
       }
     ],
-    "examples": [
+    "workedExamples": [
       {
         "sentence": "Tariq washes the bowls.",
-        "explanation": "Washes what? \"the bowls\" — that is the direct object.",
-        "difficulty": 1
-      },
-      {
-        "sentence": "The shopkeeper thanked us.",
-        "explanation": "\"us\" is the object pronoun receiving the action \"thanked\".",
+        "question": "How do I find the direct object?",
+        "steps": [
+          "Spot the action verb: \"washes\".",
+          "Ask \"washes what?\": \"the bowls\".",
+          "Confirm it sits after the verb and receives the action."
+        ],
+        "answer": "Direct object: \"the bowls\".",
         "difficulty": 1
       },
       {
         "sentence": "Neha sent her cousin a postcard.",
-        "explanation": "Sent what? \"a postcard\" (direct object). To whom? \"her cousin\" (indirect object).",
+        "question": "How do I tell the indirect object apart from the direct object?",
+        "steps": [
+          "Ask \"sent what?\": \"a postcard\" — that is the direct object.",
+          "Ask \"to whom?\": \"her cousin\" — sits right before \"a postcard\".",
+          "Check order: person first (indirect), thing second (direct)."
+        ],
+        "answer": "Indirect object: \"her cousin\" | Direct object: \"a postcard\".",
         "difficulty": 2
       },
       {
         "sentence": "The bakery delivers loaves to nearby cafés.",
-        "explanation": "Delivers what? \"loaves\" (direct object). \"to nearby cafés\" starts with \"to\", so it is a prepositional phrase — \"loaves\" is still the direct object.",
+        "question": "Is \"nearby cafés\" an indirect object here?",
+        "steps": [
+          "Ask \"delivers what?\": \"loaves\" (direct object).",
+          "Look at \"to nearby cafés\": it begins with the preposition \"to\".",
+          "Because \"to\" introduces it, \"nearby cafés\" is the object of the preposition, not an indirect object."
+        ],
+        "answer": "Direct object: \"loaves\" (\"to nearby cafés\" is a prepositional phrase).",
         "difficulty": 3
-      }
-    ],
-    "mistakes": [
-      {
-        "wrong": "Mixing up direct and indirect object in \"Dad bought me new shoes.\"",
-        "right": "Indirect object = \"me\"; Direct object = \"new shoes\".",
-        "why": "Dad bought shoes (not me!). \"new shoes\" receives the action directly, and \"me\" receives the shoes."
-      },
-      {
-        "wrong": "Picking the subject or verb as the object.",
-        "right": "Look AFTER the verb for what receives the action.",
-        "why": "The doer before the verb is the subject; the action word is the verb."
-      },
-      {
-        "wrong": "The neighbour invited he to dinner.",
-        "right": "The neighbour invited him to dinner.",
-        "why": "\"he\" is a subject pronoun. Because this person receives the invitation, use the object pronoun \"him\"."
       }
     ],
     "quickChecks": [
       {
+        "afterSection": "structure",
         "prompt": "Identify the DIRECT object: \"Lena passed her sister the salt.\"",
         "options": [
           "Lena",
@@ -144,9 +141,10 @@
           "the salt"
         ],
         "answer": 3,
-        "why": "Passed what? \"the salt\" receives the passing directly. \"her sister\" is the indirect object."
+        "why": "Passed what? \"the salt\" receives the action directly. \"her sister\" is the indirect object."
       },
       {
+        "afterSection": "types",
         "prompt": "Identify the INDIRECT object: \"The captain gave the crew a break.\"",
         "options": [
           "The captain",
@@ -155,9 +153,10 @@
           "a break"
         ],
         "answer": 2,
-        "why": "Who received the break? \"the crew\" — placed right before the direct object \"a break\"."
+        "why": "Who received the break? \"the crew\" — placed directly before the direct object \"a break\"."
       },
       {
+        "afterSection": "workedExamples",
         "prompt": "Which word is the object pronoun in: \"The rain soaked them on the walk.\"?",
         "options": [
           "them",
@@ -169,12 +168,57 @@
         "why": "\"them\" is the object pronoun receiving the action \"soaked\"."
       }
     ],
-    "memoryTrick": "Think Person-Before-Thing: \"She gave [WHO = indirect] [WHAT = direct].\" And remember: pronouns after verbs become me / us / him / her / them.",
+    "mistakes": [
+      {
+        "wrong": "Mixing up direct and indirect objects in \"Dad bought me new shoes.\"",
+        "right": "Indirect object = \"me\"; Direct object = \"new shoes\".",
+        "why": "Dad bought shoes (not me!). \"new shoes\" receives the action directly, and \"me\" receives the shoes."
+      },
+      {
+        "wrong": "The neighbour invited he to dinner.",
+        "right": "The neighbour invited him to dinner.",
+        "why": "\"he\" is a subject pronoun. When the person receives the action, use the object pronoun \"him\"."
+      },
+      {
+        "wrong": "Treating a place phrase like \"in the kitchen\" as a direct object.",
+        "right": "Only count what receives the action (e.g., \"chopped onions\" -> \"onions\").",
+        "why": "Place phrases tell WHERE an action happens, not WHAT receives it."
+      }
+    ],
+    "compare": {
+      "title": "Subject Pronouns vs. Object Pronouns",
+      "withConcept": "Subject role vs. receiver role",
+      "explanation": "Switch to the right column whenever the pronoun comes after an action verb or preposition.",
+      "columns": ["Subject pronoun (doer)", "Object pronoun (receiver)", "Example with object pronoun"],
+      "rows": [
+        ["I", "me", "He called me."],
+        ["we", "us", "The guide helped us."],
+        ["he", "him", "She thanked him."],
+        ["she", "her", "We met her."],
+        ["they", "them", "The chef served them."]
+      ]
+    },
+    "memoryTrick": "Think Person-Before-Thing: \"She gave [WHO = indirect] [WHAT = direct].\" After verbs, pronouns turn into me / us / him / her / them.",
     "summary": [
-      "Direct object answers \"verb + what / whom?\".",
-      "Indirect object answers \"to / for whom?\" and sits before the direct object.",
-      "Object pronouns are me, you, him, her, it, us, them.",
-      "Place phrases like \"in the park\" tell where — they are not direct objects."
+      "A direct object answers \"verb + what / whom?\".",
+      "An indirect object answers \"to / for whom?\" and sits before the direct object.",
+      "Phrases beginning with \"to\", \"for\", or \"in\" are prepositional phrases, not direct/indirect objects.",
+      "Use object pronouns (me, you, him, her, it, us, them) after action verbs.",
+      "Not every verb needs an object (e.g., \"Birds sleep.\")."
+    ],
+    "faq": [
+      {
+        "question": "Can a sentence have an indirect object without a direct object?",
+        "answer": "Almost never. An indirect object receives a direct object, so if there is only one object (\"We invited Ana.\"), it is a direct object."
+      },
+      {
+        "question": "Do verbs like \"sleep\" or \"arrive\" have objects?",
+        "answer": "No. They are intransitive verbs — you cannot \"sleep something\" or \"arrive something\"."
+      },
+      {
+        "question": "Why is it \"gave him a map\" and not \"gave he a map\"?",
+        "answer": "Both indirect and direct objects take object pronouns, so always use \"him\", \"her\", \"me\", \"us\", or \"them\"."
+      }
     ]
   }
 }

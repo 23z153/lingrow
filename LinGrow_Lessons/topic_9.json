@@ -3,15 +3,31 @@
   "title": "Verbs",
   "lesson": {
     "status": "draft",
-    "version": 1,
-    "readingMinutes": 5,
-    "hook": "Try saying \"I happy today\" or \"She walk to work.\" People might guess your meaning, but something sounds clearly missing or off. Verbs are the engine of every sentence — they tell what happens, when it happens, and match the subject.",
+    "version": 2,
+    "readingMinutes": 6,
+    "hook": "Try saying \"I happy today\" or \"She walk to work.\" People might guess your meaning, but something clearly sounds missing or off. Verbs are the engine of every sentence — they tell what happens, when it happens, and match the subject.",
     "outcomes": [
-      "Choose the right form of \"be\" (am, is, are, was, were) to match the subject and time.",
+      "Choose the right form of \"be\" (am, is, are, was, were) to match both the subject and time.",
       "Use \"do / does\", \"have / has\", and \"will\" accurately in statements, negatives, and questions.",
       "Add \"-s / -es\" for he/she/it in the present simple and match past verbs with past time clues."
     ],
-    "definition": "A verb is a word that shows an action (walk, cook, write) or a state of being (be, seem, have). Verbs also carry helping verbs (auxiliaries) like be (am/is/are/was/were), do (do/does/did), have (have/has), and modals (will/can). Every verb must agree with its subject (singular or plural) and match the time of the sentence.",
+    "definition": "A verb is a word that shows an action (walk, cook, write) or a state of being (be, seem, have). Verbs also work with helping verbs (auxiliaries) like be (am/is/are/was/were), do (do/does/did), have (have/has), and modals (will/can). Every verb must agree with its subject (singular or plural) and match the time of the sentence.",
+    "structure": {
+      "pattern": "Subject + [Verb matching person & time]   |   Helper + Main Verb Form",
+      "explanation": "Pick the verb form in two quick moves: match the subject (solo he/she/it vs. plural we/they), then check the time clue (past, happening now, habit, or future).",
+      "visual": {
+        "type": "timeline",
+        "alt": "Timeline showing simple past (was / baked), now (am/is/are + -ing), and future (will + base verb).",
+        "caption": "Time clue words tell you which tense form the verb needs.",
+        "data": {
+          "events": [
+            { "label": "Past (was / gave)", "position": 20, "kind": "point", "example": "Yesterday she baked a pie." },
+            { "label": "Now (am/is/are + -ing)", "position": 50, "kind": "point", "example": "Right now I am cooking." },
+            { "label": "Future (will + base)", "position": 80, "kind": "point", "example": "Tomorrow we will travel." }
+          ]
+        }
+      }
+    },
     "visuals": [
       {
         "type": "comparison",
@@ -25,57 +41,112 @@
             ["You / We / They / plural", "are / were", "do", "have", "walk"]
           ]
         }
-      },
-      {
-        "type": "timeline",
-        "alt": "Timeline showing simple past (yesterday, in 1990), now (present continuous and present simple), and future (tomorrow with will).",
-        "caption": "Time clue words tell you which tense form the verb needs.",
-        "data": {
-          "events": [
-            { "label": "Past (was / gave)", "position": 20, "kind": "point", "example": "Yesterday she baked a pie." },
-            { "label": "Now (am/is/are + -ing)", "position": 50, "kind": "point", "example": "Right now I am cooking." },
-            { "label": "Future (will + base)", "position": 80, "kind": "point", "example": "Tomorrow we will travel." }
-          ]
-        }
       }
     ],
-    "rules": [
+    "types": [
       {
-        "title": "Rule 1: Match \"be\" to subject AND time",
-        "explanation": "Use \"am\" with I, \"is\" with he/she/it/one noun, and \"are\" with you/we/they/plural nouns. In the past, use \"was\" (I, he, she, it, singular) and \"were\" (you, we, they, plural).",
-        "pattern": "I am/was  |  He/She/It is/was  |  You/We/They are/were"
+        "name": "1. The verb \"be\" (am, is, are, was, were)",
+        "meaning": "Links a subject to a state, location, or description — and teams up with -ing verbs for actions happening in progress.",
+        "pattern": "I am/was | He/She/It is/was | You/We/They are/were (+ V-ing)",
+        "examples": [
+          "The kettle is whistling right now.",
+          "The children are playing in the park.",
+          "My uncle was repairing the roof yesterday."
+        ]
       },
       {
-        "title": "Rule 2: Add -s / -es for he, she, it in the present simple",
-        "explanation": "For regular habits and facts, singular third-person subjects add -s or -es (\"walks\", \"goes\", \"needs\", \"makes\"). Plural subjects keep the base verb.",
-        "pattern": "He/She/It + verb-s/es   |   I/You/We/They + base verb"
+        "name": "2. Present simple action verbs (-s / -es)",
+        "meaning": "Used for daily habits, routines, and general facts. Singular third-person subjects (he, she, it, one noun) add -s or -es.",
+        "pattern": "He/She/It + verb-s/es   |   I/You/We/They + base verb",
+        "examples": [
+          "My cousin goes to the market every Friday.",
+          "The baker opens the shop at dawn.",
+          "We walk to the harbour every morning."
+        ]
       },
       {
-        "title": "Rule 3: Pair helping verbs with the right main verb form",
-        "explanation": "Use \"do/does\" + base verb for negatives and present questions. Use \"have/has\" + past participle (\"seen\", \"written\", \"finished\"). Use \"am/is/are/was/were\" + -ing verb for actions in progress. Use \"will\" + base verb for simple future.",
-        "pattern": "do/does + base   |   have/has + V3   |   be + V-ing   |   will + base"
+        "name": "3. Helping verbs: do / does, have / has, will",
+        "meaning": "Each helping verb pairs with ONE exact main verb form: do/does/will + base verb; have/has + past participle (V3).",
+        "note": "Never mix them! Say \"Has he finished?\" (not \"Is he finished?\" for completed actions) and \"Does she live here?\" (not \"Does she lives?\").",
+        "pattern": "do/does/will + base   |   have/has + V3   |   be + V-ing",
+        "examples": [
+          "He does not drink black tea.",
+          "Have the neighbours painted their gate yet?",
+          "I have seen that lantern before."
+        ]
       }
     ],
-    "examples": [
+    "workedExamples": [
       {
-        "sentence": "The kettle is whistling right now.",
-        "explanation": "Singular subject \"The kettle\" + \"is\" + \"-ing\" verb matches an action happening now.",
+        "sentence": "The kettle ___ whistling right now.",
+        "question": "Which form of \"be\" fits here?",
+        "steps": [
+          "Check the time clue: \"right now\" -> present.",
+          "Check the subject: \"The kettle\" is singular (one thing -> it).",
+          "Choose \"is\" to pair with \"whistling\"."
+        ],
+        "answer": "\"is\" -> \"The kettle is whistling right now.\"",
         "difficulty": 1
       },
       {
-        "sentence": "He does not drink black tea.",
-        "explanation": "With \"He\", use \"does\" (not \"do\") before \"not\" and keep \"drink\" in its base form.",
-        "difficulty": 1
-      },
-      {
-        "sentence": "Have the neighbours painted their gate yet?",
-        "explanation": "Plural subject \"the neighbours\" takes \"Have\" with the past participle \"painted\".",
+        "sentence": "___ your aunt live near the coast?",
+        "question": "Should this question start with \"Do\", \"Does\", or \"Is\"?",
+        "steps": [
+          "Check the main verb: \"live\" is in its base form (not -ing, not V3), so use do/does (not is).",
+          "Check the subject: \"your aunt\" is singular (she).",
+          "Pick \"Does\" to match singular third person."
+        ],
+        "answer": "\"Does\" -> \"Does your aunt live near the coast?\"",
         "difficulty": 2
       },
       {
-        "sentence": "My uncle was repairing the roof when the rain started.",
-        "explanation": "Past time clause (\"when the rain started\") pairs with singular past continuous \"was repairing\".",
+        "sentence": "My uncle ___ repairing the roof when the rain started.",
+        "question": "How do I choose the tense when a past event interrupts another action?",
+        "steps": [
+          "Look at the time clause: \"when the rain started\" (past tense).",
+          "The ongoing action \"repairing\" needs past continuous (was/were + -ing).",
+          "Match singular subject \"My uncle\" -> \"was\"."
+        ],
+        "answer": "\"was\" -> \"My uncle was repairing the roof when the rain started.\"",
         "difficulty": 3
+      }
+    ],
+    "quickChecks": [
+      {
+        "afterSection": "structure",
+        "prompt": "Choose the right verb: \"The children ___ playing in the park right now.\"",
+        "options": [
+          "is",
+          "are",
+          "was",
+          "does"
+        ],
+        "answer": 1,
+        "why": "\"The children\" is plural and \"right now\" is present, so use \"are\" before \"playing\"."
+      },
+      {
+        "afterSection": "types",
+        "prompt": "Choose the right verb: \"___ your aunt live near the coast?\"",
+        "options": [
+          "Do",
+          "Is",
+          "Are",
+          "Does"
+        ],
+        "answer": 3,
+        "why": "\"your aunt\" is singular third person and \"live\" is a base main verb, so start with \"Does\"."
+      },
+      {
+        "afterSection": "workedExamples",
+        "prompt": "Choose the right verb: \"I ___ seen that lantern before.\"",
+        "options": [
+          "has",
+          "have",
+          "am",
+          "do"
+        ],
+        "answer": 1,
+        "why": "\"I\" always takes \"have\" (never \"has\") before a past participle like \"seen\"."
       }
     ],
     "mistakes": [
@@ -95,47 +166,39 @@
         "why": "For a completed action with a past participle (\"finished\"), use \"Has\" (for he/she/it), not \"Are\"."
       }
     ],
-    "quickChecks": [
-      {
-        "prompt": "Choose the right verb: \"The children ___ playing in the park right now.\"",
-        "options": [
-          "is",
-          "are",
-          "was",
-          "does"
-        ],
-        "answer": 1,
-        "why": "\"The children\" is plural and \"right now\" is present, so use \"are\" before \"playing\"."
-      },
-      {
-        "prompt": "Choose the right verb: \"___ your aunt live near the coast?\"",
-        "options": [
-          "Do",
-          "Is",
-          "Are",
-          "Does"
-        ],
-        "answer": 3,
-        "why": "\"your aunt\" is singular third person and \"live\" is a base main verb, so start with \"Does\"."
-      },
-      {
-        "prompt": "Choose the right verb: \"I ___ seen that lantern before.\"",
-        "options": [
-          "has",
-          "have",
-          "am",
-          "do"
-        ],
-        "answer": 1,
-        "why": "\"I\" always takes \"have\" (never \"has\") before a past participle like \"seen\"."
-      }
-    ],
+    "compare": {
+      "title": "Helping Verb Pairing Guide",
+      "withConcept": "Which main verb form follows each helper",
+      "explanation": "Never mix verb endings across rows — each helper demands one exact partner form.",
+      "columns": ["Helper", "Required main verb form", "Correct example"],
+      "rows": [
+        ["am / is / are / was / were", "Verb-ing (active in progress)", "She is baking bread."],
+        ["do / does / did", "Base verb (no -s, no -ed)", "Does he cook? / He did not go."],
+        ["have / has", "Past participle (V3)", "Have they eaten? / I have seen it."],
+        ["will / can", "Base verb", "Tomorrow we will travel."]
+      ]
+    },
     "memoryTrick": "Solo S rule: He/She/It loves the letter S — is, was, does, has, goes, makes! Plural nouns drop the S (are, were, do, have, go, make).",
     "summary": [
-      "Every sentence needs a verb matching both its subject and its time.",
-      "He/She/It/singular nouns take is, was, does, has, and verb-s/es.",
-      "You/We/They/plural nouns take are, were, do, have, and base verbs.",
-      "Pair helpers cleanly: do/does/will + base | have/has + V3 | be + V-ing."
+      "Every verb must match both its subject (singular/plural) and its time clue.",
+      "He/She/It and singular nouns take is, was, does, has, and verb-s/es.",
+      "You/We/They and plural nouns take are, were, do, have, and base verbs.",
+      "Pair helpers strictly: do/does/will + base | have/has + V3 | be + V-ing.",
+      "\"I\" takes \"am\" / \"was\" / \"do\" / \"have\" — never \"has\" or \"is\"."
+    ],
+    "faq": [
+      {
+        "question": "Why does \"I\" take \"have\" and \"do\" instead of \"has\" and \"does\"?",
+        "answer": "Only third-person singular subjects (he, she, it, one noun) add -s forms. \"I\" and \"you\" always use the base forms \"have\" and \"do\"."
+      },
+      {
+        "question": "When do I use \"was\" vs. \"were\"?",
+        "answer": "Use \"was\" with I, he, she, it, and singular nouns. Use \"were\" with you, we, they, and plural nouns."
+      },
+      {
+        "question": "After \"does not\", should I keep -s on the main verb?",
+        "answer": "No! Say \"He does not drink tea\" (never \"drinks\"), because \"does\" already carries the -s."
+      }
     ]
   }
 }
