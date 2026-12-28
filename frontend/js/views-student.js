@@ -1434,7 +1434,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
       area.innerHTML = `
         <div class="card card-2" style="max-width:680px;margin:0 auto">
           <!-- Card Progress Header -->
-          <div class="row gap-sm" style="align-items:center;margin-bottom:12px">
+          <div class="row gap-sm" style="align-items:center;flex-wrap:wrap;margin-bottom:12px">
             <span class="pill voice" style="font-size:11.5px">Word ${currentIndex + 1} of ${dailyWords.length}</span>
             <span class="pill sprout" style="font-size:11.5px">${readWordIds.size}/${dailyWords.length} Read</span>
             <div class="spacer"></div>
@@ -1450,17 +1450,16 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
           </div>
 
           <!-- Card Controls -->
-          <div class="row gap-sm" style="align-items:center;flex-wrap:wrap">
+          <div class="vocab-deck-controls">
             <button class="btn btn-ghost btn-sm" id="deck-prev-btn" ${currentIndex === 0 ? 'disabled' : ''}>⬅️ Previous</button>
             <button class="btn btn-ghost btn-sm" id="deck-flip-btn">🔄 ${isFlipped ? 'Show Word' : 'Flip for Meaning'}</button>
             <button class="btn btn-ghost btn-sm" id="deck-listen-btn">${ICONS.play} Listen</button>
-            <div class="spacer"></div>
             ${allRead ? `
-              <button class="btn btn-primary btn-sm" id="deck-go-assessment-btn" style="font-weight:700">
-                ⚡ Proceed to Assessment (+10 XP)
+              <button class="btn btn-primary btn-sm vocab-deck-controls__primary" id="deck-go-assessment-btn" style="font-weight:700">
+                ⚡ Start Quiz
               </button>
             ` : `
-              <button class="btn btn-primary btn-sm" id="deck-next-btn">Next Word ➡️</button>
+              <button class="btn btn-primary btn-sm vocab-deck-controls__primary" id="deck-next-btn">Next Word ➡️</button>
             `}
           </div>
         </div>
@@ -1531,7 +1530,7 @@ VIEW_RENDERERS['vocabulary'] = async (mount) => {
               ${w.mastered ? '<div class="pill emerald" style="align-self:center;margin-top:10px;font-size:11px">🍃 Mastered Word</div>' : ''}
             </div>
             <div class="flashcard-face flashcard-back col gap-sm" aria-hidden="${!flipped}" style="padding:22px">
-              <div class="row gap-xs" style="align-items:center">
+              <div class="row gap-xs" style="align-items:center;flex-wrap:wrap">
                 <span class="pill voice" style="font-size:11px">${esc(w.partOfSpeech || 'word')}</span>
                 <span class="pill sprout" style="font-size:11px">${esc(w.level || 'Intermediate')}</span>
                 <div class="spacer"></div>
@@ -7096,9 +7095,9 @@ VIEW_RENDERERS['progress'] = async (mount) => {
 
   mount.innerHTML = `
     <!-- DRAGON PROGRESSION HERO -->
-    <div class="dragon-hero-card" style="padding:28px;margin-bottom:24px">
-      <div class="row" style="justify-content:space-between;align-items:center;flex-wrap:wrap;gap:24px">
-        <div class="col" style="flex:1;min-width:260px">
+    <div class="dragon-hero-card progress-hero">
+      <div class="progress-hero__row">
+        <div class="col progress-hero__copy">
           <div class="dragon-realm-badge"><span>🐉</span> DRAGON EVOLUTION SYSTEM</div>
           <h2 style="font-size:26px;font-weight:800;color:#FFFFFF;margin:0 0 8px">
             Your Dragon: ${esc(evo.name)} <span style="font-size:16px;color:#FBBF24">(${esc(evo.title)})</span>
@@ -7116,7 +7115,7 @@ VIEW_RENDERERS['progress'] = async (mount) => {
             </div>
           </div>
         </div>
-        <div style="display:flex;align-items:center;justify-content:center;min-width:240px;max-width:320px;width:100%">
+        <div class="progress-hero__art">
           ${window.DragonMascot && window.DragonMascot.renderArt ? window.DragonMascot.renderArt(evo.stage, { mode: 'hero', maxWidth: '300px' }) : (window.DragonMascot ? window.DragonMascot.renderSVG(evo.stage, 'excited', 170) : '')}
         </div>
       </div>
@@ -7126,7 +7125,7 @@ VIEW_RENDERERS['progress'] = async (mount) => {
     <div class="section-title" style="margin-bottom:14px">
       <span>🧬</span> The 6 Stages of Dragon Evolution
     </div>
-    <div class="dragon-missions-grid" style="grid-template-columns:repeat(auto-fit, minmax(190px, 1fr));margin-bottom:28px">
+    <div class="dragon-missions-grid progress-stages-grid">
       ${evolutions.map((e) => {
         const isCurrent = e.stage === evo.stage;
         const isUnlocked = (progress.xp || 0) >= e.minXp;
@@ -7147,16 +7146,16 @@ VIEW_RENDERERS['progress'] = async (mount) => {
       }).join('')}
     </div>
 
-    <div class="grid grid-2">
+    <div class="progress-lower-grid">
       <!-- DRAGON RIDER BADGES -->
       <div class="card">
         <div class="section-title"><span>🛡️</span> Dragon Rider Badges (${progress.badges.filter(b=>b.unlocked).length}/${progress.badges.length})</div>
-        <div class="grid grid-2" style="gap:10px">
+        <div class="progress-badges-grid">
           ${progress.badges.map(b=>`
-            <div class="badge-card ${b.unlocked?'':'locked'}" style="padding:12px">
+            <div class="badge-card ${b.unlocked?'':'locked'}">
               <div class="badge-ic" style="font-size:22px">🏆</div>
               <div style="font-weight:700;font-size:13px">${esc(b.name)}</div>
-              <div style="font-size:11.5px;color:var(--color-text-muted);margin-top:3px">${esc(b.description)}</div>
+              <div style="font-size:11.5px;color:var(--color-text-muted);margin-top:3px;line-height:1.4">${esc(b.description)}</div>
             </div>`).join('')}
         </div>
       </div>

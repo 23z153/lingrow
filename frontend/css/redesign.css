@@ -219,6 +219,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   align-items: center;
   gap: 9px;
   min-width: 0;
+  flex-shrink: 0;
   border: 0;
   background: transparent;
   padding: 4px 8px 4px 4px;
@@ -252,14 +253,15 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   letter-spacing: -0.01em;
   white-space: nowrap;
 }
-.app-topstrip__spacer { flex: 1; }
-.app-topstrip__chips { display: flex; align-items: center; gap: 8px; }
+.app-topstrip__spacer { flex: 1; min-width: 4px; }
+.app-topstrip__chips { display: flex; align-items: center; gap: 8px; min-width: 0; }
 
 .strip-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 6px 11px;
+  height: 34px;
+  padding: 0 11px;
   border-radius: 999px;
   border: 1px solid var(--color-border);
   background: var(--color-surface-2);
@@ -267,6 +269,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   font-size: var(--text-14);
   font-weight: 700;
   white-space: nowrap;
+  flex-shrink: 0;
   cursor: pointer;
   transition: transform var(--dur-tap) var(--ease-grove), border-color var(--dur-tap) var(--ease-grove);
 }
@@ -281,7 +284,8 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 .strip-chip__flame { display: inline-block; transform-origin: bottom center; }
 
 .strip-icon-btn {
-  width: 36px; height: 36px;
+  width: 34px; height: 34px;
+  flex-shrink: 0;
   border-radius: 999px;
   border: 1px solid var(--color-border);
   background: var(--color-surface);
@@ -296,6 +300,7 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 
 .strip-avatar {
   width: 34px; height: 34px;
+  flex-shrink: 0;
   border-radius: 999px;
   border: 1px solid var(--color-border);
   background: var(--color-primary-soft);
@@ -388,13 +393,14 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 
 /* Mobile: nav becomes the bottom bar */
 @media (max-width: 860px) {
-  .app-topstrip { padding: 8px 12px; gap: 6px; }
+  .app-topstrip { padding: 8px 12px; gap: 6px; box-sizing: border-box; width: 100%; }
   .app-topstrip__name { display: none; }
-  .app-topstrip__brand { gap: 6px; }
-  .strip-chip { padding: 5px 9px; font-size: 12.5px; }
-  .strip-icon-btn { width: 34px; height: 34px; }
+  .app-topstrip__brand { gap: 6px; padding: 2px; margin-left: 0; }
+  .strip-chip { height: 32px; padding: 0 9px; font-size: 12px; gap: 4px; }
+  .strip-icon-btn { width: 32px; height: 32px; }
+  .strip-avatar { width: 32px; height: 32px; font-size: 11px; }
   #app .view {
-    padding: 14px 14px calc(var(--bottomnav-h) + 18px + env(safe-area-inset-bottom));
+    padding: 14px 14px calc(var(--bottomnav-h) + 78px + env(safe-area-inset-bottom));
   }
 
   .app-nav {
@@ -420,20 +426,52 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
   .app-nav__icon { font-size: 18px; }
 }
 
-/* Very narrow phones: keep every strip control visible. */
+/* Very narrow phones: keep every strip control aligned and unclipped. */
 @media (max-width: 480px) {
+  .app-topstrip { gap: 5px; padding: 7px 10px; }
+  .app-topstrip__chips { gap: 5px; }
+  .app-topstrip__mark { width: 30px; height: 30px; font-size: 15px; }
+  .strip-chip { height: 30px; padding: 0 7px; font-size: 11.5px; gap: 3px; }
+  .strip-chip__icon { font-size: 12px; }
+  .strip-icon-btn { width: 30px; height: 30px; font-size: 14px; }
+  .strip-avatar { width: 30px; height: 30px; font-size: 10.5px; }
+}
+@media (max-width: 390px) {
   .app-topstrip { gap: 4px; padding: 6px 8px; }
   .app-topstrip__chips { gap: 4px; }
-  .strip-chip { padding: 3px 6px; font-size: 11.5px; gap: 4px; }
-  .strip-chip__icon { font-size: 12px; }
-  .strip-icon-btn { width: 30px; height: 30px; }
-  .strip-avatar { width: 30px; height: 30px; font-size: 11px; }
-}
-@media (max-width: 400px) {
-  .app-topstrip { gap: 2px; }
-  .strip-chip { padding: 3px 5px; }
+  .strip-chip { height: 28px; padding: 0 6px; font-size: 11px; }
+  .strip-chip--level { max-width: 82px; overflow: hidden; text-overflow: ellipsis; }
   .strip-icon-btn { width: 28px; height: 28px; }
-  .strip-avatar { width: 26px; height: 26px; font-size: 10px; flex-shrink: 0; }
+  .strip-avatar { width: 28px; height: 28px; font-size: 10px; }
+}
+
+/* App-wide clean segmented & toolbar control helpers */
+.ui-seg-group {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 10px;
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.ui-seg-group > button {
+  min-height: 34px;
+  padding: 0 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-text);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ui-seg-group > button + button {
+  border-left: 1px solid var(--color-border);
+}
+.ui-seg-group > button:hover {
+  background: var(--color-surface-2);
 }
 
 /* ------------------------------- loaders ---------------------------------- */
@@ -694,8 +732,10 @@ select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
 /* Floating AI tutor clears the mobile bottom nav */
 @media (max-width: 860px) {
   .global-chatbot-fab {
-    bottom: calc(var(--bottomnav-h) + 18px + env(safe-area-inset-bottom, 0px));
-    right: 18px;
+    bottom: calc(var(--bottomnav-h) + 12px + env(safe-area-inset-bottom, 0px));
+    right: 12px;
+    width: 44px;
+    height: 44px;
   }
 }
 

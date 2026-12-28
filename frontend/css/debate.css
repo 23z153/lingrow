@@ -762,7 +762,27 @@
 
 @media (max-width: 640px) {
   .debate-topbar {
+    align-items: stretch;
+    gap: 12px;
+  }
+  .debate-brand {
+    width: 100%;
+    flex-direction: column;
     align-items: flex-start;
+    gap: 10px;
+  }
+  .debate-segmented {
+    width: 100%;
+    display: flex;
+  }
+  .debate-seg-btn {
+    flex: 1;
+    text-align: center;
+    padding: 8px 10px;
+  }
+  .debate-topbar-right {
+    width: 100%;
+    justify-content: space-between;
   }
 
   .debate-motion {

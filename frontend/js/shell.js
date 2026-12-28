@@ -292,7 +292,7 @@ function moduleCardHtml(id, userLevel) {
         <span class="region-module__plain">${shellSafe([fantasy, meta.detail].filter(Boolean).join(' · '))}</span>
       </span>
       <span class="region-module__state" aria-hidden="true">
-        ${shellIcon('chevron-right', 16)} Open
+        ${shellIcon('chevron-right', 16)}
       </span>
     </button>`;
 }

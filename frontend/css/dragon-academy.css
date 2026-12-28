@@ -2330,6 +2330,7 @@ a:focus-visible {
 }
 
 .flashcard-3d-inner {
+  display: grid;
   position: relative;
   width: 100%;
   min-height: 220px;
@@ -2342,8 +2343,12 @@ a:focus-visible {
 }
 
 .flashcard-face {
-  position: absolute;
-  inset: 0;
+  grid-area: 1 / 1;
+  position: relative;
+  width: 100%;
+  min-height: 220px;
+  box-sizing: border-box;
+  overflow-wrap: break-word;
   backface-visibility: hidden;
   -webkit-backface-visibility: hidden;
   border-radius: 16px;

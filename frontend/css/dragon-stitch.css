@@ -1311,8 +1311,18 @@
   .da-hero { border-radius: var(--da-radius-lg); }
   .da-hero__bg,
   .da-hero__overlay { display: none; }
-  .da-hero__content { max-width: none; padding: 20px; gap: 16px; }
-  .da-hero__thumb { display: block; }
+  .da-hero__content { max-width: none; padding: 16px; gap: 14px; }
+  .da-hero__top { flex-direction: column-reverse; align-items: stretch; gap: 14px; }
+  .da-hero__thumb {
+    display: block;
+    width: 100%;
+    height: auto;
+    aspect-ratio: 16 / 9;
+    max-height: 220px;
+    object-fit: cover;
+    object-position: 65% 25%;
+    border-radius: var(--da-radius-md);
+  }
   .da-hero__progress { max-width: none; }
   .da-hero__actions .da-btn { width: 100%; min-height: 48px; font-size: 14px; }
 
@@ -4329,11 +4339,12 @@ button.da-grammar__outline-item:hover { border-color: var(--da-electric-cobalt);
 .da-reading .reading-option-btn:focus-visible,
 .da-reading .reading-q-dot:focus-visible,
 .da-reading button:focus-visible,
-.da-reading select:focus-visible {
-  outline: 3px solid rgba(36,86,230,0.32); outline-offset: 2px;
+.da-reading select:not(.reading-speed-select):focus-visible {
+  outline: 2px solid rgba(36,86,230,0.45); outline-offset: 2px;
 }
 [data-theme="dark"] .da-reading button:focus-visible,
-[data-theme="dark"] .da-reading select:focus-visible { outline-color: rgba(124,166,255,0.4); }
+[data-theme="dark"] .da-reading select:not(.reading-speed-select):focus-visible { outline-color: rgba(124,166,255,0.5); }
+.da-reading .reading-speed-select:focus-visible { outline: none; box-shadow: none; }
 .da-reading button:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (max-width: 980px) {
   .da-reading .reading-reader-stage { grid-template-columns: 1fr; }
@@ -4437,8 +4448,9 @@ button.da-grammar__outline-item:hover { border-color: var(--da-electric-cobalt);
 .da-vocabulary .pill.sprout { background: rgba(16,185,129,0.14); color: #0B7A5C; }
 [data-theme="dark"] .da-vocabulary .pill.sprout { color: #7CE8C3; }
 @media (max-width: 720px) {
-  .da-vocabulary .flashcard { min-height: 200px; }
-  .da-vocabulary .vocab-stepper-wrap { flex-wrap: wrap; justify-content: center; }
+  .da-vocabulary .flashcard { min-height: 200px; height: auto; overflow: visible; }
+  .da-vocabulary .vocab-stepper-wrap { flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .da-vocabulary .vocab-step-line { display: none; }
 }
 @media (max-width: 420px) {
   .da-vocabulary .flashcard-face { padding: 18px 14px; }
@@ -4560,9 +4572,9 @@ button.da-grammar__outline-item:hover { border-color: var(--da-electric-cobalt);
 .da-idioms .grove-input:focus-visible,
 .da-idioms .grove-textarea:focus-visible,
 .da-idioms button:focus-visible {
-  outline: 3px solid rgba(36,86,230,0.32); outline-offset: 2px;
+  outline: 2px solid rgba(36,86,230,0.45); outline-offset: 2px;
 }
-[data-theme="dark"] .da-idioms button:focus-visible { outline-color: rgba(124,166,255,0.45); }
+[data-theme="dark"] .da-idioms button:focus-visible { outline-color: rgba(124,166,255,0.5); }
 .da-idioms button:disabled { opacity: 0.55; cursor: not-allowed; }
 @media (max-width: 880px) {
   .da-idioms .grove-grid { grid-template-columns: 1fr 1fr; }
@@ -6163,8 +6175,8 @@ button.da-grammar__outline-item:hover { border-color: var(--da-electric-cobalt);
 @media (max-width: 560px) {
   .da-readaloud-grid { grid-template-columns: 1fr; gap: 12px; }
   .da-readaloud-toolbar { align-items: stretch; }
-  .da-readaloud-toolbar-actions { width: 100%; }
-  .da-readaloud-toolbar-actions .da-readaloud-btn { flex: 1 1 100%; }
+  .da-readaloud-toolbar-actions { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .da-readaloud-toolbar-actions .da-readaloud-btn { width: 100%; min-width: 0; }
   .da-readaloud-card { min-height: 0; }
   .da-readaloud-card__time { margin-left: 0; }
   .da-readaloud-controls { flex-direction: column; }

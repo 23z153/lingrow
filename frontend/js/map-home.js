@@ -357,7 +357,6 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
           <div id="home-stats"></div>
           <div id="home-week"></div>
           <div id="home-ach"></div>
-          <div id="home-words"></div>
         </aside>
       </div>`;
 
@@ -449,8 +448,7 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
       const counts = region ? LinGrowShell.regionOpenCount(region, userLevel) : { open: 0, total: 0 };
       const pct = 100;
       const regionName = region ? region.name : 'Dragon Academy';
-      const modWord = counts.open === 1 ? 'module' : 'modules';
-      const descParts = [meta.detail, `${counts.open} ${modWord} available in ${regionName}`].filter(Boolean);
+      const descParts = [meta.detail].filter(Boolean);
       return `
         <section class="da-hero" aria-labelledby="home-hero-title">
           <img class="da-hero__bg" src="${HERO_IMAGE}" alt="" aria-hidden="true">
@@ -460,7 +458,6 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
               <div class="da-hero__text">
                 <div class="da-hero__badges">
                   <span class="da-badge da-badge--cobalt">${icon('mic', 14)}${safe(regionName)} · ${safe(meta.plain)}</span>
-                  <span class="da-badge da-badge--dark-muted">${icon('clock', 14)}${counts.open} ${modWord} available</span>
                 </div>
                 <h2 class="da-hero__title" id="home-hero-title">${safe(meta.plain)}</h2>
                 <p class="da-hero__desc">${safe(descParts.join(' · '))}</p>
@@ -1028,29 +1025,6 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
         </section>`;
     }
 
-    function wordsHtml() {
-      const words = state.overview?.recentlyMasteredVocabulary || [];
-      if (!words.length) {
-        return `
-          <section class="da-card da-rail-card" aria-labelledby="home-words-title">
-            <div class="da-rail-card__head">
-              <h2 class="da-rail-card__title" id="home-words-title">Recently mastered</h2>
-            </div>
-            <div class="da-empty da-empty--panel">Mastered words will appear here as you practice.</div>
-          </section>`;
-      }
-      return `
-        <section class="da-card da-rail-card" aria-labelledby="home-words-title">
-          <div class="da-rail-card__head">
-            <h2 class="da-rail-card__title" id="home-words-title">Recently mastered</h2>
-            <span class="da-mono-meta">${words.length}</span>
-          </div>
-          <div class="da-word-chips">
-            ${words.slice(0, 10).map((w) => `<span class="da-word-chip" title="${safe(w.source || '')}">${safe(w.word)}</span>`).join('')}
-          </div>
-        </section>`;
-    }
-
     function renderRail() {
       const goal = q('#home-goal');
       if (goal) goal.innerHTML = goalCardHtml();
@@ -1079,13 +1053,6 @@ window.VIEW_RENDERERS = window.VIEW_RENDERERS || {};
         if (state.errors.progress) ach.innerHTML = errorHtml('We could not load your achievements.', true);
         else if (!state.loaded.progress) ach.innerHTML = skeletonHtml(2, false, 'Loading achievements...');
         else ach.innerHTML = achievementsHtml();
-      }
-
-      const words = q('#home-words');
-      if (words) {
-        if (state.errors.overview) words.innerHTML = errorHtml('We could not load your vocabulary.', true);
-        else if (!state.loaded.overview) words.innerHTML = skeletonHtml(1, false, 'Loading mastered words...');
-        else words.innerHTML = wordsHtml();
       }
     }
 

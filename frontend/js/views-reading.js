@@ -137,9 +137,10 @@
 
       const taxonomyMap = Object.fromEntries((data.taxonomy || []).map((t) => [t.key, t]));
       const items = data.items || [];
-      const userChips = (data.userInterests || []).map((key) => {
+      const interestOptions = (data.userInterests || []).map((key) => {
         const meta = taxonomyMap[key] || { key, label: key, icon: '📘' };
-        return `<button type="button" class="reading-chip ${readingState.filterInterest === key ? 'active' : ''}" data-filter-interest="${esc(key)}">${esc(meta.icon)} ${esc(meta.label)}</button>`;
+        const selected = readingState.filterInterest === key ? 'selected' : '';
+        return `<option value="${esc(key)}" ${selected}>${esc(meta.icon)} ${esc(meta.label)}</option>`;
       }).join('');
 
       const feedControlsHtml = `
@@ -153,9 +154,14 @@
         <div class="reading-shell da-reading">
           ${renderTabs(mount, feedControlsHtml)}
 
-          <div class="reading-interest-chips" aria-label="Filter by Interest Realm">
-            <button type="button" class="reading-chip ${!readingState.filterInterest ? 'active' : ''}" data-filter-interest="">All Feed (70/30)</button>
-            ${userChips}
+          <div class="reading-interest-filter" aria-label="Filter by Interest Realm">
+            <label class="reading-filter-label" for="reading-interest-select">Topic</label>
+            <div class="reading-select-wrap">
+              <select id="reading-interest-select" class="reading-interest-select" aria-label="Filter passages by interest realm">
+                <option value="" ${!readingState.filterInterest ? 'selected' : ''}>All Feed (70/30)</option>
+                ${interestOptions}
+              </select>
+            </div>
           </div>
 
           ${items.length === 0 ? `
@@ -201,12 +207,10 @@
       `;
 
       bindTabs(mount);
-      mount.querySelectorAll('[data-filter-interest]').forEach((btn) => {
-        btn.onclick = () => {
-          readingState.filterInterest = btn.dataset.filterInterest || '';
-          readingState.feedMode = 'default';
-          renderFeed(mount);
-        };
+      mount.querySelector('#reading-interest-select')?.addEventListener('change', (e) => {
+        readingState.filterInterest = e.target.value || '';
+        readingState.feedMode = 'default';
+        renderFeed(mount);
       });
       mount.querySelector('#reading-refresh-feed-btn')?.addEventListener('click', () => {
         readingState.feedMode = 'default';
@@ -336,25 +340,29 @@
     mount.innerHTML = `
       <div class="reading-shell da-reading">
         <div class="reading-toolbar">
-          <div class="reading-toolbar-group">
-            <button type="button" class="btn btn-ghost btn-sm" id="reading-back-feed-btn">&larr; Feed</button>
-            <span class="reading-pill tier">T${p.tier} (${esc(p.cefr)})</span>
-            <span class="reading-pill interest" id="reading-timer-display">${formatDuration(readingState.elapsedSeconds)}</span>
+          <div class="reading-toolbar-row reading-toolbar-row--top">
+            <button type="button" class="btn btn-ghost btn-sm reading-back-btn" id="reading-back-feed-btn">&larr; Feed</button>
+            <div class="reading-toolbar-meta">
+              <span class="reading-pill tier">T${p.tier} (${esc(p.cefr)})</span>
+              <span class="reading-pill interest reading-timer-pill" id="reading-timer-display">${formatDuration(readingState.elapsedSeconds)}</span>
+            </div>
+            <button type="button" class="btn btn-ghost btn-sm reading-report-btn" id="reading-flag-btn" title="Report issue with this passage" aria-label="Report issue with this passage">Report</button>
           </div>
 
-          <div class="reading-toolbar-group">
-            <button type="button" class="btn btn-ghost btn-sm" id="reading-font-dec" aria-label="Decrease font size">A-</button>
-            <button type="button" class="btn btn-ghost btn-sm" id="reading-font-inc" aria-label="Increase font size">A+</button>
-            <div class="reading-audio-control" title="Listen to passage & adjust narration speed">
-              <button type="button" class="btn btn-ghost btn-sm" id="reading-listen-btn" style="border:none">${lucide('volume-2', 16)} Listen</button>
-              <span class="reading-speed-label">Speed</span>
+          <div class="reading-toolbar-row reading-toolbar-row--tools">
+            <div class="ui-seg-group reading-font-group" role="group" aria-label="Text size">
+              <button type="button" id="reading-font-dec" aria-label="Decrease font size">A&minus;</button>
+              <button type="button" id="reading-font-inc" aria-label="Increase font size">A+</button>
+            </div>
+            <div class="reading-audio-control" title="Listen to passage and adjust narration speed">
+              <button type="button" class="reading-listen-btn" id="reading-listen-btn">${lucide('volume-2', 16)} <span>Listen</span></button>
+              <span class="reading-audio-divider" aria-hidden="true"></span>
               <select id="reading-tts-rate" class="reading-speed-select" aria-label="Narration reading speed">
                 <option value="0.8" ${readingState.ttsRate === 0.8 ? 'selected' : ''}>0.8x</option>
                 <option value="1" ${readingState.ttsRate === 1 ? 'selected' : ''}>1.0x</option>
                 <option value="1.2" ${readingState.ttsRate === 1.2 ? 'selected' : ''}>1.2x</option>
               </select>
             </div>
-            <button type="button" class="btn btn-ghost btn-sm" id="reading-flag-btn" title="Report issue with this passage" aria-label="Report issue with this passage">Report</button>
           </div>
         </div>
 
